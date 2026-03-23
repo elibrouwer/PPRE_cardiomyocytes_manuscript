@@ -1,67 +1,10 @@
-width_in = 5.0
+dcm_cm = counts[
+    (counts["disease"] == "dilated cardiomyopathy") &
+    (counts["cell_type"] == "cardiomyocytes")
+]
 
-left_in = 1.15
-right_in = 0.15
-top_in = 0.35
-bottom_in = 0.40
+sd_dcm_cm = dcm_cm["frac"].std()
+mean_dcm_cm = dcm_cm["frac"].mean()
 
-row_in = 0.22          # total vertical space per sample
-bar_height = 0.85      # fraction of row height used by the bar
-
-with PdfPages(outdir / "composition_by_condition.pdf") as pdf:
-    handles = None
-    labels = None
-
-    for cond in conditions:
-        sub = counts[counts["disease"] == cond]
-        wide = (
-            sub.pivot(index="donor_id", columns="cell_type", values="frac")
-               .fillna(0)
-        )
-        wide = wide.loc[wide.sum(axis=1) > 0]
-        if wide.empty:
-            continue
-
-        wide = wide.reindex(columns=cell_order).fillna(0)
-        n = len(wide)
-
-        # figure height = fixed margins + fixed height per bar row
-        height_in = top_in + bottom_in + n * row_in
-
-        fig = plt.figure(figsize=(width_in, height_in))
-
-        # axes position in figure fractions, derived from fixed inch margins
-        ax = fig.add_axes([
-            left_in / width_in,
-            bottom_in / height_in,
-            (width_in - left_in - right_in) / width_in,
-            (height_in - top_in - bottom_in) / height_in
-        ])
-
-        cum = np.zeros(n)
-        for ct in wide.columns:
-            ax.barh(
-                wide.index,
-                wide[ct].values,
-                left=cum,
-                label=ct,
-                height=bar_height
-            )
-            cum += wide[ct].values
-
-        if handles is None:
-            handles, labels = ax.get_legend_handles_labels()
-
-        leg = ax.get_legend()
-        if leg is not None:
-            leg.remove()
-
-        ax.set_xlim(0, 1)
-        ax.set_ylim(n - 0.5, -0.5)
-        ax.set_xlabel("Abundance")
-        ax.set_ylabel("")
-        ax.set_title(str(cond), pad=4)
-        ax.grid(False)
-
-        pdf.savefig(fig)
-        plt.close(fig)
+print("Mean DCM cardiomyocyte fraction:", mean_dcm_cm)
+print("SD DCM cardiomyocyte fraction:", sd_dcm_cm)
