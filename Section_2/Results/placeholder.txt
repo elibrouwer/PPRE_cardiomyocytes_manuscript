@@ -1,7 +1,12 @@
 width_in = 5.0
-height_per_bar = 0.28   # vaste verticale ruimte per bar
-top_margin = 0.45
-bottom_margin = 0.35
+
+left_in = 1.15
+right_in = 0.15
+top_in = 0.35
+bottom_in = 0.40
+
+row_in = 0.22          # total vertical space per sample
+bar_height = 0.85      # fraction of row height used by the bar
 
 with PdfPages(outdir / "composition_by_condition.pdf") as pdf:
     handles = None
@@ -18,12 +23,20 @@ with PdfPages(outdir / "composition_by_condition.pdf") as pdf:
             continue
 
         wide = wide.reindex(columns=cell_order).fillna(0)
-
         n = len(wide)
-        height_in = n * height_per_bar + top_margin + bottom_margin
 
-        fig, ax = plt.subplots(figsize=(width_in, height_in))
-        fig.subplots_adjust(left=0.28, right=0.98, top=0.97, bottom=0.08)
+        # figure height = fixed margins + fixed height per bar row
+        height_in = top_in + bottom_in + n * row_in
+
+        fig = plt.figure(figsize=(width_in, height_in))
+
+        # axes position in figure fractions, derived from fixed inch margins
+        ax = fig.add_axes([
+            left_in / width_in,
+            bottom_in / height_in,
+            (width_in - left_in - right_in) / width_in,
+            (height_in - top_in - bottom_in) / height_in
+        ])
 
         cum = np.zeros(n)
         for ct in wide.columns:
@@ -32,7 +45,7 @@ with PdfPages(outdir / "composition_by_condition.pdf") as pdf:
                 wide[ct].values,
                 left=cum,
                 label=ct,
-                height=0.85
+                height=bar_height
             )
             cum += wide[ct].values
 
@@ -47,7 +60,7 @@ with PdfPages(outdir / "composition_by_condition.pdf") as pdf:
         ax.set_ylim(n - 0.5, -0.5)
         ax.set_xlabel("Abundance")
         ax.set_ylabel("")
-        ax.set_title(str(cond), pad=6)
+        ax.set_title(str(cond), pad=4)
         ax.grid(False)
 
         pdf.savefig(fig)
