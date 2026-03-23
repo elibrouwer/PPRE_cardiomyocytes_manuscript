@@ -1,66 +1,54 @@
-import math
-
-A4_W, A4_H = 8.27, 11.69
-margin_top = 1.0      # space for x-axis label + title
-margin_bot = 0.4
-ht_per_sample = 0.28  # tune this to fit more/fewer rows
-
-rows_per_page = int((A4_H - margin_top - margin_bot) / ht_per_sample)
-
-# Build one tall wide dataframe, sorted by condition then donor
-wide_all = (counts.pivot_table(
-                index=['donor_id', 'disease'],
-                columns='cell_type',
-                values='frac',
-                fill_value=0)
-            .reindex(columns=cell_order, fill_value=0)
-            .reset_index()
-            .sort_values(['disease', 'donor_id']))
-
-labels_col = wide_all['donor_id'] + "  [" + wide_all['disease'].str[:3] + "]"
-data = wide_all[cell_order].values
-n_total = len(wide_all)
-n_pages = math.ceil(n_total / rows_per_page)
+width_in = 5.0
+height_per_bar = 0.28   # vaste verticale ruimte per bar
+top_margin = 0.45
+bottom_margin = 0.35
 
 with PdfPages(outdir / "composition_by_condition.pdf") as pdf:
-    handles, labels = None, None
+    handles = None
+    labels = None
 
-    for page in range(n_pages):
-        sl = slice(page * rows_per_page, (page + 1) * rows_per_page)
-        page_data  = data[sl]
-        page_labels = labels_col.iloc[sl].tolist()
-        n_rows = len(page_labels)
+    for cond in conditions:
+        sub = counts[counts["disease"] == cond]
+        wide = (
+            sub.pivot(index="donor_id", columns="cell_type", values="frac")
+               .fillna(0)
+        )
+        wide = wide.loc[wide.sum(axis=1) > 0]
+        if wide.empty:
+            continue
 
-        fig, ax = plt.subplots(figsize=(A4_W, A4_H))
-        cum = np.zeros(n_rows)
-        y   = np.arange(n_rows)
+        wide = wide.reindex(columns=cell_order).fillna(0)
 
-        for j, ct in enumerate(cell_order):
-            vals = page_data[:, j]
-            ax.barh(y, vals, left=cum, label=ct, height=1.0, linewidth=0)
-            cum += vals
+        n = len(wide)
+        height_in = n * height_per_bar + top_margin + bottom_margin
+
+        fig, ax = plt.subplots(figsize=(width_in, height_in))
+        fig.subplots_adjust(left=0.28, right=0.98, top=0.97, bottom=0.08)
+
+        cum = np.zeros(n)
+        for ct in wide.columns:
+            ax.barh(
+                wide.index,
+                wide[ct].values,
+                left=cum,
+                label=ct,
+                height=0.85
+            )
+            cum += wide[ct].values
 
         if handles is None:
-            handles, leg_labels = ax.get_legend_handles_labels()
+            handles, labels = ax.get_legend_handles_labels()
 
-        ax.set_yticks(y)
-        ax.set_yticklabels(page_labels, fontsize=7)
-        ax.set_ylim(n_rows - 0.5, -0.5)
+        leg = ax.get_legend()
+        if leg is not None:
+            leg.remove()
+
         ax.set_xlim(0, 1)
+        ax.set_ylim(n - 0.5, -0.5)
         ax.set_xlabel("Abundance")
-        ax.set_title(f"Cell type composition  (page {page+1}/{n_pages})")
+        ax.set_ylabel("")
+        ax.set_title(str(cond), pad=6)
         ax.grid(False)
-        ax.legend().remove()
-        fig.subplots_adjust(left=0.18, right=0.97, top=0.95, bottom=0.05)
-        pdf.savefig(fig, bbox_inches=None)
+
+        pdf.savefig(fig)
         plt.close(fig)
-
-    # legend on final page
-    if handles is not None:
-        fig_legend = plt.figure(figsize=(A4_W, A4_H))
-        fig_legend.legend(handles, leg_labels, loc="center", frameon=False, ncol=2)
-        plt.axis("off")
-        pdf.savefig(fig_legend)
-        plt.close(fig_legend)
-
-print("Saved to", outdir)
