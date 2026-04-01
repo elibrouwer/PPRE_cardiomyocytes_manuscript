@@ -1,26 +1,53 @@
 import seaborn as sns
+from pathlib import Path
 
 outdir = Path("C:/Users/Eli.Brouwer/Section2_snRNAseq/Results/Abundance/")
 
-cell_types = counts['cell_type'].unique().tolist()
+# Match the colors from your scanpy legend
+celltype_colors = {
+    'cardiac muscle cell':        '#1f77b4',  # blue
+    'mural cell':                 '#ff7f0e',  # orange
+    'fibroblast of cardiac tissue':'#2ca02c', # green
+    'endothelial cell':           '#d62728',  # red
+    'myeloid cell':               '#9467bd',  # purple
+    'unknown':                    '#8c564b',  # brown
+    'lymphocyte':                 '#e377c2',  # pink
+    'cardiac neuron':             '#7f7f7f',  # grey
+    'adipocyte':                  '#bcbd22',  # yellow-green
+    'mast cell':                  '#17becf',  # cyan
+}
+
+# Abbreviate and filter out NCCM
+disease_abbrev = {
+    'dilated cardiomyopathy': 'DCM',
+    'arrhythmogenic right ventricular cardiomyopathy': 'ARVC',
+    'normal': 'NF'
+}
+counts['disease_short'] = counts['disease'].map(disease_abbrev)
+counts_filtered = counts[counts['disease_short'].notna()]
+
+cell_types = counts_filtered['cell_type'].unique().tolist()
 n_ct = len(cell_types)
 
 fig, axes = plt.subplots(
     nrows=1, ncols=n_ct,
-    figsize=(n_ct * 2.5, 4),
+    figsize=(n_ct * 2.5, 5),
     sharey=True
 )
 
 for ax, ct in zip(axes, cell_types):
-    sub = counts[counts['cell_type'] == ct]
+    sub = counts_filtered[counts_filtered['cell_type'] == ct]
+    color = celltype_colors.get(ct, '#333333')  # fallback to dark grey
     sns.violinplot(
         data=sub,
-        x='disease',
+        x='disease_short',
         y='frac',
+        order=['NF', 'DCM', 'ARVC'],
         ax=ax,
-        inner='point',   # shows individual donors
-        cut=0,           # don't extend beyond data range
-        scale='width'
+        inner='point',
+        cut=0,
+        scale='width',
+        color=color       # single color per cell type panel
     )
     ax.set_title(ct, fontsize=9, rotation=30, ha='right')
     ax.set_xlabel("")
