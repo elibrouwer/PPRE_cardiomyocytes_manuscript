@@ -1,3 +1,5 @@
+adata_plot = ACM_DCM_data[ACM_DCM_data.obs["disease"] != "NVCD"].copy()
+
 marker_ids = [
     "ENSG00000072778",
     "ENSG00000084754",
@@ -10,7 +12,7 @@ marker_ids = [
     "ENSG00000204231",
     "ENSG00000143171"
 ]
-
+# make sure cell_type is ordered if you want a specific order
 marker_dict = {
     "ENSG00000072778": "ACADVL",
     "ENSG00000084754": "HADHA",
@@ -23,7 +25,10 @@ marker_dict = {
     "ENSG00000204231": "RXRB",
     "ENSG00000143171": "RXRG"
 }
+adata_plot.obs["cell_type"] = adata_plot.obs["cell_type"].astype("category")
+adata_plot.obs["cell_type"] = adata_plot.obs["cell_type"].cat.set_categories(celltype_order)
 
+# dotplot
 sc.pl.dotplot(
     adata_plot,
     var_names=marker_dict,
