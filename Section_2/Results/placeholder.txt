@@ -12,7 +12,7 @@ marker_ids = [
     "ENSG00000204231",
     "ENSG00000143171"
 ]
-# make sure cell_type is ordered if you want a specific order
+
 marker_dict = {
     "ENSG00000072778": "ACADVL",
     "ENSG00000084754": "HADHA",
@@ -25,13 +25,22 @@ marker_dict = {
     "ENSG00000204231": "RXRB",
     "ENSG00000143171": "RXRG"
 }
-adata_plot.obs["cell_type"] = adata_plot.obs["cell_type"].astype("category")
-adata_plot.obs["cell_type"] = adata_plot.obs["cell_type"].cat.set_categories(celltype_order)
 
-# dotplot
+# Subset to marker genes only, then rename to HGNC symbols
+adata_plot = adata_plot[:, marker_ids].copy()
+adata_plot.var_names = [marker_dict[g] for g in adata_plot.var_names]
+
+# Set ordered cell type categories
+adata_plot.obs["cell_type"] = (
+    adata_plot.obs["cell_type"]
+    .astype("category")
+    .cat.set_categories(celltype_order)
+)
+
+# Dotplot — now var_names are HGNC symbols
 sc.pl.dotplot(
     adata_plot,
-    var_names=marker_dict,
+    var_names=list(marker_dict.values()),
     groupby="cell_type",
     standard_scale="var",
     cmap="viridis",
