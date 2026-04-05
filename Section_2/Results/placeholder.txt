@@ -1,28 +1,21 @@
-adata_plot = ACM_DCM_data[ACM_DCM_data.obs["Condition"] != "NVCD"].copy()
+marker_dict = {
+    "ENSG00000072778": "ACADVL",
+    "ENSG00000084754": "HADHA",
+    "ENSG00000138029": "HADHB",
+    "ENSG00000205560": "CPT1B",
+    "ENSG00000132170": "PPARA",
+    "ENSG00000186951": "PPARD",
+    "ENSG00000112033": "PPARG",
+    "ENSG00000186350": "RXRA",
+    "ENSG00000204231": "RXRB",
+    "ENSG00000143171": "RXRG"
+}
 
-# make sure cell_type is ordered if you want a specific order
-celltype_order = [
-    "cardiac muscle cell",
-    "mural cell",
-    "fibroblasts of cardiac tissue",
-    "endothelial cell",
-    "myeloid cell",
-    "lymphocyte",
-    "adipocyte",
-    "mast cell",
-    "cardiac neuron",
-    "unknown"
-]
-
-adata_plot.obs["cell_type"] = adata_plot.obs["cell_type"].astype("category")
-adata_plot.obs["cell_type"] = adata_plot.obs["cell_type"].cat.set_categories(celltype_order)
-
-# dotplot
 sc.pl.dotplot(
     adata_plot,
-    var_names=marker_genes,
+    var_names=marker_dict,
     groupby="cell_type",
-    standard_scale="var",   # scales each gene across groups, often useful for visualization
+    standard_scale="var",
     cmap="viridis",
     dendrogram=False,
     swap_axes=True
