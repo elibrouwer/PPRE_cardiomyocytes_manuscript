@@ -1,60 +1,29 @@
-import seaborn as sns
-from pathlib import Path
+adata_plot = ACM_DCM_data[ACM_DCM_data.obs["Condition"] != "NVCD"].copy()
 
-outdir = Path("C:/Users/Eli.Brouwer/Section2_snRNAseq/Results/Abundance/")
+# make sure cell_type is ordered if you want a specific order
+celltype_order = [
+    "cardiac muscle cell",
+    "mural cell",
+    "fibroblasts of cardiac tissue",
+    "endothelial cell",
+    "myeloid cell",
+    "lymphocyte",
+    "adipocyte",
+    "mast cell",
+    "cardiac neuron",
+    "unknown"
+]
 
-# Match the colors from your scanpy legend
-celltype_colors = {
-    'cardiac muscle cell':        '#1f77b4',  # blue
-    'mural cell':                 '#ff7f0e',  # orange
-    'fibroblast of cardiac tissue':'#2ca02c', # green
-    'endothelial cell':           '#d62728',  # red
-    'myeloid cell':               '#9467bd',  # purple
-    'unknown':                    '#8c564b',  # brown
-    'lymphocyte':                 '#e377c2',  # pink
-    'cardiac neuron':             '#7f7f7f',  # grey
-    'adipocyte':                  '#bcbd22',  # yellow-green
-    'mast cell':                  '#17becf',  # cyan
-}
+adata_plot.obs["cell_type"] = adata_plot.obs["cell_type"].astype("category")
+adata_plot.obs["cell_type"] = adata_plot.obs["cell_type"].cat.set_categories(celltype_order)
 
-# Abbreviate and filter out NCCM
-disease_abbrev = {
-    'dilated cardiomyopathy': 'DCM',
-    'arrhythmogenic right ventricular cardiomyopathy': 'ARVC',
-    'normal': 'NF'
-}
-counts['disease_short'] = counts['disease'].map(disease_abbrev)
-counts_filtered = counts[counts['disease_short'].notna()]
-
-cell_types = counts_filtered['cell_type'].unique().tolist()
-n_ct = len(cell_types)
-
-fig, axes = plt.subplots(
-    nrows=1, ncols=n_ct,
-    figsize=(n_ct * 2.5, 5),
-    sharey=True
+# dotplot
+sc.pl.dotplot(
+    adata_plot,
+    var_names=marker_genes,
+    groupby="cell_type",
+    standard_scale="var",   # scales each gene across groups, often useful for visualization
+    cmap="viridis",
+    dendrogram=False,
+    swap_axes=True
 )
-
-for ax, ct in zip(axes, cell_types):
-    sub = counts_filtered[counts_filtered['cell_type'] == ct]
-    color = celltype_colors.get(ct, '#333333')  # fallback to dark grey
-    sns.violinplot(
-        data=sub,
-        x='disease_short',
-        y='frac',
-        order=['NF', 'DCM', 'ARVC'],
-        ax=ax,
-        inner='point',
-        cut=0,
-        scale='width',
-        color=color       # single color per cell type panel
-    )
-    ax.set_title(ct, fontsize=9, rotation=30, ha='right')
-    ax.set_xlabel("")
-    ax.set_ylabel("Fraction" if ct == cell_types[0] else "")
-    ax.tick_params(axis='x', rotation=45)
-
-fig.suptitle("Cell type abundance by disease", y=1.02)
-plt.tight_layout()
-plt.savefig(outdir / "abundance_violin_by_disease.pdf", bbox_inches='tight')
-plt.show()
