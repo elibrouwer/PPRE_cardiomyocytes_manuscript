@@ -1,53 +1,30 @@
-import matplotlib.pyplot as plt
-import numpy as np
-
-# Step 1 — plot without labels first
-ax = sc.pl.umap(
-    adata,
-    color="cell_type",
-    legend_loc=None,        # no legend
-    frameon=False,          # no box/axes frame
-    title="",               # no title
-    palette="pastel",       # pastel color scheme
-    size=10,                # adjust dot size
-    show=False
+dp = sc.pl.dotplot(
+    adata_dot,
+    var_names=list(marker_dict.values()),
+    groupby="cell_type",
+    standard_scale="var",
+    cmap="YlOrRd",
+    dendrogram=False,
+    swap_axes=True,
+    use_raw=False,
+    return_fig=True
 )
 
-# Step 2 — define custom label text and position per cluster
-# Get median UMAP coordinates per cell type
-umap_coords = adata.obsm["X_umap"]
-labels_df = adata.obs[["cell_type"]].copy()
-labels_df["umap1"] = umap_coords[:, 0]
-labels_df["umap2"] = umap_coords[:, 1]
-centroids = labels_df.groupby("cell_type")[["umap1", "umap2"]].median()
+dp.legend(
+    show_size_legend=True,
+    show_colorbar=True,
+    colorbar_title="Mean\nexpression",
+    size_title="Fraction\nexpressing (%)",
+    width=1.5             # makes the legend narrower
+)
 
-# Custom display names matching your reference style
-name_map = {
-    "cardiac muscle cell": "Cardiomyocytes\n(CM)",
-    "mural cell":          "Mural cells\n(MC)",
-    "fibroblast of cardiac tissue": "Fibroblasts\n(FB)",
-    "endothelial cell":    "Endothelial cells\n(EC)",
-    "myeloid cell":        "Myeloid\n(Myel)",
-    "lymphocyte":          "Lymphoid\n(Lymph)",
-    "adipocyte":           "Adipocytes\n(AD)",
-    "mast cell":           "Mast\ncells",
-    "cardiac neuron":      "Neuronal\ncells (NC)",
-    "unknown":             ""   # hide or keep
-}
+# After rendering, move legend axes into the empty bottom-right space
+fig = dp.get_axes()["mainplot_ax"].get_figure()
+for ax in fig.axes:
+    bbox = ax.get_position()
+    # Shift legend panels inward to bottom-right of dotplot
+    if ax != fig.axes[0]:  # all axes except the main dotplot
+        ax.set_position([0.72, 0.02, 0.18, 0.35])  # [left, bottom, width, height]
 
-# Step 3 — add bold centered labels manually
-for cell_type, row in centroids.iterrows():
-    label = name_map.get(cell_type, cell_type)
-    if label:
-        ax.text(
-            row["umap1"], row["umap2"],
-            label,
-            fontsize=9,
-            fontweight="bold",
-            ha="center", va="center",
-            multialignment="center"
-        )
-
-plt.tight_layout()
-plt.savefig("umap_clean.pdf", bbox_inches="tight", dpi=300)
+plt.savefig("dotplot.pdf", bbox_inches="tight", dpi=300)
 plt.show()
