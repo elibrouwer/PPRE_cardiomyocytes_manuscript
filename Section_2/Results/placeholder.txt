@@ -1,49 +1,53 @@
-adata_plot = ACM_DCM_data[ACM_DCM_data.obs["disease"] != "NVCD"].copy()
+import matplotlib.pyplot as plt
+import numpy as np
 
-marker_ids = [
-    "ENSG00000072778",
-    "ENSG00000084754",
-    "ENSG00000138029",
-    "ENSG00000205560",
-    "ENSG00000132170",
-    "ENSG00000186951",
-    "ENSG00000112033",
-    "ENSG00000186350",
-    "ENSG00000204231",
-    "ENSG00000143171"
-]
+# Step 1 — plot without labels first
+ax = sc.pl.umap(
+    adata,
+    color="cell_type",
+    legend_loc=None,        # no legend
+    frameon=False,          # no box/axes frame
+    title="",               # no title
+    palette="pastel",       # pastel color scheme
+    size=10,                # adjust dot size
+    show=False
+)
 
-marker_dict = {
-    "ENSG00000072778": "ACADVL",
-    "ENSG00000084754": "HADHA",
-    "ENSG00000138029": "HADHB",
-    "ENSG00000205560": "CPT1B",
-    "ENSG00000132170": "PPARA",
-    "ENSG00000186951": "PPARD",
-    "ENSG00000112033": "PPARG",
-    "ENSG00000186350": "RXRA",
-    "ENSG00000204231": "RXRB",
-    "ENSG00000143171": "RXRG"
+# Step 2 — define custom label text and position per cluster
+# Get median UMAP coordinates per cell type
+umap_coords = adata.obsm["X_umap"]
+labels_df = adata.obs[["cell_type"]].copy()
+labels_df["umap1"] = umap_coords[:, 0]
+labels_df["umap2"] = umap_coords[:, 1]
+centroids = labels_df.groupby("cell_type")[["umap1", "umap2"]].median()
+
+# Custom display names matching your reference style
+name_map = {
+    "cardiac muscle cell": "Cardiomyocytes\n(CM)",
+    "mural cell":          "Mural cells\n(MC)",
+    "fibroblast of cardiac tissue": "Fibroblasts\n(FB)",
+    "endothelial cell":    "Endothelial cells\n(EC)",
+    "myeloid cell":        "Myeloid\n(Myel)",
+    "lymphocyte":          "Lymphoid\n(Lymph)",
+    "adipocyte":           "Adipocytes\n(AD)",
+    "mast cell":           "Mast\ncells",
+    "cardiac neuron":      "Neuronal\ncells (NC)",
+    "unknown":             ""   # hide or keep
 }
 
-# Subset to marker genes only, then rename to HGNC symbols
-adata_plot = adata_plot[:, marker_ids].copy()
-adata_plot.var_names = [marker_dict[g] for g in adata_plot.var_names]
+# Step 3 — add bold centered labels manually
+for cell_type, row in centroids.iterrows():
+    label = name_map.get(cell_type, cell_type)
+    if label:
+        ax.text(
+            row["umap1"], row["umap2"],
+            label,
+            fontsize=9,
+            fontweight="bold",
+            ha="center", va="center",
+            multialignment="center"
+        )
 
-# Set ordered cell type categories
-adata_plot.obs["cell_type"] = (
-    adata_plot.obs["cell_type"]
-    .astype("category")
-    .cat.set_categories(celltype_order)
-)
-
-# Dotplot — now var_names are HGNC symbols
-sc.pl.dotplot(
-    adata_plot,
-    var_names=list(marker_dict.values()),
-    groupby="cell_type",
-    standard_scale="var",
-    cmap="viridis",
-    dendrogram=False,
-    swap_axes=True
-)
+plt.tight_layout()
+plt.savefig("umap_clean.pdf", bbox_inches="tight", dpi=300)
+plt.show()
