@@ -87,4 +87,14 @@ legend_width  = main_pos.width * 0.30
 legend_height = main_pos.height * 0.38
 
 for i, ax in enumerate(non_main):
-    # Stack the two legend panels (size + colorb
+    # Stack the two legend panels (size + colorbar) vertically
+    offset = i * (legend_height + 0.02)
+    ax.set_position([
+        legend_left,
+        legend_bottom + offset,
+        legend_width,
+        legend_height
+    ])
+
+plt.savefig("dotplot_final.pdf", bbox_inches="tight", dpi=300)
+plt.show()
