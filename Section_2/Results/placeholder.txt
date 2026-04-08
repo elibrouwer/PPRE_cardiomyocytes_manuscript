@@ -12,7 +12,6 @@ marker_ids = [
     "ENSG00000204231",
     "ENSG00000143171"
 ]
-
 marker_dict = {
     "ENSG00000072778": "ACADVL",
     "ENSG00000084754": "HADHA",
@@ -38,11 +37,11 @@ celltype_order = [
     "unknown"
 ]
 
-# Subset to marker genes only, then rename to HGNC symbols
+# Subset, rename to HGNC, clear raw
 adata_plot = adata_plot[:, marker_ids].copy()
 adata_plot.var_names = [marker_dict[g] for g in adata_plot.var_names]
-
 adata_plot.raw = None
+
 # Set ordered cell type categories
 adata_plot.obs["cell_type"] = (
     adata_plot.obs["cell_type"]
@@ -50,13 +49,42 @@ adata_plot.obs["cell_type"] = (
     .cat.set_categories(celltype_order)
 )
 
-# Dotplot — now var_names are HGNC symbols
-sc.pl.dotplot(
+# Build dotplot object without rendering yet
+dp = sc.pl.dotplot(
     adata_plot,
     var_names=list(marker_dict.values()),
     groupby="cell_type",
     standard_scale="var",
-    cmap="viridis",
+    cmap="YlOrRd",
     dendrogram=False,
-    swap_axes=True
+    swap_axes=True,
+    use_raw=False,
+    return_fig=True
 )
+
+# Style the legend
+dp.legend(
+    show_size_legend=True,
+    show_colorbar=True,
+    colorbar_title="Mean\nexpression",
+    size_title="Fraction\nexpressing (%)",
+    width=1.5
+)
+
+# Render and reposition legend into bottom-right empty space
+axes_dict = dp.get_axes()
+main_ax = axes_dict["mainplot_ax"]
+fig = main_ax.get_figure()
+
+# Get main plot position as reference
+main_pos = main_ax.get_position()  # [x0, y0, width, height]
+
+# Reposition all non-main axes (legends) into bottom-right of the plot
+non_main = [ax for ax in fig.axes if ax is not main_ax]
+legend_left   = main_pos.x0 + main_pos.width * 0.68
+legend_bottom = main_pos.y0
+legend_width  = main_pos.width * 0.30
+legend_height = main_pos.height * 0.38
+
+for i, ax in enumerate(non_main):
+    # Stack the two legend panels (size + colorb
