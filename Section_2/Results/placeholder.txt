@@ -1,28 +1,22 @@
 def make_pseudobulk(adata, groupby=["donor_id", "cell_type"], layer=None):
-    """
-    Sum counts across cells sharing the same donor + cell_type.
-    Returns:
-        pb_matrix : DataFrame (samples × genes), raw summed counts
-        pb_meta   : DataFrame (samples × metadata)
-    """
     X = adata.layers[layer] if layer else adata.X
-    # Convert sparse to dense if needed
     if hasattr(X, "toarray"):
         X = X.toarray()
 
     obs = adata.obs[groupby].copy()
-    obs["_idx"] = np.arange(len(obs))
+    obs["_pos"] = np.arange(len(obs))  # always integer positions 0..n
 
-    groups = obs.groupby(groupby)["_idx"].apply(list)
+    # observed=True silences the FutureWarning
+    groups = obs.groupby(groupby, observed=True)["_pos"].apply(list)
 
     pb_rows = []
     pb_meta_rows = []
 
-    for group_key, idx in groups.items():
-        summed = X[idx, :].sum(axis=0)
+    for group_key, pos in groups.items():
+        summed = X[pos, :].sum(axis=0)  # pos are now guaranteed integers
         pb_rows.append(summed)
         meta = dict(zip(groupby, group_key if isinstance(group_key, tuple) else [group_key]))
-        meta["n_cells"] = len(idx)
+        meta["n_cells"] = len(pos)
         pb_meta_rows.append(meta)
 
     pb_matrix = pd.DataFrame(
@@ -32,12 +26,3 @@ def make_pseudobulk(adata, groupby=["donor_id", "cell_type"], layer=None):
     pb_meta = pd.DataFrame(pb_meta_rows)
 
     return pb_matrix, pb_meta
-
-
-pb_counts, pb_meta = make_pseudobulk(
-    adata,
-    groupby=["donor_id", "cell_type"]
-)
-
-print(f"Pseudobulk matrix: {pb_counts.shape}")  # (n_donor_cluster, n_genes)
-print(pb_meta.head())
