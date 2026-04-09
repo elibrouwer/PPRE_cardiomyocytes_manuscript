@@ -1,2 +1,14 @@
-sns.boxplot(data=score_df, x="leiden_nn20_res03", y="ppre_log1p_cpm")
+sns.boxplot(
+    data=vcm.obs,
+    x="leiden_nn20_res03",
+    y="PPRE_genes_score"
+)
+sns.stripplot(
+    data=vcm.obs.sample(min(5000, vcm.n_obs), random_state=1),
+    x="leiden_nn20_res03",
+    y="PPRE_genes_score",
+    color="black",
+    alpha=0.15,
+    size=1
+)
 plt.show()
