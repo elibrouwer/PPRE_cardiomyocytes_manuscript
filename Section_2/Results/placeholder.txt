@@ -1,14 +1,2 @@
-def compute_ppre_score(pb_cpm_ppre, pb_meta):
-    """
-    For each donor-cluster pseudobulk sample, compute the mean CPM
-    across all PPRE genes (log1p-transformed for normality).
-    """
-    score = pb_cpm_ppre.mean(axis=1)
-    score_log = np.log1p(score)
-    result = pb_meta.copy().reset_index(drop=True)
-    result["ppre_mean_cpm"]     = score.values
-    result["ppre_log1p_cpm"]    = score_log.values
-    return result
-
-score_df = compute_ppre_score(pb_ppre_cpm, pb_meta)
-print(score_df.groupby("cell_type")["ppre_log1p_cpm"].describe())
+sns.boxplot(data=score_df, x="leiden_nn20_res03", y="ppre_log1p_cpm")
+plt.show()
