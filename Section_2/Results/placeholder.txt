@@ -1,2 +1,17 @@
-pb_cpm = pb_counts.div(pb_counts.sum(axis=1), axis=0) * 1e6
-print("CPM matrix shape:", pb_cpm.shape)
+CPM_THRESHOLD = 1   # gene is "expressed" if CPM > 1
+COUNT_THRESHOLD = 10  # optional stricter raw count threshold
+
+def compute_detection_pct(pb_cpm_ppre, pb_meta, threshold=1):
+    """
+    For each donor-cluster pseudobulk sample, compute the percentage
+    of PPRE genes exceeding the CPM threshold.
+    """
+    detected = (pb_cpm_ppre > threshold).astype(int)
+    pct = detected.mean(axis=1) * 100  # % of PPRE genes expressed
+    result = pb_meta.copy().reset_index(drop=True)
+    result["pct_ppre_expressed"] = pct.values
+    result["n_ppre_expressed"]   = detected.sum(axis=1).values
+    return result
+
+detection_df = compute_detection_pct(pb_ppre_cpm, pb_meta, threshold=CPM_THRESHOLD)
+print(detection_df.groupby("cell_type")["pct_ppre_expressed"].describe())
