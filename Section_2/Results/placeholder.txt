@@ -1,60 +1,63 @@
-import seaborn as sns
-from pathlib import Path
+adata_plot = ACM_DCM_data[ACM_DCM_data.obs["disease"] != "NVCD"].copy()
 
-outdir = Path("C:/Users/Eli.Brouwer/Section2_snRNAseq/Results/Abundance/")
+marker_ids = [
+    "ENSG00000072778",
+    "ENSG00000084754",
+    "ENSG00000138029",
+    "ENSG00000205560",
+    "ENSG00000132170",
+    "ENSG00000186951",
+    "ENSG00000112033",
+    "ENSG00000186350",
+    "ENSG00000204231",
+    "ENSG00000143171"
+]
 
-# Match the colors from your scanpy legend
-celltype_colors = {
-    'cardiac muscle cell':        '#1f77b4',  # blue
-    'mural cell':                 '#ff7f0e',  # orange
-    'fibroblast of cardiac tissue':'#2ca02c', # green
-    'endothelial cell':           '#d62728',  # red
-    'myeloid cell':               '#9467bd',  # purple
-    'unknown':                    '#8c564b',  # brown
-    'lymphocyte':                 '#e377c2',  # pink
-    'cardiac neuron':             '#7f7f7f',  # grey
-    'adipocyte':                  '#bcbd22',  # yellow-green
-    'mast cell':                  '#17becf',  # cyan
+marker_dict = {
+    "ENSG00000072778": "ACADVL",
+    "ENSG00000084754": "HADHA",
+    "ENSG00000138029": "HADHB",
+    "ENSG00000205560": "CPT1B",
+    "ENSG00000132170": "PPARA",
+    "ENSG00000186951": "PPARD",
+    "ENSG00000112033": "PPARG",
+    "ENSG00000186350": "RXRA",
+    "ENSG00000204231": "RXRB",
+    "ENSG00000143171": "RXRG"
 }
+celltype_order = [
+    "cardiac muscle cell",
+    "mural cell",
+    "fibroblast of cardiac tissue",
+    "endothelial cell",
+    "myeloid cell",
+    "lymphocyte",
+    "adipocyte",
+    "mast cell",
+    "cardiac neuron",
+    "unknown"
+]
 
-# Abbreviate and filter out NCCM
-disease_abbrev = {
-    'dilated cardiomyopathy': 'DCM',
-    'arrhythmogenic right ventricular cardiomyopathy': 'ARVC',
-    'normal': 'NF'
-}
-counts['disease_short'] = counts['disease'].map(disease_abbrev)
-counts_filtered = counts[counts['disease_short'].notna()]
+# Subset to marker genes only, then rename to HGNC symbols
+adata_plot = adata_plot[:, marker_ids].copy()
+adata_plot.var_names = [marker_dict[g] for g in adata_plot.var_names]
 
-cell_types = counts_filtered['cell_type'].unique().tolist()
-n_ct = len(cell_types)
-
-fig, axes = plt.subplots(
-    nrows=1, ncols=n_ct,
-    figsize=(n_ct * 2.5, 5),
-    sharey=True
+adata_plot.raw = None
+# Set ordered cell type categories
+adata_plot.obs["cell_type"] = (
+    adata_plot.obs["cell_type"]
+    .astype("category")
+    .cat.set_categories(celltype_order)
 )
 
-for ax, ct in zip(axes, cell_types):
-    sub = counts_filtered[counts_filtered['cell_type'] == ct]
-    color = celltype_colors.get(ct, '#333333')  # fallback to dark grey
-    sns.violinplot(
-        data=sub,
-        x='disease_short',
-        y='frac',
-        order=['NF', 'DCM', 'ARVC'],
-        ax=ax,
-        inner='point',
-        cut=0,
-        scale='width',
-        color=color       # single color per cell type panel
-    )
-    ax.set_title(ct, fontsize=9, rotation=30, ha='right')
-    ax.set_xlabel("")
-    ax.set_ylabel("Fraction" if ct == cell_types[0] else "")
-    ax.tick_params(axis='x', rotation=45)
+# Dotplot — now var_names are HGNC symbols
+sc.pl.dotplot(
+    adata_plot,
+    var_names=list(marker_dict.values()),
+    groupby="cell_type",
+    standard_scale="var",
+    cmap="viridis",
+    dendrogram=False,
+    swap_axes=True
+)
 
-fig.suptitle("Cell type abundance by disease", y=1.02)
-plt.tight_layout()
-plt.savefig(outdir / "abundance_violin_by_disease.pdf", bbox_inches='tight')
-plt.show()
