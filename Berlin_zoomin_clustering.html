@@ -1,12 +1,37 @@
-df_model = ppre_detection_df.copy()
+df_model_filtered = ppre_detection_filtered.copy()
 
-df_model["leiden_nn20_res03"] = df_model["leiden_nn20_res03"].astype(str)
-df_model["disease"] = df_model["disease"].astype(str)
-df_model["log_n_cells"] = np.log10(df_model["n_cells"])
+df_model_filtered["leiden_nn20_res03"] = df_model_filtered["leiden_nn20_res03"].astype(str)
+df_model_filtered["disease"] = df_model_filtered["disease"].astype(str)
+df_model_filtered["log_n_cells"] = np.log10(df_model_filtered["n_cells"])
 
-model = smf.ols(
+model_filtered = smf.ols(
     "pct_ppre_expressed ~ C(leiden_nn20_res03) + log_n_cells + C(disease)",
-    data=df_model
+    data=df_model_filtered
 ).fit()
 
-print(model.summary())
+print(model_filtered.summary())
+
+plot_df_before = ppre_detection_df.copy()
+plot_df_before["filter"] = "All pseudobulks"
+
+plot_df_after = ppre_detection_filtered.copy()
+plot_df_after["filter"] = f"n_cells ≥ {MIN_CELLS}"
+
+plot_df_compare = pd.concat([plot_df_before, plot_df_after], axis=0)
+
+plt.figure(figsize=(10, 5))
+
+sns.boxplot(
+    data=plot_df_compare,
+    x="leiden_nn20_res03",
+    y="pct_ppre_expressed",
+    hue="filter"
+)
+
+plt.xlabel("Cardiomyocyte cluster")
+plt.ylabel("PPRE target genes expressed (%)")
+plt.title("Effect of filtering small pseudobulks on PPRE detection")
+plt.ylim(0, 100)
+plt.legend(title="")
+plt.tight_layout()
+plt.show()
