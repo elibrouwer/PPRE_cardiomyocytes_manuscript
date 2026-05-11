@@ -1,35 +1,17 @@
-top_var_genes = (
-    pb_ppre_cpm
-    .var(axis=0)
-    .sort_values(ascending=False)
-    .head(50)
-    .index
+plt.figure(figsize=(7, 5))
+
+sns.scatterplot(
+    data=ppre_detection_filtered,
+    x="n_cells",
+    y="pct_ppre_expressed",
+    hue="disease",
+    style="leiden_nn20_res03",
+    alpha=0.8
 )
 
-top_var_genes
-top_var_mat = np.log1p(pb_ppre_cpm[top_var_genes])
-
-plot_meta = pb_meta.copy().reset_index(drop=True)
-plot_meta["leiden_nn20_res03"] = plot_meta["leiden_nn20_res03"].astype(str)
-
-top_var_mat = top_var_mat.copy()
-top_var_mat["cluster"] = plot_meta["leiden_nn20_res03"].values
-
-cluster_mean_mat = (
-    top_var_mat
-    .groupby("cluster")
-    .mean()
-)
-
-plt.figure(figsize=(14, 5))
-
-sns.heatmap(
-    cluster_mean_mat,
-    cmap="viridis"
-)
-
-plt.xlabel("PPRE target genes")
-plt.ylabel("Cardiomyocyte cluster")
-plt.title("Top variable PPRE genes across CM clusters")
+plt.xscale("log")
+plt.xlabel("Number of nuclei in donor-cluster pseudobulk")
+plt.ylabel("PPRE target genes expressed (%)")
+plt.title(f"PPRE detection versus pseudobulk size\nn_cells ≥ {MIN_CELLS}")
 plt.tight_layout()
 plt.show()
