@@ -1,35 +1,26 @@
-CPM_THRESHOLD = 1
+import seaborn as sns
+import matplotlib.pyplot as plt
 
-def compute_ppre_detection_pct(
-    pb_cpm_ppre,
-    pb_meta,
-    cluster_col="leiden_nn20_res03",
-    threshold=1
-):
-    """
-    For each donor-cluster pseudobulk sample, compute the percentage
-    of PPRE genes with CPM above the threshold.
-    """
+plt.figure(figsize=(7, 5))
 
-    detected = pb_cpm_ppre > threshold
-
-    result = pb_meta.copy().reset_index(drop=True)
-    result["n_ppre_total"] = detected.shape[1]
-    result["n_ppre_expressed"] = detected.sum(axis=1).values
-    result["pct_ppre_expressed"] = detected.mean(axis=1).values * 100
-
-    return result
-
-
-ppre_detection_df = compute_ppre_detection_pct(
-    pb_cpm_ppre=pb_ppre_cpm,
-    pb_meta=pb_meta,
-    cluster_col="leiden_nn20_res03",
-    threshold=CPM_THRESHOLD
+sns.boxplot(
+    data=ppre_detection_df,
+    x="leiden_nn20_res03",
+    y="pct_ppre_expressed"
 )
 
-print(
-    ppre_detection_df
-    .groupby("leiden_nn20_res03")["pct_ppre_expressed"]
-    .describe()
+sns.stripplot(
+    data=ppre_detection_df,
+    x="leiden_nn20_res03",
+    y="pct_ppre_expressed",
+    color="black",
+    size=3,
+    alpha=0.5
 )
+
+plt.xlabel("Cardiomyocyte cluster")
+plt.ylabel("PPRE target genes expressed (%)")
+plt.title("Proportion of expressed PPRE target genes per CM cluster")
+plt.ylim(0, 100)
+plt.tight_layout()
+plt.show()
