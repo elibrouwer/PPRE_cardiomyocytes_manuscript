@@ -1,168 +1,241 @@
 # ============================================================
-# Pseudobulk differential expression of PPRE genes per CM cluster
+# 4. Calculate proportion of expressed PPRE genes per pseudobulk
 # ============================================================
 
-# If needed:
-# !pip install pydeseq2
+CPM_THRESHOLD = 1
 
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
+def compute_ppre_detection_pct(pb_cpm_ppre, pb_meta, threshold=1):
+    """
+    Calculates the percentage of PPRE genes detected per donor-cluster pseudobulk.
+    A gene is considered expressed when CPM > threshold.
+    """
+    
+    detected = pb_cpm_ppre > threshold
+    
+    result = pb_meta.copy()
+    result["n_ppre_total"] = detected.shape[1]
+    result["n_ppre_expressed"] = detected.sum(axis=1).values
+    result["pct_ppre_expressed"] = detected.mean(axis=1).values * 100
+    
+    return result
+
+
+ppre_detection_df = compute_ppre_detection_pct(
+    pb_cpm_ppre=pb_ppre_cpm,
+    pb_meta=pb_meta,
+    threshold=CPM_THRESHOLD
+)
+
+print(
+    ppre_detection_df
+    .groupby("leiden_nn20_res03")["pct_ppre_expressed"]
+    .describe()
+)
+# ============================================================
+# 5. Plot PPRE detection before filtering
+# ============================================================
+
+plt.figure(figsize=(8, 5))
+
+sns.boxplot(
+    data=ppre_detection_df,
+    x="leiden_nn20_res03",
+    y="pct_ppre_expressed"
+)
+
+sns.stripplot(
+    data=ppre_detection_df,
+    x="leiden_nn20_res03",
+    y="pct_ppre_expressed",
+    hue="disease",
+    dodge=False,
+    alpha=0.7,
+    size=4
+)
+
+plt.xlabel("Cardiomyocyte cluster")
+plt.ylabel("PPRE target genes expressed (%)")
+plt.title("PPRE target gene detection per CM cluster")
+plt.ylim(0, 100)
+plt.legend(title="Disease", bbox_to_anchor=(1.05, 1), loc="upper left")
+plt.tight_layout()
+plt.show()
+# ============================================================
+# 6. Check dependence on pseudobulk size
+# ============================================================
+
+plt.figure(figsize=(7, 5))
+
+sns.scatterplot(
+    data=ppre_detection_df,
+    x="n_cells",
+    y="pct_ppre_expressed",
+    hue="disease",
+    style="leiden_nn20_res03",
+    alpha=0.8
+)
+
+plt.xscale("log")
+plt.xlabel("Number of nuclei in donor-cluster pseudobulk")
+plt.ylabel("PPRE target genes expressed (%)")
+plt.title("PPRE detection versus pseudobulk size")
+plt.tight_layout()
+plt.show()
+# ============================================================
+# 7. Filter small pseudobulks
+# ============================================================
+
+MIN_CELLS = 100
+
+keep_samples = ppre_detection_df["n_cells"] >= MIN_CELLS
+
+ppre_detection_filtered = ppre_detection_df.loc[keep_samples].copy()
+pb_ppre_counts_filtered = pb_ppre_counts.loc[keep_samples].copy()
+pb_ppre_cpm_filtered = pb_ppre_cpm.loc[keep_samples].copy()
+pb_meta_filtered = pb_meta.loc[keep_samples].copy()
+
+print("Samples before filtering:", ppre_detection_df.shape[0])
+print("Samples after filtering:", ppre_detection_filtered.shape[0])
+
+print("\nSamples per cluster after filtering:")
+print(ppre_detection_filtered["leiden_nn20_res03"].value_counts().sort_index())
+
+print("\nDisease representation after filtering:")
+print(pd.crosstab(
+    ppre_detection_filtered["leiden_nn20_res03"],
+    ppre_detection_filtered["disease"]
+))
+# ============================================================
+# 8. Plot PPRE detection after filtering
+# ============================================================
+
+plt.figure(figsize=(8, 5))
+
+sns.boxplot(
+    data=ppre_detection_filtered,
+    x="leiden_nn20_res03",
+    y="pct_ppre_expressed"
+)
+
+sns.stripplot(
+    data=ppre_detection_filtered,
+    x="leiden_nn20_res03",
+    y="pct_ppre_expressed",
+    hue="disease",
+    dodge=False,
+    alpha=0.7,
+    size=4
+)
+
+plt.xlabel("Cardiomyocyte cluster")
+plt.ylabel("PPRE target genes expressed (%)")
+plt.title(f"PPRE target gene detection per CM cluster\nn_cells ≥ {MIN_CELLS}")
+plt.ylim(0, 100)
+plt.legend(title="Disease", bbox_to_anchor=(1.05, 1), loc="upper left")
+plt.tight_layout()
+plt.show()
+# ============================================================
+# 9. Compare before versus after filtering
+# ============================================================
+
+plot_df_before = ppre_detection_df.copy()
+plot_df_before["filter"] = "All pseudobulks"
+
+plot_df_after = ppre_detection_filtered.copy()
+plot_df_after["filter"] = f"n_cells ≥ {MIN_CELLS}"
+
+plot_df_compare = pd.concat([plot_df_before, plot_df_after], axis=0)
+
+plt.figure(figsize=(10, 5))
+
+sns.boxplot(
+    data=plot_df_compare,
+    x="leiden_nn20_res03",
+    y="pct_ppre_expressed",
+    hue="filter"
+)
+
+plt.xlabel("Cardiomyocyte cluster")
+plt.ylabel("PPRE target genes expressed (%)")
+plt.title("Effect of filtering small pseudobulks on PPRE detection")
+plt.ylim(0, 100)
+plt.legend(title="")
+plt.tight_layout()
+plt.show()
+
+Now the differential expression part starts. This should come only after the filtering step.
+
+# ============================================================
+# 10. Pseudobulk differential expression with PyDESeq2
+# ============================================================
+
+# If needed, run once:
+# !pip install pydeseq2
 
 from pydeseq2.dds import DeseqDataSet
 from pydeseq2.ds import DeseqStats
 
+# Use raw counts, not CPM
+counts_de = pb_ppre_counts_filtered.copy()
+meta_de = pb_meta_filtered.copy()
 
-# ------------------------------------------------------------
-# 1. Prepare metadata and raw count matrix
-# ------------------------------------------------------------
+counts_de.index = meta_de.index.astype(str)
+meta_de.index = meta_de.index.astype(str)
 
-# Raw counts, NOT CPM
-counts = pb_ppre_counts.copy()
+meta_de["donor_id"] = meta_de["donor_id"].astype(str)
+meta_de["leiden_nn20_res03"] = meta_de["leiden_nn20_res03"].astype(str)
+meta_de["disease"] = meta_de["disease"].astype(str)
 
-# Metadata
-meta = pb_meta.copy().reset_index(drop=True)
-
-# Make sure counts and metadata have matching indices
-counts.index = meta.index.astype(str)
-meta.index = meta.index.astype(str)
-
-# Make sure key columns are strings
-meta["donor_id"] = meta["donor_id"].astype(str)
-meta["leiden_nn20_res03"] = meta["leiden_nn20_res03"].astype(str)
-
-
-# ------------------------------------------------------------
-# 2. Add n_cells if it is not already in pb_meta
-# ------------------------------------------------------------
-
-if "n_cells" not in meta.columns:
-    print("n_cells not found in pb_meta, calculating from adata.obs")
-    
-    adata.obs["donor_id"] = adata.obs["donor_id"].astype(str)
-    adata.obs["leiden_nn20_res03"] = adata.obs["leiden_nn20_res03"].astype(str)
-    
-    n_cells_df = (
-        adata.obs
-        .groupby(["donor_id", "leiden_nn20_res03"])
-        .size()
-        .reset_index(name="n_cells")
-    )
-    
-    meta = meta.merge(
-        n_cells_df,
-        on=["donor_id", "leiden_nn20_res03"],
-        how="left"
-    )
-    
-    # Reset index after merge
-    meta.index = counts.index
-
-print(meta[["donor_id", "leiden_nn20_res03", "n_cells"]].head())
-
-
-# ------------------------------------------------------------
-# 3. Optional: add disease information from adata.obs
-# ------------------------------------------------------------
-
-if "disease" not in meta.columns:
-    print("disease not found in pb_meta, adding from adata.obs")
-    
-    donor_disease = (
-        adata.obs[["donor_id", "disease"]]
-        .drop_duplicates()
-    )
-    
-    meta = meta.merge(
-        donor_disease,
-        on="donor_id",
-        how="left"
-    )
-    
-    meta.index = counts.index
-
-print(meta[["donor_id", "leiden_nn20_res03", "disease", "n_cells"]].head())
-
-
-# ------------------------------------------------------------
-# 4. Filter small donor-cluster pseudobulks
-# ------------------------------------------------------------
-
-MIN_CELLS = 100
-
-keep_samples = meta["n_cells"] >= MIN_CELLS
-
-counts_filt = counts.loc[keep_samples].copy()
-meta_filt = meta.loc[keep_samples].copy()
-
-print("Samples before filtering:", counts.shape[0])
-print("Samples after filtering:", counts_filt.shape[0])
-
-print("\nSamples per cluster after filtering:")
-print(meta_filt["leiden_nn20_res03"].value_counts().sort_index())
-
-print("\nDisease representation after filtering:")
-print(pd.crosstab(meta_filt["leiden_nn20_res03"], meta_filt["disease"]))
-
-
-# ------------------------------------------------------------
-# 5. Filter lowly expressed PPRE genes
-# ------------------------------------------------------------
-
+# Filter lowly expressed genes
 # Keep genes with at least 10 counts in at least 5 pseudobulk samples
-keep_genes = (counts_filt >= 10).sum(axis=0) >= 5
-
-counts_filt = counts_filt.loc[:, keep_genes].copy()
-
-print("Genes before filtering:", counts.shape[1])
-print("Genes after filtering:", counts_filt.shape[1])
+keep_genes = (counts_de >= 10).sum(axis=0) >= 5
+counts_de = counts_de.loc[:, keep_genes].copy()
 
 # DESeq2 expects integer counts
-counts_filt = counts_filt.round().astype(int)
+counts_de = counts_de.round().astype(int)
 
+print("Samples used for DE:", counts_de.shape[0])
+print("Genes used for DE:", counts_de.shape[1])
+print(meta_de[["donor_id", "leiden_nn20_res03", "disease", "n_cells"]].head())
+# ============================================================
+# 11. Run DESeq2
+# ============================================================
 
-# ------------------------------------------------------------
-# 6. Run DESeq2
-# ------------------------------------------------------------
-
-# Main model:
-# donor_id accounts for individual differences
-# leiden_nn20_res03 tests cluster differences
+# This model tests cluster effects while accounting for donor identity.
+# Do not include disease together with donor_id here, because disease is donor-level
+# and is largely nested within donor.
 
 try:
     dds = DeseqDataSet(
-        counts=counts_filt,
-        metadata=meta_filt,
+        counts=counts_de,
+        metadata=meta_de,
         design_factors=["donor_id", "leiden_nn20_res03"],
         refit_cooks=True
     )
 except TypeError:
-    # For newer PyDESeq2 versions
     dds = DeseqDataSet(
-        counts=counts_filt,
-        metadata=meta_filt,
+        counts=counts_de,
+        metadata=meta_de,
         design="~ donor_id + leiden_nn20_res03",
         refit_cooks=True
     )
 
 dds.deseq2()
+# ============================================================
+# 12. Pairwise DE contrasts: each cluster versus cluster 0
+# ============================================================
 
-
-# ------------------------------------------------------------
-# 7. Run pairwise contrasts: each cluster vs cluster 0
-# ------------------------------------------------------------
-
-clusters = sorted(meta_filt["leiden_nn20_res03"].unique())
 reference_cluster = "0"
 
+clusters = sorted(meta_de["leiden_nn20_res03"].unique())
 clusters_to_compare = [cl for cl in clusters if cl != reference_cluster]
 
 de_results = {}
 
 for cl in clusters_to_compare:
     
-    print(f"\nRunning contrast: cluster {cl} vs cluster {reference_cluster}")
+    contrast_name = f"cluster_{cl}_vs_{reference_cluster}"
+    print(f"\nRunning DE contrast: {contrast_name}")
     
     stat_res = DeseqStats(
         dds,
@@ -174,19 +247,17 @@ for cl in clusters_to_compare:
     res = stat_res.results_df.copy()
     res = res.sort_values("padj")
     
-    de_results[f"cluster_{cl}_vs_{reference_cluster}"] = res
+    de_results[contrast_name] = res
     
     print(res.head(10))
-
-
-# ------------------------------------------------------------
-# 8. Extract significant genes
-# ------------------------------------------------------------
-
-sig_results = {}
+# ============================================================
+# 13. Extract significant DE PPRE genes
+# ============================================================
 
 PADJ_CUTOFF = 0.05
 LFC_CUTOFF = 1
+
+sig_results = {}
 
 for contrast_name, res in de_results.items():
     
@@ -198,38 +269,38 @@ for contrast_name, res in de_results.items():
     sig_results[contrast_name] = sig
     
     print(f"{contrast_name}: {sig.shape[0]} significant genes")
-
-
-# ------------------------------------------------------------
-# 9. Save all DE results
-# ------------------------------------------------------------
+# ============================================================
+# 14. Save DE results
+# ============================================================
 
 for contrast_name, res in de_results.items():
     res.to_csv(f"DESeq2_PPRE_{contrast_name}.csv")
 
 for contrast_name, sig in sig_results.items():
     sig.to_csv(f"DESeq2_PPRE_{contrast_name}_significant.csv")
+# ============================================================
+# 15. Volcano plot function
+# ============================================================
 
-
-# ------------------------------------------------------------
-# 10. Volcano plot function
-# ------------------------------------------------------------
-
-def plot_volcano(res, title):
+def plot_volcano(res, title, padj_cutoff=0.05, lfc_cutoff=1):
     
     plot_df = res.copy()
     plot_df = plot_df.dropna(subset=["padj", "log2FoldChange"])
     
-    # Avoid infinite values if padj is 0
-    plot_df["padj_plot"] = plot_df["padj"].replace(0, np.nan)
-    min_nonzero = plot_df["padj_plot"].min()
-    plot_df["padj_plot"] = plot_df["padj_plot"].fillna(min_nonzero)
+    # Avoid infinite values if padj is zero
+    nonzero_padj = plot_df.loc[plot_df["padj"] > 0, "padj"]
+    
+    if len(nonzero_padj) > 0:
+        min_nonzero = nonzero_padj.min()
+        plot_df["padj_plot"] = plot_df["padj"].replace(0, min_nonzero)
+    else:
+        plot_df["padj_plot"] = plot_df["padj"]
     
     plot_df["minus_log10_padj"] = -np.log10(plot_df["padj_plot"])
     
     plot_df["significant"] = (
-        (plot_df["padj"] < PADJ_CUTOFF) &
-        (plot_df["log2FoldChange"].abs() > LFC_CUTOFF)
+        (plot_df["padj"] < padj_cutoff) &
+        (plot_df["log2FoldChange"].abs() > lfc_cutoff)
     )
     
     plt.figure(figsize=(6, 5))
@@ -243,9 +314,9 @@ def plot_volcano(res, title):
         s=20
     )
     
-    plt.axvline(-LFC_CUTOFF, linestyle="--", color="black")
-    plt.axvline(LFC_CUTOFF, linestyle="--", color="black")
-    plt.axhline(-np.log10(PADJ_CUTOFF), linestyle="--", color="black")
+    plt.axvline(-lfc_cutoff, linestyle="--", color="black")
+    plt.axvline(lfc_cutoff, linestyle="--", color="black")
+    plt.axhline(-np.log10(padj_cutoff), linestyle="--", color="black")
     
     plt.xlabel("log2 fold change")
     plt.ylabel("-log10 adjusted p-value")
@@ -255,19 +326,18 @@ def plot_volcano(res, title):
     plt.show()
 
 
-# Example volcano plots
+# Plot all contrasts
 for contrast_name, res in de_results.items():
     plot_volcano(
         res,
-        title=f"PPRE genes DE: {contrast_name.replace('_', ' ')}"
+        title=f"PPRE genes DE: {contrast_name.replace('_', ' ')}",
+        padj_cutoff=PADJ_CUTOFF,
+        lfc_cutoff=LFC_CUTOFF
     )
+# ============================================================
+# 16. Heatmap of top DE genes for one contrast
+# ============================================================
 
-
-# ------------------------------------------------------------
-# 11. Heatmap of top DE genes for one contrast
-# ------------------------------------------------------------
-
-# Choose a contrast to plot
 contrast_to_plot = "cluster_5_vs_0"
 
 if contrast_to_plot in de_results:
@@ -281,15 +351,14 @@ if contrast_to_plot in de_results:
         .index
     )
     
-    # Get normalized counts from DESeq2
     norm_counts = pd.DataFrame(
         dds.layers["normed_counts"],
-        index=counts_filt.index,
-        columns=counts_filt.columns
+        index=counts_de.index,
+        columns=counts_de.columns
     )
     
     heat_df = np.log1p(norm_counts[top_genes])
-    heat_df["cluster"] = meta_filt["leiden_nn20_res03"].values
+    heat_df["cluster"] = meta_de["leiden_nn20_res03"].values
     
     cluster_mean_mat = (
         heat_df
@@ -312,23 +381,3 @@ if contrast_to_plot in de_results:
 
 else:
     print(f"{contrast_to_plot} not found in de_results.")
-
-
-# ------------------------------------------------------------
-# 12. Optional: combine all significant genes into one table
-# ------------------------------------------------------------
-
-all_sig = []
-
-for contrast_name, sig in sig_results.items():
-    temp = sig.copy()
-    temp["contrast"] = contrast_name
-    temp["gene"] = temp.index
-    all_sig.append(temp)
-
-if len(all_sig) > 0:
-    all_sig_df = pd.concat(all_sig, axis=0)
-    all_sig_df.to_csv("DESeq2_PPRE_all_significant_genes.csv", index=False)
-    print(all_sig_df.head())
-else:
-    print("No significant genes found.")
