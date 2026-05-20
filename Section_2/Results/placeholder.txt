@@ -1,14 +1,29 @@
-sns.boxplot(
-    data=vcm.obs,
-    x="leiden_nn20_res03",
-    y="PPRE_genes_score"
+import numpy as np
+import statsmodels.api as sm
+
+score_col = "PPRE_genes_score"
+
+for name, adata in {
+    "full_dataset": ACM_DCM_data,
+    "cardiomyocytes": ACM_DCM_data_cardiomyocytes
+}.items():
+
+    df = adata.obs[[score_col, "n_counts"]].dropna().copy()
+    df["log_n_counts"] = np.log1p(df["n_counts"])
+
+    X = sm.add_constant(df[["log_n_counts"]])
+    model = sm.OLS(df[score_col], X).fit()
+
+    resid_col = f"{score_col}_resid_ncounts"
+    adata.obs[resid_col] = np.nan
+    adata.obs.loc[df.index, resid_col] = model.resid
+
+    print(f"\n{name}")
+    print(model.summary())
+
+sc.pl.umap(
+    ACM_DCM_data_cardiomyocytes,
+    color=["PPRE_genes_score", "n_counts", "PPRE_genes_score_resid_ncounts"],
+    cmap="viridis",
+    ncols=3
 )
-sns.stripplot(
-    data=vcm.obs.sample(min(5000, vcm.n_obs), random_state=1),
-    x="leiden_nn20_res03",
-    y="PPRE_genes_score",
-    color="black",
-    alpha=0.15,
-    size=1
-)
-plt.show()
