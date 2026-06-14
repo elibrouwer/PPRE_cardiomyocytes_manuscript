@@ -1,26 +1,10 @@
-import numpy as np
-import pandas as pd
+x = vcm.raw.X
 
-# 1. Subset your data to just the Cardiomyocyte cluster
-# (Replace 'Cardiomyocyte' with the exact name in your cell_type column)
-cm_adata = ACM_DCM_data[ACM_DCM_data.obs['cell_type'] == 'Cardiomyocyte'].copy()
+values = x.data if sparse.issparse(x) else np.asarray(x).ravel()
 
-# 2. Extract expression matrix and n_counts vector
-expression_matrix = cm_adata.X
-if isinstance(expression_matrix, np.ndarray) == False:
-    expression_matrix = expression_matrix.toarray() # Convert sparse matrix if needed
-
-n_counts_vector = cm_adata.obs['n_counts'].values
-
-# 3. Calculate correlation of every gene's expression against n_counts
-gene_correlations = []
-for i, gene in enumerate(cm_adata.var_names):
-    corr = np.corrcoef(expression_matrix[:, i], n_counts_vector)[0, 1]
-    gene_correlations.append(corr)
-
-# 4. Rank the genes
-corr_df = pd.DataFrame(index=cm_adata.var_names, data={'correlation_with_counts': gene_correlations})
-corr_df = corr_df.dropna().sort_values(by='correlation_with_counts', ascending=False)
-
-print("Top genes positively driving the cardiomyocyte gradient:")
-print(corr_df.head(15))
+print(values[:20])
+print("Maximum:", values.max())
+print(
+    "Fraction non-integer:",
+    np.mean(np.abs(values - np.round(values)) > 1e-8)
+)
