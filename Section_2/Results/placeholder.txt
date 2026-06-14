@@ -1,29 +1,7 @@
-import numpy as np
-import statsmodels.api as sm
+print("Available data representations:")
+print("Current data matrix shape (log-normalized):", ACM_DCM_data.X.shape)
+print("Is raw data stored in .raw?", ACM_DCM_data.raw is not None)
+print("Available layers (often contains raw counts):", list(ACM_DCM_data.layers.keys()))
 
-score_col = "PPRE_genes_score"
-
-for name, adata in {
-    "full_dataset": ACM_DCM_data,
-    "cardiomyocytes": ACM_DCM_data_cardiomyocytes
-}.items():
-
-    df = adata.obs[[score_col, "n_counts"]].dropna().copy()
-    df["log_n_counts"] = np.log1p(df["n_counts"])
-
-    X = sm.add_constant(df[["log_n_counts"]])
-    model = sm.OLS(df[score_col], X).fit()
-
-    resid_col = f"{score_col}_resid_ncounts"
-    adata.obs[resid_col] = np.nan
-    adata.obs.loc[df.index, resid_col] = model.resid
-
-    print(f"\n{name}")
-    print(model.summary())
-
-sc.pl.umap(
-    ACM_DCM_data_cardiomyocytes,
-    color=["PPRE_genes_score", "n_counts", "PPRE_genes_score_resid_ncounts"],
-    cmap="viridis",
-    ncols=3
-)
+print("\nPre-computed embeddings (The Author's Original Plots):")
+print(list(ACM_DCM_data.obsm.keys()))
