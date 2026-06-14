@@ -1,7 +1,6 @@
-print("Available data representations:")
-print("Current data matrix shape (log-normalized):", ACM_DCM_data.X.shape)
-print("Is raw data stored in .raw?", ACM_DCM_data.raw is not None)
-print("Available layers (often contains raw counts):", list(ACM_DCM_data.layers.keys()))
-
-print("\nPre-computed embeddings (The Author's Original Plots):")
-print(list(ACM_DCM_data.obsm.keys()))
+# Plot the author's original integrated UMAP
+sc.pl.embedding(
+    ACM_DCM_data, 
+    basis="X_umap", 
+    color=["disease", "n_counts", "percent_mito"]
+)
