@@ -3,284 +3,308 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from scipy.stats import spearmanr
 
-# ============================================================
-# SETTINGS
-# ============================================================
-
 adata = ACM_DCM_data
 
-donor_column = "donor_id"
+celltype_column = "cell_type"
 solo_column = "solo_score"
+count_column = "n_counts"
+gene_column = "n_genes"
 disease_column = "disease"
-
-sns.set_theme(style="whitegrid")
-
-
-# ============================================================
-# CREATE CLEAN CELL-LEVEL DATAFRAME
-# ============================================================
+donor_column = "donor_id"
 
 required_columns = [
-    donor_column,
+    celltype_column,
     solo_column,
-    disease_column
+    count_column,
+    gene_column,
+    disease_column,
+    donor_column
 ]
 
-missing_columns = [
+missing = [
     col for col in required_columns
     if col not in adata.obs.columns
 ]
 
-if missing_columns:
+if missing:
     raise KeyError(
-        f"Missing columns: {missing_columns}\n"
+        f"Missing columns: {missing}\n"
         f"Available columns:\n{adata.obs.columns.tolist()}"
     )
 
-df_solo = adata.obs[
-    required_columns
-].copy()
+df_check = adata.obs[required_columns].copy()
 
-df_solo[solo_column] = pd.to_numeric(
-    df_solo[solo_column],
-    errors="coerce"
+for col in [solo_column, count_column, gene_column]:
+    df_check[col] = pd.to_numeric(
+        df_check[col],
+        errors="coerce"
+    )
+
+df_check = df_check.dropna(
+    subset=[
+        celltype_column,
+        solo_column,
+        count_column,
+        gene_column
+    ]
 )
 
-df_solo = df_solo.dropna(
-    subset=required_columns
-)
-
-df_solo[donor_column] = (
-    df_solo[donor_column].astype(str)
-)
-
-df_solo[disease_column] = (
-    df_solo[disease_column].astype(str)
-)
-
-print(f"Number of cells: {len(df_solo):,}")
-print(
-    f"Number of donors: "
-    f"{df_solo[donor_column].nunique()}"
-)
+print(df_check[celltype_column].value_counts())
 
 
 # ============================================================
-# CHECK THAT EACH DONOR HAS ONE DISEASE LABEL
+# 1. SOLO SCORE BY CELL TYPE
 # ============================================================
 
-disease_check = (
-    df_solo
-    .groupby(donor_column, observed=True)[disease_column]
-    .nunique()
+celltype_order = (
+    df_check
+    .groupby(celltype_column, observed=True)[solo_column]
+    .median()
+    .sort_values()
+    .index
+    .tolist()
 )
 
-problematic_donors = disease_check[
-    disease_check > 1
+plt.figure(
+    figsize=(max(12, len(celltype_order) * 0.6), 6)
+)
+
+sns.boxplot(
+    data=df_check,
+    x=celltype_column,
+    y=solo_column,
+    order=celltype_order,
+    showfliers=False
+)
+
+plt.xlabel("Cell type")
+plt.ylabel("SOLO score")
+plt.title("SOLO score distribution by cell type")
+plt.xticks(rotation=90)
+plt.tight_layout()
+plt.show()
+
+
+# ============================================================
+# 2. SUBSET CARDIOMYOCYTES
+# ============================================================
+
+cardiomyocyte_labels = [
+    label
+    for label in df_check[celltype_column].dropna().unique()
+    if "cardio" in str(label).lower()
 ]
 
-if problematic_donors.empty:
-    print("Every donor has one disease label.")
-else:
-    print(
-        "\nWarning: these donors have multiple disease labels:"
-    )
-    print(problematic_donors)
+print("Cardiomyocyte labels found:")
+print(cardiomyocyte_labels)
+
+cm_df = df_check[
+    df_check[celltype_column].isin(cardiomyocyte_labels)
+].copy()
+
+print(f"Number of cardiomyocyte nuclei: {len(cm_df):,}")
 
 
 # ============================================================
-# CREATE DONOR-LEVEL SUMMARY
+# 3. SOLO SCORE VERSUS n_counts IN CARDIOMYOCYTES
 # ============================================================
 
-donor_solo_summary = (
-    df_solo
+rho_counts, p_counts = spearmanr(
+    cm_df[count_column],
+    cm_df[solo_column],
+    nan_policy="omit"
+)
+
+plt.figure(figsize=(8, 6))
+
+sns.scatterplot(
+    data=cm_df,
+    x=count_column,
+    y=solo_column,
+    hue=disease_column,
+    alpha=0.25,
+    s=12
+)
+
+plt.xscale("log")
+plt.xlabel("n_counts")
+plt.ylabel("SOLO score")
+plt.title(
+    "SOLO score versus n_counts in cardiomyocytes\n"
+    f"Spearman rho = {rho_counts:.2f}, p = {p_counts:.3g}"
+)
+
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+
+plt.tight_layout()
+plt.show()
+
+
+# ============================================================
+# 4. SOLO SCORE VERSUS n_genes IN CARDIOMYOCYTES
+# ============================================================
+
+rho_genes, p_genes = spearmanr(
+    cm_df[gene_column],
+    cm_df[solo_column],
+    nan_policy="omit"
+)
+
+plt.figure(figsize=(8, 6))
+
+sns.scatterplot(
+    data=cm_df,
+    x=gene_column,
+    y=solo_column,
+    hue=disease_column,
+    alpha=0.25,
+    s=12
+)
+
+plt.xlabel("n_genes")
+plt.ylabel("SOLO score")
+plt.title(
+    "SOLO score versus n_genes in cardiomyocytes\n"
+    f"Spearman rho = {rho_genes:.2f}, p = {p_genes:.3g}"
+)
+
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+
+plt.tight_layout()
+plt.show()
+
+
+# ============================================================
+# 5. DEFINE RELATIVE HIGH-SOLO CARDIOMYOCYTES
+# ============================================================
+
+# This is not a doublet threshold.
+# It only marks the top 5% of cardiomyocyte SOLO scores
+# for exploratory comparison.
+
+solo_q95 = cm_df[solo_column].quantile(0.95)
+
+cm_df["solo_group"] = pd.Categorical(
+    [
+        "Top 5% SOLO score" if value >= solo_q95
+        else "Lower 95%"
+        for value in cm_df[solo_column]
+    ],
+    categories=["Lower 95%", "Top 5% SOLO score"],
+    ordered=True
+)
+
+print(f"Cardiomyocyte SOLO 95th percentile: {solo_q95:.6f}")
+
+
+# ============================================================
+# 6. COMPARE n_counts BETWEEN HIGH-SOLO AND OTHER CMs
+# ============================================================
+
+plt.figure(figsize=(7, 6))
+
+sns.boxplot(
+    data=cm_df,
+    x="solo_group",
+    y=count_column,
+    showfliers=False
+)
+
+sns.stripplot(
+    data=cm_df.sample(
+        n=min(5000, len(cm_df)),
+        random_state=1
+    ),
+    x="solo_group",
+    y=count_column,
+    alpha=0.2,
+    size=2,
+    jitter=True
+)
+
+plt.yscale("log")
+plt.xlabel("")
+plt.ylabel("n_counts, log scale")
+plt.title("n_counts in cardiomyocytes by relative SOLO-score group")
+plt.tight_layout()
+plt.show()
+
+
+# ============================================================
+# 7. COMPARE n_genes BETWEEN HIGH-SOLO AND OTHER CMs
+# ============================================================
+
+plt.figure(figsize=(7, 6))
+
+sns.boxplot(
+    data=cm_df,
+    x="solo_group",
+    y=gene_column,
+    showfliers=False
+)
+
+sns.stripplot(
+    data=cm_df.sample(
+        n=min(5000, len(cm_df)),
+        random_state=1
+    ),
+    x="solo_group",
+    y=gene_column,
+    alpha=0.2,
+    size=2,
+    jitter=True
+)
+
+plt.xlabel("")
+plt.ylabel("n_genes")
+plt.title("n_genes in cardiomyocytes by relative SOLO-score group")
+plt.tight_layout()
+plt.show()
+
+
+# ============================================================
+# 8. DONOR-LEVEL CARDIOMYOCYTE SUMMARY
+# ============================================================
+
+cm_donor_summary = (
+    cm_df
     .groupby(donor_column, observed=True)
     .agg(
-        n_cells=(solo_column, "size"),
-        mean_solo_score=(solo_column, "mean"),
+        n_cardiomyocytes=(solo_column, "size"),
         median_solo_score=(solo_column, "median"),
-        q90_solo_score=(
-            solo_column,
-            lambda x: x.quantile(0.90)
-        ),
-        q95_solo_score=(
-            solo_column,
-            lambda x: x.quantile(0.95)
-        ),
+        q95_solo_score=(solo_column, lambda x: x.quantile(0.95)),
+        median_n_counts=(count_column, "median"),
+        median_n_genes=(gene_column, "median"),
         disease=(disease_column, "first")
     )
     .reset_index()
 )
 
-donor_solo_summary = (
-    donor_solo_summary
-    .sort_values("q95_solo_score")
-    .reset_index(drop=True)
-)
+plt.figure(figsize=(8, 6))
 
-print("\nDonor-level SOLO summary:")
-print(donor_solo_summary)
-
-
-# ============================================================
-# SAVE SUMMARY TABLE
-# ============================================================
-
-donor_solo_summary.to_csv(
-    "donor_solo_summary.csv",
-    index=False
-)
-
-print(
-    "\nSaved summary table as: donor_solo_summary.csv"
-)
-
-
-# ============================================================
-# DONOR ORDER
-# ============================================================
-
-donor_order = (
-    donor_solo_summary[donor_column]
-    .tolist()
-)
-
-figure_width = max(
-    12,
-    len(donor_order) * 0.35
-)
-
-
-# ============================================================
-# PLOT 1: FULL SOLO SCORE DISTRIBUTION PER DONOR
-# ============================================================
-
-plt.figure(
-    figsize=(figure_width, 7)
-)
-
-sns.boxplot(
-    data=df_solo,
-    x=donor_column,
-    y=solo_column,
-    hue=disease_column,
-    order=donor_order,
-    dodge=False,
-    showfliers=False,
-    width=0.75
-)
-
-plt.xlabel("Donor")
-plt.ylabel("SOLO score")
-plt.title(
-    "Distribution of SOLO scores per donor"
-)
-plt.xticks(rotation=90)
-
-plt.legend(
-    title="Disease",
-    bbox_to_anchor=(1.02, 1),
-    loc="upper left"
-)
-
-plt.tight_layout()
-plt.show()
-
-
-# ============================================================
-# PLOT 2: MEDIAN SOLO SCORE PER DONOR
-# ============================================================
-
-plt.figure(
-    figsize=(figure_width, 6)
-)
-
-sns.barplot(
-    data=donor_solo_summary,
-    x=donor_column,
-    y="median_solo_score",
-    hue="disease",
-    order=donor_order,
-    dodge=False
-)
-
-plt.xlabel("Donor")
-plt.ylabel("Median SOLO score")
-plt.title(
-    "Median SOLO score per donor"
-)
-plt.xticks(rotation=90)
-
-plt.legend(
-    title="Disease",
-    bbox_to_anchor=(1.02, 1),
-    loc="upper left"
-)
-
-plt.tight_layout()
-plt.show()
-
-
-# ============================================================
-# PLOT 3: 90TH PERCENTILE SOLO SCORE PER DONOR
-# ============================================================
-
-plt.figure(
-    figsize=(figure_width, 6)
-)
-
-sns.barplot(
-    data=donor_solo_summary,
-    x=donor_column,
-    y="q90_solo_score",
-    hue="disease",
-    order=donor_order,
-    dodge=False
-)
-
-plt.xlabel("Donor")
-plt.ylabel("90th percentile SOLO score")
-plt.title(
-    "90th percentile SOLO score per donor"
-)
-plt.xticks(rotation=90)
-
-plt.legend(
-    title="Disease",
-    bbox_to_anchor=(1.02, 1),
-    loc="upper left"
-)
-
-plt.tight_layout()
-plt.show()
-
-
-# ============================================================
-# PLOT 4: 95TH PERCENTILE SOLO SCORE PER DONOR
-# ============================================================
-
-plt.figure(
-    figsize=(figure_width, 6)
-)
-
-sns.barplot(
-    data=donor_solo_summary,
-    x=donor_column,
+sns.scatterplot(
+    data=cm_donor_summary,
+    x="median_n_counts",
     y="q95_solo_score",
     hue="disease",
-    order=donor_order,
-    dodge=False
+    size="n_cardiomyocytes",
+    sizes=(30, 180)
 )
 
-plt.xlabel("Donor")
+plt.xscale("log")
+plt.xlabel("Median n_counts in cardiomyocytes")
 plt.ylabel("95th percentile SOLO score")
-plt.title(
-    "95th percentile SOLO score per donor"
-)
-plt.xticks(rotation=90)
+plt.title("Cardiomyocyte SOLO upper tail versus count depth")
 
 plt.legend(
-    title="Disease",
     bbox_to_anchor=(1.02, 1),
     loc="upper left"
 )
@@ -290,144 +314,15 @@ plt.show()
 
 
 # ============================================================
-# PLOT 5: COMPARE MEDIAN, 90TH AND 95TH PERCENTILES
+# 9. PRINT CORRELATIONS
 # ============================================================
 
-solo_long = donor_solo_summary.melt(
-    id_vars=[
-        donor_column,
-        "n_cells",
-        "disease"
-    ],
-    value_vars=[
-        "median_solo_score",
-        "q90_solo_score",
-        "q95_solo_score"
-    ],
-    var_name="summary_measure",
-    value_name="solo_score"
-)
-
-measure_labels = {
-    "median_solo_score": "Median",
-    "q90_solo_score": "90th percentile",
-    "q95_solo_score": "95th percentile"
-}
-
-solo_long["summary_measure"] = (
-    solo_long["summary_measure"]
-    .map(measure_labels)
-)
-
-plt.figure(figsize=(9, 6))
-
-sns.boxplot(
-    data=solo_long,
-    x="summary_measure",
-    y="solo_score",
-    showfliers=False
-)
-
-sns.stripplot(
-    data=solo_long,
-    x="summary_measure",
-    y="solo_score",
-    hue="disease",
-    jitter=True,
-    alpha=0.75,
-    size=5
-)
-
-plt.xlabel("")
-plt.ylabel("Donor-level SOLO score")
-plt.title(
-    "SOLO score summaries across donors"
-)
-
-plt.legend(
-    title="Disease",
-    bbox_to_anchor=(1.02, 1),
-    loc="upper left"
-)
-
-plt.tight_layout()
-plt.show()
-
-
-# ============================================================
-# PLOT 6 TO 8: RELATION WITH NUMBER OF CELLS
-# ============================================================
-
-metrics = {
-    "median_solo_score": "Median SOLO score",
-    "q90_solo_score": "90th percentile SOLO score",
-    "q95_solo_score": "95th percentile SOLO score"
-}
-
-correlation_results = []
-
-for metric, y_label in metrics.items():
-
-    rho, p_value = spearmanr(
-        donor_solo_summary["n_cells"],
-        donor_solo_summary[metric],
-        nan_policy="omit"
-    )
-
-    correlation_results.append({
-        "metric": y_label,
-        "spearman_rho": rho,
-        "p_value": p_value
-    })
-
-    plt.figure(figsize=(9, 6))
-
-    sns.scatterplot(
-        data=donor_solo_summary,
-        x="n_cells",
-        y=metric,
-        hue="disease",
-        s=80
-    )
-
-    plt.xlabel(
-        "Number of cells per donor"
-    )
-    plt.ylabel(y_label)
-
-    plt.title(
-        f"{y_label} versus number of cells per donor\n"
-        f"Spearman rho = {rho:.2f}, "
-        f"p = {p_value:.3g}"
-    )
-
-    plt.legend(
-        title="Disease",
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left"
-    )
-
-    plt.tight_layout()
-    plt.show()
-
-
-# ============================================================
-# PRINT CORRELATION RESULTS
-# ============================================================
-
-correlation_results = pd.DataFrame(
-    correlation_results
-)
-
-print("\nCorrelation results:")
-print(correlation_results)
-
-correlation_results.to_csv(
-    "solo_score_correlations.csv",
-    index=False
-)
-
+print("\nCardiomyocyte-level correlations:")
 print(
-    "\nSaved correlations as: "
-    "solo_score_correlations.csv"
+    f"SOLO score versus n_counts: "
+    f"rho = {rho_counts:.3f}, p = {p_counts:.4g}"
+)
+print(
+    f"SOLO score versus n_genes: "
+    f"rho = {rho_genes:.3f}, p = {p_genes:.4g}"
 )
