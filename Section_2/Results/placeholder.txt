@@ -1,328 +1,161 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-from scipy.stats import spearmanr
 
-adata = ACM_DCM_data
+# Select the relevant columns from AnnData metadata
+# Replace "donor" if your donor column has another name
+df = ACM_DCM_data.obs[["donor_id", "n_counts", "disease", "Region_x", "assay", "tissue", "is_primary_data", "scrublet_score_z"]].copy()
 
-celltype_column = "cell_type"
-solo_column = "solo_score"
-count_column = "n_counts"
-gene_column = "n_genes"
-disease_column = "disease"
-donor_column = "donor_id"
+# Remove missing values
+df = df.dropna(subset=["donor_id", "n_counts", "disease", "Region_x", "assay", "tissue", "is_primary_data", "scrublet_score_z"])
+print(df)
+# Make sure n_counts is numeric
+df["n_counts"] = pd.to_numeric(df["n_counts"], errors="coerce")
+df = df.dropna(subset=["n_counts"])
 
-required_columns = [
-    celltype_column,
-    solo_column,
-    count_column,
-    gene_column,
-    disease_column,
-    donor_column
-]
+# A log scale cannot display zero or negative values
+df = df[df["n_counts"] > 0]
 
-missing = [
-    col for col in required_columns
-    if col not in adata.obs.columns
-]
-
-if missing:
-    raise KeyError(
-        f"Missing columns: {missing}\n"
-        f"Available columns:\n{adata.obs.columns.tolist()}"
-    )
-
-df_check = adata.obs[required_columns].copy()
-
-for col in [solo_column, count_column, gene_column]:
-    df_check[col] = pd.to_numeric(
-        df_check[col],
-        errors="coerce"
-    )
-
-df_check = df_check.dropna(
-    subset=[
-        celltype_column,
-        solo_column,
-        count_column,
-        gene_column
-    ]
-)
-
-print(df_check[celltype_column].value_counts())
-
-
-# ============================================================
-# 1. SOLO SCORE BY CELL TYPE
-# ============================================================
-
-celltype_order = (
-    df_check
-    .groupby(celltype_column, observed=True)[solo_column]
+# Order donors from lowest to highest median n_counts
+donor_order = (
+    df.groupby("donor_id", observed=True)["n_counts"]
     .median()
     .sort_values()
     .index
     .tolist()
 )
 
-plt.figure(
-    figsize=(max(12, len(celltype_order) * 0.6), 6)
-)
+# Make the figure wider when there are many donors
+figure_width = max(10, len(donor_order) * 0.35)
+
+plt.figure(figsize=(figure_width, 6))
 
 sns.boxplot(
-    data=df_check,
-    x=celltype_column,
-    y=solo_column,
-    order=celltype_order,
-    showfliers=False
-)
-
-plt.xlabel("Cell type")
-plt.ylabel("SOLO score")
-plt.title("SOLO score distribution by cell type")
-plt.xticks(rotation=90)
-plt.tight_layout()
-plt.show()
-
-
-# ============================================================
-# 2. SUBSET CARDIOMYOCYTES
-# ============================================================
-
-cardiomyocyte_labels = [
-    label
-    for label in df_check[celltype_column].dropna().unique()
-    if "cardio" in str(label).lower()
-]
-
-print("Cardiomyocyte labels found:")
-print(cardiomyocyte_labels)
-
-cm_df = df_check[
-    df_check[celltype_column].isin(cardiomyocyte_labels)
-].copy()
-
-print(f"Number of cardiomyocyte nuclei: {len(cm_df):,}")
-
-
-# ============================================================
-# 3. SOLO SCORE VERSUS n_counts IN CARDIOMYOCYTES
-# ============================================================
-
-rho_counts, p_counts = spearmanr(
-    cm_df[count_column],
-    cm_df[solo_column],
-    nan_policy="omit"
-)
-
-plt.figure(figsize=(8, 6))
-
-sns.scatterplot(
-    data=cm_df,
-    x=count_column,
-    y=solo_column,
-    hue=disease_column,
-    alpha=0.25,
-    s=12
-)
-
-plt.xscale("log")
-plt.xlabel("n_counts")
-plt.ylabel("SOLO score")
-plt.title(
-    "SOLO score versus n_counts in cardiomyocytes\n"
-    f"Spearman rho = {rho_counts:.2f}, p = {p_counts:.3g}"
-)
-
-plt.legend(
-    title="Disease",
-    bbox_to_anchor=(1.02, 1),
-    loc="upper left"
-)
-
-plt.tight_layout()
-plt.show()
-
-
-# ============================================================
-# 4. SOLO SCORE VERSUS n_genes IN CARDIOMYOCYTES
-# ============================================================
-
-rho_genes, p_genes = spearmanr(
-    cm_df[gene_column],
-    cm_df[solo_column],
-    nan_policy="omit"
-)
-
-plt.figure(figsize=(8, 6))
-
-sns.scatterplot(
-    data=cm_df,
-    x=gene_column,
-    y=solo_column,
-    hue=disease_column,
-    alpha=0.25,
-    s=12
-)
-
-plt.xlabel("n_genes")
-plt.ylabel("SOLO score")
-plt.title(
-    "SOLO score versus n_genes in cardiomyocytes\n"
-    f"Spearman rho = {rho_genes:.2f}, p = {p_genes:.3g}"
-)
-
-plt.legend(
-    title="Disease",
-    bbox_to_anchor=(1.02, 1),
-    loc="upper left"
-)
-
-plt.tight_layout()
-plt.show()
-
-
-# ============================================================
-# 5. DEFINE RELATIVE HIGH-SOLO CARDIOMYOCYTES
-# ============================================================
-
-# This is not a doublet threshold.
-# It only marks the top 5% of cardiomyocyte SOLO scores
-# for exploratory comparison.
-
-solo_q95 = cm_df[solo_column].quantile(0.95)
-
-cm_df["solo_group"] = pd.Categorical(
-    [
-        "Top 5% SOLO score" if value >= solo_q95
-        else "Lower 95%"
-        for value in cm_df[solo_column]
-    ],
-    categories=["Lower 95%", "Top 5% SOLO score"],
-    ordered=True
-)
-
-print(f"Cardiomyocyte SOLO 95th percentile: {solo_q95:.6f}")
-
-
-# ============================================================
-# 6. COMPARE n_counts BETWEEN HIGH-SOLO AND OTHER CMs
-# ============================================================
-
-plt.figure(figsize=(7, 6))
-
-sns.boxplot(
-    data=cm_df,
-    x="solo_group",
-    y=count_column,
-    showfliers=False
-)
-
-sns.stripplot(
-    data=cm_df.sample(
-        n=min(5000, len(cm_df)),
-        random_state=1
-    ),
-    x="solo_group",
-    y=count_column,
-    alpha=0.2,
-    size=2,
-    jitter=True
+    data=df,
+    x="donor_id",
+    y="n_counts",
+    hue = "disease", 
+    order=donor_order,
+    showfliers=False,
+    dodge = False
 )
 
 plt.yscale("log")
-plt.xlabel("")
+plt.xlabel("Donor")
 plt.ylabel("n_counts, log scale")
-plt.title("n_counts in cardiomyocytes by relative SOLO-score group")
+plt.title("Distribution of n_counts per donor")
+plt.xticks(rotation=90, ha="center")
 plt.tight_layout()
 plt.show()
 
+figure_width = max(10, len(donor_order) * 0.35)
 
-# ============================================================
-# 7. COMPARE n_genes BETWEEN HIGH-SOLO AND OTHER CMs
-# ============================================================
-
-plt.figure(figsize=(7, 6))
+plt.figure(figsize=(figure_width, 6))
 
 sns.boxplot(
-    data=cm_df,
-    x="solo_group",
-    y=gene_column,
-    showfliers=False
+    data=df,
+    x="donor_id",
+    y="n_counts",
+    hue = "Region_x", 
+    order=donor_order,
+    showfliers=False,
+    dodge = False
 )
 
-sns.stripplot(
-    data=cm_df.sample(
-        n=min(5000, len(cm_df)),
-        random_state=1
-    ),
-    x="solo_group",
-    y=gene_column,
-    alpha=0.2,
-    size=2,
-    jitter=True
-)
-
-plt.xlabel("")
-plt.ylabel("n_genes")
-plt.title("n_genes in cardiomyocytes by relative SOLO-score group")
+plt.yscale("log")
+plt.xlabel("Donor")
+plt.ylabel("n_counts, log scale")
+plt.title("Distribution of n_counts per donor")
+plt.xticks(rotation=90, ha="center")
 plt.tight_layout()
 plt.show()
 
+figure_width = max(10, len(donor_order) * 0.35)
 
-# ============================================================
-# 8. DONOR-LEVEL CARDIOMYOCYTE SUMMARY
-# ============================================================
+plt.figure(figsize=(figure_width, 6))
 
-cm_donor_summary = (
-    cm_df
-    .groupby(donor_column, observed=True)
-    .agg(
-        n_cardiomyocytes=(solo_column, "size"),
-        median_solo_score=(solo_column, "median"),
-        q95_solo_score=(solo_column, lambda x: x.quantile(0.95)),
-        median_n_counts=(count_column, "median"),
-        median_n_genes=(gene_column, "median"),
-        disease=(disease_column, "first")
-    )
-    .reset_index()
+sns.boxplot(
+    data=df,
+    x="donor_id",
+    y="n_counts",
+    hue = "assay", 
+    order=donor_order,
+    showfliers=False,
+    dodge = False
 )
 
-plt.figure(figsize=(8, 6))
+plt.yscale("log")
+plt.xlabel("Donor")
+plt.ylabel("n_counts, log scale")
+plt.title("Distribution of n_counts per donor")
+plt.xticks(rotation=90, ha="center")
+plt.tight_layout()
+plt.show()
+
+figure_width = max(10, len(donor_order) * 0.35)
+
+plt.figure(figsize=(figure_width, 6))
+
+sns.boxplot(
+    data=df,
+    x="donor_id",
+    y="n_counts",
+    hue = "tissue", 
+    order=donor_order,
+    showfliers=False,
+    dodge = False
+)
+
+plt.yscale("log")
+plt.xlabel("Donor")
+plt.ylabel("n_counts, log scale")
+plt.title("Distribution of n_counts per donor")
+plt.xticks(rotation=90, ha="center")
+plt.tight_layout()
+plt.show()
+
+plt.figure(figsize=(figure_width, 6))
+
+sns.boxplot(
+    data=df,
+    x="donor_id",
+    y="n_counts",
+    hue = "is_primary_data", 
+    order=donor_order,
+    showfliers=False,
+    dodge = False
+)
+
+plt.yscale("log")
+plt.xlabel("Donor")
+plt.ylabel("n_counts, log scale")
+plt.title("Distribution of n_counts per donor")
+plt.xticks(rotation=90, ha="center")
+plt.tight_layout()
+plt.show()
+
+donor_summary = (
+    df.groupby("donor_id", observed=True)["n_counts"]
+      .agg(
+          median_n_counts="median",
+          mean_n_counts="mean",
+          n_cells="size"
+      )
+      .reset_index()
+)
+
+plt.figure(figsize=(10, 6))
 
 sns.scatterplot(
-    data=cm_donor_summary,
-    x="median_n_counts",
-    y="q95_solo_score",
-    hue="disease",
-    size="n_cardiomyocytes",
-    sizes=(30, 180)
+    data=donor_summary,
+    x="n_cells",
+    y="median_n_counts",
+    
 )
 
-plt.xscale("log")
-plt.xlabel("Median n_counts in cardiomyocytes")
-plt.ylabel("95th percentile SOLO score")
-plt.title("Cardiomyocyte SOLO upper tail versus count depth")
-
-plt.legend(
-    bbox_to_anchor=(1.02, 1),
-    loc="upper left"
-)
-
+plt.yscale("log")
+plt.xlabel("Number of cells per donor")
+plt.ylabel("Median n_counts")
+plt.title("Median n_counts versus number of cells per donor")
 plt.tight_layout()
 plt.show()
-
-
-# ============================================================
-# 9. PRINT CORRELATIONS
-# ============================================================
-
-print("\nCardiomyocyte-level correlations:")
-print(
-    f"SOLO score versus n_counts: "
-    f"rho = {rho_counts:.3f}, p = {p_counts:.4g}"
-)
-print(
-    f"SOLO score versus n_genes: "
-    f"rho = {rho_genes:.3f}, p = {p_genes:.4g}"
-)
