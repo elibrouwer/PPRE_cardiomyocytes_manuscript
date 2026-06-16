@@ -1,24 +1,47 @@
-donor_summary = (
-    df.groupby(donor_column, observed=True)[count_column]
-      .agg(
-          median_n_counts="median",
-          mean_n_counts="mean",
-          n_cells="size"
-      )
-      .reset_index()
+# Select relevant columns
+df_scrublet = ACM_DCM_data.obs[
+    ["donor_id", "scrublet_score_z"]
+].copy()
+
+# Make sure Scrublet score is numeric
+df_scrublet["scrublet_score_z"] = pd.to_numeric(
+    df_scrublet["scrublet_score_z"],
+    errors="coerce"
 )
 
+# Remove missing values
+df_scrublet = df_scrublet.dropna(
+    subset=["donor_id", "scrublet_score_z"]
+)
+
+# Create donor-level summary
+donor_scrublet_summary = (
+    df_scrublet.groupby(
+        "donor_id",
+        observed=True
+    )["scrublet_score_z"]
+    .agg(
+        median_scrublet_score="median",
+        mean_scrublet_score="mean",
+        n_cells="size"
+    )
+    .reset_index()
+)
+
+# Plot number of cells versus median Scrublet score
 plt.figure(figsize=(10, 6))
 
 sns.scatterplot(
-    data=donor_summary,
+    data=donor_scrublet_summary,
     x="n_cells",
-    y="median_n_counts"
+    y="median_scrublet_score",
+    s=70
 )
 
-plt.yscale("log")
 plt.xlabel("Number of cells per donor")
-plt.ylabel("Median n_counts")
-plt.title("Median n_counts versus number of cells per donor")
+plt.ylabel("Median scrublet_score_z")
+plt.title(
+    "Median Scrublet score versus number of cells per donor"
+)
 plt.tight_layout()
 plt.show()
