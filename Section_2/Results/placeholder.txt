@@ -1,161 +1,251 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
+from matplotlib.backends.backend_pdf import PdfPages
 
-# Select the relevant columns from AnnData metadata
-# Replace "donor" if your donor column has another name
-df = ACM_DCM_data.obs[["donor_id", "n_counts", "disease", "Region_x", "assay", "tissue", "is_primary_data", "scrublet_score_z"]].copy()
+# ============================================================
+# SETTINGS
+# ============================================================
 
-# Remove missing values
-df = df.dropna(subset=["donor_id", "n_counts", "disease", "Region_x", "assay", "tissue", "is_primary_data", "scrublet_score_z"])
+output_pdf = "n_counts_donor_QC_plots.pdf"
+
+donor_column = "donor_id"
+count_column = "n_counts"
+
+hue_columns = [
+    "disease",
+    "Region_x",
+    "assay",
+    "tissue",
+    "is_primary_data"
+]
+
+# ============================================================
+# CREATE DATAFRAME
+# ============================================================
+
+columns_to_use = [
+    donor_column,
+    count_column,
+    "disease",
+    "Region_x",
+    "assay",
+    "tissue",
+    "is_primary_data",
+    "scrublet_score_z"
+]
+
+df = ACM_DCM_data.obs[columns_to_use].copy()
+
+# Convert numerical variables
+df[count_column] = pd.to_numeric(
+    df[count_column],
+    errors="coerce"
+)
+
+df["scrublet_score_z"] = pd.to_numeric(
+    df["scrublet_score_z"],
+    errors="coerce"
+)
+
+# Only remove rows missing variables required for the main analysis
+df = df.dropna(
+    subset=[donor_column, count_column]
+)
+
+# Log scale requires positive values
+df = df[df[count_column] > 0].copy()
+
+df[donor_column] = df[donor_column].astype(str)
+
 print(df)
-# Make sure n_counts is numeric
-df["n_counts"] = pd.to_numeric(df["n_counts"], errors="coerce")
-df = df.dropna(subset=["n_counts"])
+print(f"\nNumber of cells: {len(df):,}")
+print(f"Number of donors: {df[donor_column].nunique()}")
 
-# A log scale cannot display zero or negative values
-df = df[df["n_counts"] > 0]
+# ============================================================
+# ORDER DONORS BY MEDIAN n_counts
+# ============================================================
 
-# Order donors from lowest to highest median n_counts
 donor_order = (
-    df.groupby("donor_id", observed=True)["n_counts"]
+    df.groupby(donor_column, observed=True)[count_column]
     .median()
     .sort_values()
     .index
     .tolist()
 )
 
-# Make the figure wider when there are many donors
-figure_width = max(10, len(donor_order) * 0.35)
-
-plt.figure(figsize=(figure_width, 6))
-
-sns.boxplot(
-    data=df,
-    x="donor_id",
-    y="n_counts",
-    hue = "disease", 
-    order=donor_order,
-    showfliers=False,
-    dodge = False
+figure_width = max(
+    10,
+    len(donor_order) * 0.35
 )
 
-plt.yscale("log")
-plt.xlabel("Donor")
-plt.ylabel("n_counts, log scale")
-plt.title("Distribution of n_counts per donor")
-plt.xticks(rotation=90, ha="center")
-plt.tight_layout()
-plt.show()
-
-figure_width = max(10, len(donor_order) * 0.35)
-
-plt.figure(figsize=(figure_width, 6))
-
-sns.boxplot(
-    data=df,
-    x="donor_id",
-    y="n_counts",
-    hue = "Region_x", 
-    order=donor_order,
-    showfliers=False,
-    dodge = False
-)
-
-plt.yscale("log")
-plt.xlabel("Donor")
-plt.ylabel("n_counts, log scale")
-plt.title("Distribution of n_counts per donor")
-plt.xticks(rotation=90, ha="center")
-plt.tight_layout()
-plt.show()
-
-figure_width = max(10, len(donor_order) * 0.35)
-
-plt.figure(figsize=(figure_width, 6))
-
-sns.boxplot(
-    data=df,
-    x="donor_id",
-    y="n_counts",
-    hue = "assay", 
-    order=donor_order,
-    showfliers=False,
-    dodge = False
-)
-
-plt.yscale("log")
-plt.xlabel("Donor")
-plt.ylabel("n_counts, log scale")
-plt.title("Distribution of n_counts per donor")
-plt.xticks(rotation=90, ha="center")
-plt.tight_layout()
-plt.show()
-
-figure_width = max(10, len(donor_order) * 0.35)
-
-plt.figure(figsize=(figure_width, 6))
-
-sns.boxplot(
-    data=df,
-    x="donor_id",
-    y="n_counts",
-    hue = "tissue", 
-    order=donor_order,
-    showfliers=False,
-    dodge = False
-)
-
-plt.yscale("log")
-plt.xlabel("Donor")
-plt.ylabel("n_counts, log scale")
-plt.title("Distribution of n_counts per donor")
-plt.xticks(rotation=90, ha="center")
-plt.tight_layout()
-plt.show()
-
-plt.figure(figsize=(figure_width, 6))
-
-sns.boxplot(
-    data=df,
-    x="donor_id",
-    y="n_counts",
-    hue = "is_primary_data", 
-    order=donor_order,
-    showfliers=False,
-    dodge = False
-)
-
-plt.yscale("log")
-plt.xlabel("Donor")
-plt.ylabel("n_counts, log scale")
-plt.title("Distribution of n_counts per donor")
-plt.xticks(rotation=90, ha="center")
-plt.tight_layout()
-plt.show()
+# ============================================================
+# CREATE DONOR SUMMARY
+# ============================================================
 
 donor_summary = (
-    df.groupby("donor_id", observed=True)["n_counts"]
-      .agg(
-          median_n_counts="median",
-          mean_n_counts="mean",
-          n_cells="size"
-      )
-      .reset_index()
+    df.groupby(donor_column, observed=True)[count_column]
+    .agg(
+        median_n_counts="median",
+        mean_n_counts="mean",
+        n_cells="size"
+    )
+    .reset_index()
 )
 
-plt.figure(figsize=(10, 6))
-
-sns.scatterplot(
-    data=donor_summary,
-    x="n_cells",
-    y="median_n_counts",
-    
+# Add disease to donor summary
+donor_disease = (
+    df.dropna(subset=["disease"])
+    .groupby(donor_column, observed=True)["disease"]
+    .first()
+    .reset_index()
 )
 
-plt.yscale("log")
-plt.xlabel("Number of cells per donor")
-plt.ylabel("Median n_counts")
-plt.title("Median n_counts versus number of cells per donor")
-plt.tight_layout()
-plt.show()
+donor_summary = donor_summary.merge(
+    donor_disease,
+    on=donor_column,
+    how="left"
+)
+
+# Save summary separately
+donor_summary.to_csv(
+    "donor_n_counts_summary.csv",
+    index=False
+)
+
+# ============================================================
+# FUNCTION FOR DONOR BOXPLOTS
+# ============================================================
+
+def add_donor_boxplot(pdf, hue_column, title):
+    plot_df = df.dropna(
+        subset=[hue_column]
+    ).copy()
+
+    fig, ax = plt.subplots(
+        figsize=(figure_width, 6)
+    )
+
+    sns.boxplot(
+        data=plot_df,
+        x=donor_column,
+        y=count_column,
+        hue=hue_column,
+        order=donor_order,
+        showfliers=False,
+        dodge=False,
+        ax=ax
+    )
+
+    ax.set_yscale("log")
+    ax.set_xlabel("Donor")
+    ax.set_ylabel("n_counts, log scale")
+    ax.set_title(title)
+    ax.tick_params(
+        axis="x",
+        rotation=90
+    )
+
+    ax.legend(
+        title=hue_column,
+        bbox_to_anchor=(1.01, 1),
+        loc="upper left"
+    )
+
+    fig.tight_layout()
+
+    pdf.savefig(
+        fig,
+        bbox_inches="tight"
+    )
+
+    plt.show()
+    plt.close(fig)
+
+
+# ============================================================
+# SAVE ALL FIGURES TO ONE PDF
+# ============================================================
+
+with PdfPages(output_pdf) as pdf:
+
+    # --------------------------------------------------------
+    # Boxplots colored by metadata variables
+    # --------------------------------------------------------
+
+    add_donor_boxplot(
+        pdf=pdf,
+        hue_column="disease",
+        title="Distribution of n_counts per donor, colored by disease"
+    )
+
+    add_donor_boxplot(
+        pdf=pdf,
+        hue_column="Region_x",
+        title="Distribution of n_counts per donor, colored by region"
+    )
+
+    add_donor_boxplot(
+        pdf=pdf,
+        hue_column="assay",
+        title="Distribution of n_counts per donor, colored by assay"
+    )
+
+    add_donor_boxplot(
+        pdf=pdf,
+        hue_column="tissue",
+        title="Distribution of n_counts per donor, colored by tissue"
+    )
+
+    add_donor_boxplot(
+        pdf=pdf,
+        hue_column="is_primary_data",
+        title="Distribution of n_counts per donor, colored by primary-data status"
+    )
+
+    # --------------------------------------------------------
+    # Number of cells versus median n_counts
+    # --------------------------------------------------------
+
+    fig, ax = plt.subplots(
+        figsize=(10, 6)
+    )
+
+    sns.scatterplot(
+        data=donor_summary,
+        x="n_cells",
+        y="median_n_counts",
+        hue="disease",
+        s=70,
+        ax=ax
+    )
+
+    ax.set_yscale("log")
+    ax.set_xlabel("Number of cells per donor")
+    ax.set_ylabel("Median n_counts")
+    ax.set_title(
+        "Median n_counts versus number of cells per donor"
+    )
+
+    ax.legend(
+        title="Disease",
+        bbox_to_anchor=(1.01, 1),
+        loc="upper left"
+    )
+
+    fig.tight_layout()
+
+    pdf.savefig(
+        fig,
+        bbox_inches="tight"
+    )
+
+    plt.show()
+    plt.close(fig)
+
+# ============================================================
+# FINISHED
+# ============================================================
+
+print(f"\nSaved all plots to: {output_pdf}")
+print("Saved donor summary to: donor_n_counts_summary.csv")
