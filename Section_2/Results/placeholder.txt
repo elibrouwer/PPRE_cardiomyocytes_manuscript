@@ -1,10 +1,47 @@
-x = vcm.raw.X
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
 
-values = x.data if sparse.issparse(x) else np.asarray(x).ravel()
+# Select the relevant columns from AnnData metadata
+# Replace "donor" if your donor column has another name
+df = adata.obs[["donor", "n_counts"]].copy()
 
-print(values[:20])
-print("Maximum:", values.max())
-print(
-    "Fraction non-integer:",
-    np.mean(np.abs(values - np.round(values)) > 1e-8)
+# Remove missing values
+df = df.dropna(subset=["donor", "n_counts"])
+
+# Make sure n_counts is numeric
+df["n_counts"] = pd.to_numeric(df["n_counts"], errors="coerce")
+df = df.dropna(subset=["n_counts"])
+
+# A log scale cannot display zero or negative values
+df = df[df["n_counts"] > 0]
+
+# Order donors from lowest to highest median n_counts
+donor_order = (
+    df.groupby("donor", observed=True)["n_counts"]
+    .median()
+    .sort_values()
+    .index
+    .tolist()
 )
+
+# Make the figure wider when there are many donors
+figure_width = max(10, len(donor_order) * 0.35)
+
+plt.figure(figsize=(figure_width, 6))
+
+sns.boxplot(
+    data=df,
+    x="donor",
+    y="n_counts",
+    order=donor_order,
+    showfliers=False
+)
+
+plt.yscale("log")
+plt.xlabel("Donor")
+plt.ylabel("n_counts, log scale")
+plt.title("Distribution of n_counts per donor")
+plt.xticks(rotation=90, ha="center")
+plt.tight_layout()
+plt.show()
