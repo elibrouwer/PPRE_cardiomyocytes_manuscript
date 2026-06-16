@@ -1,47 +1,24 @@
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
-
-# Select the relevant columns from AnnData metadata
-# Replace "donor" if your donor column has another name
-df = adata.obs[["donor", "n_counts"]].copy()
-
-# Remove missing values
-df = df.dropna(subset=["donor", "n_counts"])
-
-# Make sure n_counts is numeric
-df["n_counts"] = pd.to_numeric(df["n_counts"], errors="coerce")
-df = df.dropna(subset=["n_counts"])
-
-# A log scale cannot display zero or negative values
-df = df[df["n_counts"] > 0]
-
-# Order donors from lowest to highest median n_counts
-donor_order = (
-    df.groupby("donor", observed=True)["n_counts"]
-    .median()
-    .sort_values()
-    .index
-    .tolist()
+donor_summary = (
+    df.groupby(donor_column, observed=True)[count_column]
+      .agg(
+          median_n_counts="median",
+          mean_n_counts="mean",
+          n_cells="size"
+      )
+      .reset_index()
 )
 
-# Make the figure wider when there are many donors
-figure_width = max(10, len(donor_order) * 0.35)
+plt.figure(figsize=(10, 6))
 
-plt.figure(figsize=(figure_width, 6))
-
-sns.boxplot(
-    data=df,
-    x="donor",
-    y="n_counts",
-    order=donor_order,
-    showfliers=False
+sns.scatterplot(
+    data=donor_summary,
+    x="n_cells",
+    y="median_n_counts"
 )
 
 plt.yscale("log")
-plt.xlabel("Donor")
-plt.ylabel("n_counts, log scale")
-plt.title("Distribution of n_counts per donor")
-plt.xticks(rotation=90, ha="center")
+plt.xlabel("Number of cells per donor")
+plt.ylabel("Median n_counts")
+plt.title("Median n_counts versus number of cells per donor")
 plt.tight_layout()
 plt.show()
