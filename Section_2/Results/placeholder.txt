@@ -1,251 +1,194 @@
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-from matplotlib.backends.backend_pdf import PdfPages
+from scipy import sparse
+from scipy.stats import spearmanr
 
 # ============================================================
 # SETTINGS
 # ============================================================
 
-output_pdf = "n_counts_donor_QC_plots.pdf"
+adata = ACM_DCM_data
 
-donor_column = "donor_id"
+celltype_column = "cell_type"
 count_column = "n_counts"
+disease_column = "disease"
+gene = "PPARA"
 
-hue_columns = [
-    "disease",
-    "Region_x",
-    "assay",
-    "tissue",
-    "is_primary_data"
+# Use all labels containing "cardiac muscle" or "cardio"
+cardiomyocyte_labels = [
+    label
+    for label in adata.obs[celltype_column].dropna().unique()
+    if (
+        "cardiac muscle" in str(label).lower()
+        or "cardiomyocyte" in str(label).lower()
+    )
 ]
 
+print("Cardiomyocyte labels found:")
+print(cardiomyocyte_labels)
+
+
 # ============================================================
-# CREATE DATAFRAME
+# SUBSET CARDIOMYOCYTES
 # ============================================================
 
-columns_to_use = [
-    donor_column,
-    count_column,
-    "disease",
-    "Region_x",
-    "assay",
-    "tissue",
-    "is_primary_data",
-    "scrublet_score_z"
-]
+cm_mask = adata.obs[celltype_column].isin(cardiomyocyte_labels)
+cm_adata = adata[cm_mask].copy()
 
-df = ACM_DCM_data.obs[columns_to_use].copy()
+print(f"\nNumber of cardiomyocyte nuclei: {cm_adata.n_obs:,}")
 
-# Convert numerical variables
-df[count_column] = pd.to_numeric(
-    df[count_column],
+
+# ============================================================
+# CHECK WHETHER PPARA EXISTS
+# ============================================================
+
+if gene not in cm_adata.var_names:
+    possible_matches = [
+        name for name in cm_adata.var_names
+        if gene.lower() in str(name).lower()
+    ]
+
+    raise KeyError(
+        f"{gene} was not found in var_names.\n"
+        f"Possible matches: {possible_matches[:20]}"
+    )
+
+
+# ============================================================
+# EXTRACT PPARA EXPRESSION
+# ============================================================
+
+gene_index = cm_adata.var_names.get_loc(gene)
+gene_expression = cm_adata.X[:, gene_index]
+
+if sparse.issparse(gene_expression):
+    gene_expression = gene_expression.toarray().ravel()
+else:
+    gene_expression = np.asarray(gene_expression).ravel()
+
+plot_df = cm_adata.obs[
+    [count_column, disease_column]
+].copy()
+
+plot_df[gene] = gene_expression
+
+plot_df[count_column] = pd.to_numeric(
+    plot_df[count_column],
     errors="coerce"
 )
 
-df["scrublet_score_z"] = pd.to_numeric(
-    df["scrublet_score_z"],
+plot_df[gene] = pd.to_numeric(
+    plot_df[gene],
     errors="coerce"
 )
 
-# Only remove rows missing variables required for the main analysis
-df = df.dropna(
-    subset=[donor_column, count_column]
+plot_df = plot_df.dropna(
+    subset=[count_column, gene]
 )
 
-# Log scale requires positive values
-df = df[df[count_column] > 0].copy()
+plot_df = plot_df[
+    plot_df[count_column] > 0
+].copy()
 
-df[donor_column] = df[donor_column].astype(str)
-
-print(df)
-print(f"\nNumber of cells: {len(df):,}")
-print(f"Number of donors: {df[donor_column].nunique()}")
-
-# ============================================================
-# ORDER DONORS BY MEDIAN n_counts
-# ============================================================
-
-donor_order = (
-    df.groupby(donor_column, observed=True)[count_column]
-    .median()
-    .sort_values()
-    .index
-    .tolist()
+print(f"Nuclei included in plot: {len(plot_df):,}")
+print(
+    f"Nuclei with detectable {gene}: "
+    f"{(plot_df[gene] > 0).sum():,}"
+)
+print(
+    f"Percentage expressing {gene}: "
+    f"{100 * (plot_df[gene] > 0).mean():.2f}%"
 )
 
-figure_width = max(
-    10,
-    len(donor_order) * 0.35
+
+# ============================================================
+# SPEARMAN CORRELATION
+# ============================================================
+
+rho, p_value = spearmanr(
+    plot_df[count_column],
+    plot_df[gene],
+    nan_policy="omit"
 )
 
-# ============================================================
-# CREATE DONOR SUMMARY
-# ============================================================
-
-donor_summary = (
-    df.groupby(donor_column, observed=True)[count_column]
-    .agg(
-        median_n_counts="median",
-        mean_n_counts="mean",
-        n_cells="size"
-    )
-    .reset_index()
+print(
+    f"\n{gene} versus {count_column}: "
+    f"Spearman rho = {rho:.3f}, "
+    f"p = {p_value:.4g}"
 )
 
-# Add disease to donor summary
-donor_disease = (
-    df.dropna(subset=["disease"])
-    .groupby(donor_column, observed=True)["disease"]
-    .first()
-    .reset_index()
+
+# ============================================================
+# PLOT 1: HEXBIN DENSITY PLOT
+# BEST FOR 331,000 NUCLEI
+# ============================================================
+
+plt.figure(figsize=(8, 6))
+
+hex_plot = plt.hexbin(
+    plot_df[count_column],
+    plot_df[gene],
+    gridsize=80,
+    xscale="log",
+    mincnt=1,
+    bins="log"
 )
 
-donor_summary = donor_summary.merge(
-    donor_disease,
-    on=donor_column,
-    how="left"
+plt.colorbar(
+    hex_plot,
+    label="log10 number of nuclei per hexagon"
 )
 
-# Save summary separately
-donor_summary.to_csv(
-    "donor_n_counts_summary.csv",
-    index=False
+plt.xlabel("n_counts, log scale")
+plt.ylabel(f"{gene} expression")
+plt.title(
+    f"{gene} expression versus n_counts in cardiomyocytes\n"
+    f"n = {len(plot_df):,}, "
+    f"Spearman rho = {rho:.2f}"
 )
 
-# ============================================================
-# FUNCTION FOR DONOR BOXPLOTS
-# ============================================================
-
-def add_donor_boxplot(pdf, hue_column, title):
-    plot_df = df.dropna(
-        subset=[hue_column]
-    ).copy()
-
-    fig, ax = plt.subplots(
-        figsize=(figure_width, 6)
-    )
-
-    sns.boxplot(
-        data=plot_df,
-        x=donor_column,
-        y=count_column,
-        hue=hue_column,
-        order=donor_order,
-        showfliers=False,
-        dodge=False,
-        ax=ax
-    )
-
-    ax.set_yscale("log")
-    ax.set_xlabel("Donor")
-    ax.set_ylabel("n_counts, log scale")
-    ax.set_title(title)
-    ax.tick_params(
-        axis="x",
-        rotation=90
-    )
-
-    ax.legend(
-        title=hue_column,
-        bbox_to_anchor=(1.01, 1),
-        loc="upper left"
-    )
-
-    fig.tight_layout()
-
-    pdf.savefig(
-        fig,
-        bbox_inches="tight"
-    )
-
-    plt.show()
-    plt.close(fig)
+plt.tight_layout()
+plt.show()
 
 
 # ============================================================
-# SAVE ALL FIGURES TO ONE PDF
+# PLOT 2: SAMPLED SCATTERPLOT COLORED BY DISEASE
 # ============================================================
 
-with PdfPages(output_pdf) as pdf:
+sample_size = min(50_000, len(plot_df))
 
-    # --------------------------------------------------------
-    # Boxplots colored by metadata variables
-    # --------------------------------------------------------
+sample_df = plot_df.sample(
+    n=sample_size,
+    random_state=42
+)
 
-    add_donor_boxplot(
-        pdf=pdf,
-        hue_column="disease",
-        title="Distribution of n_counts per donor, colored by disease"
-    )
+plt.figure(figsize=(9, 6))
 
-    add_donor_boxplot(
-        pdf=pdf,
-        hue_column="Region_x",
-        title="Distribution of n_counts per donor, colored by region"
-    )
+sns.scatterplot(
+    data=sample_df,
+    x=count_column,
+    y=gene,
+    hue=disease_column,
+    alpha=0.15,
+    s=8,
+    linewidth=0
+)
 
-    add_donor_boxplot(
-        pdf=pdf,
-        hue_column="assay",
-        title="Distribution of n_counts per donor, colored by assay"
-    )
+plt.xscale("log")
+plt.xlabel("n_counts, log scale")
+plt.ylabel(f"{gene} expression")
+plt.title(
+    f"{gene} expression versus n_counts in cardiomyocytes\n"
+    f"Random sample of {sample_size:,} from {len(plot_df):,} nuclei"
+)
 
-    add_donor_boxplot(
-        pdf=pdf,
-        hue_column="tissue",
-        title="Distribution of n_counts per donor, colored by tissue"
-    )
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
 
-    add_donor_boxplot(
-        pdf=pdf,
-        hue_column="is_primary_data",
-        title="Distribution of n_counts per donor, colored by primary-data status"
-    )
-
-    # --------------------------------------------------------
-    # Number of cells versus median n_counts
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(10, 6)
-    )
-
-    sns.scatterplot(
-        data=donor_summary,
-        x="n_cells",
-        y="median_n_counts",
-        hue="disease",
-        s=70,
-        ax=ax
-    )
-
-    ax.set_yscale("log")
-    ax.set_xlabel("Number of cells per donor")
-    ax.set_ylabel("Median n_counts")
-    ax.set_title(
-        "Median n_counts versus number of cells per donor"
-    )
-
-    ax.legend(
-        title="Disease",
-        bbox_to_anchor=(1.01, 1),
-        loc="upper left"
-    )
-
-    fig.tight_layout()
-
-    pdf.savefig(
-        fig,
-        bbox_inches="tight"
-    )
-
-    plt.show()
-    plt.close(fig)
-
-# ============================================================
-# FINISHED
-# ============================================================
-
-print(f"\nSaved all plots to: {output_pdf}")
-print("Saved donor summary to: donor_n_counts_summary.csv")
+plt.tight_layout()
+plt.show()
