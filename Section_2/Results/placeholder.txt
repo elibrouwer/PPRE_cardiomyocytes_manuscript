@@ -1,47 +1,433 @@
-# Select relevant columns
-df_scrublet = ACM_DCM_data.obs[
-    ["donor_id", "scrublet_score_z"]
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from scipy.stats import spearmanr
+
+# ============================================================
+# SETTINGS
+# ============================================================
+
+adata = ACM_DCM_data
+
+donor_column = "donor_id"
+solo_column = "solo_score"
+disease_column = "disease"
+
+sns.set_theme(style="whitegrid")
+
+
+# ============================================================
+# CREATE CLEAN CELL-LEVEL DATAFRAME
+# ============================================================
+
+required_columns = [
+    donor_column,
+    solo_column,
+    disease_column
+]
+
+missing_columns = [
+    col for col in required_columns
+    if col not in adata.obs.columns
+]
+
+if missing_columns:
+    raise KeyError(
+        f"Missing columns: {missing_columns}\n"
+        f"Available columns:\n{adata.obs.columns.tolist()}"
+    )
+
+df_solo = adata.obs[
+    required_columns
 ].copy()
 
-# Make sure Scrublet score is numeric
-df_scrublet["scrublet_score_z"] = pd.to_numeric(
-    df_scrublet["scrublet_score_z"],
+df_solo[solo_column] = pd.to_numeric(
+    df_solo[solo_column],
     errors="coerce"
 )
 
-# Remove missing values
-df_scrublet = df_scrublet.dropna(
-    subset=["donor_id", "scrublet_score_z"]
+df_solo = df_solo.dropna(
+    subset=required_columns
 )
 
-# Create donor-level summary
-donor_scrublet_summary = (
-    df_scrublet.groupby(
-        "donor_id",
-        observed=True
-    )["scrublet_score_z"]
+df_solo[donor_column] = (
+    df_solo[donor_column].astype(str)
+)
+
+df_solo[disease_column] = (
+    df_solo[disease_column].astype(str)
+)
+
+print(f"Number of cells: {len(df_solo):,}")
+print(
+    f"Number of donors: "
+    f"{df_solo[donor_column].nunique()}"
+)
+
+
+# ============================================================
+# CHECK THAT EACH DONOR HAS ONE DISEASE LABEL
+# ============================================================
+
+disease_check = (
+    df_solo
+    .groupby(donor_column, observed=True)[disease_column]
+    .nunique()
+)
+
+problematic_donors = disease_check[
+    disease_check > 1
+]
+
+if problematic_donors.empty:
+    print("Every donor has one disease label.")
+else:
+    print(
+        "\nWarning: these donors have multiple disease labels:"
+    )
+    print(problematic_donors)
+
+
+# ============================================================
+# CREATE DONOR-LEVEL SUMMARY
+# ============================================================
+
+donor_solo_summary = (
+    df_solo
+    .groupby(donor_column, observed=True)
     .agg(
-        median_scrublet_score="median",
-        mean_scrublet_score="mean",
-        n_cells="size"
+        n_cells=(solo_column, "size"),
+        mean_solo_score=(solo_column, "mean"),
+        median_solo_score=(solo_column, "median"),
+        q90_solo_score=(
+            solo_column,
+            lambda x: x.quantile(0.90)
+        ),
+        q95_solo_score=(
+            solo_column,
+            lambda x: x.quantile(0.95)
+        ),
+        disease=(disease_column, "first")
     )
     .reset_index()
 )
 
-# Plot number of cells versus median Scrublet score
-plt.figure(figsize=(10, 6))
-
-sns.scatterplot(
-    data=donor_scrublet_summary,
-    x="n_cells",
-    y="median_scrublet_score",
-    s=70
+donor_solo_summary = (
+    donor_solo_summary
+    .sort_values("q95_solo_score")
+    .reset_index(drop=True)
 )
 
-plt.xlabel("Number of cells per donor")
-plt.ylabel("Median scrublet_score_z")
+print("\nDonor-level SOLO summary:")
+print(donor_solo_summary)
+
+
+# ============================================================
+# SAVE SUMMARY TABLE
+# ============================================================
+
+donor_solo_summary.to_csv(
+    "donor_solo_summary.csv",
+    index=False
+)
+
+print(
+    "\nSaved summary table as: donor_solo_summary.csv"
+)
+
+
+# ============================================================
+# DONOR ORDER
+# ============================================================
+
+donor_order = (
+    donor_solo_summary[donor_column]
+    .tolist()
+)
+
+figure_width = max(
+    12,
+    len(donor_order) * 0.35
+)
+
+
+# ============================================================
+# PLOT 1: FULL SOLO SCORE DISTRIBUTION PER DONOR
+# ============================================================
+
+plt.figure(
+    figsize=(figure_width, 7)
+)
+
+sns.boxplot(
+    data=df_solo,
+    x=donor_column,
+    y=solo_column,
+    hue=disease_column,
+    order=donor_order,
+    dodge=False,
+    showfliers=False,
+    width=0.75
+)
+
+plt.xlabel("Donor")
+plt.ylabel("SOLO score")
 plt.title(
-    "Median Scrublet score versus number of cells per donor"
+    "Distribution of SOLO scores per donor"
 )
+plt.xticks(rotation=90)
+
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+
 plt.tight_layout()
 plt.show()
+
+
+# ============================================================
+# PLOT 2: MEDIAN SOLO SCORE PER DONOR
+# ============================================================
+
+plt.figure(
+    figsize=(figure_width, 6)
+)
+
+sns.barplot(
+    data=donor_solo_summary,
+    x=donor_column,
+    y="median_solo_score",
+    hue="disease",
+    order=donor_order,
+    dodge=False
+)
+
+plt.xlabel("Donor")
+plt.ylabel("Median SOLO score")
+plt.title(
+    "Median SOLO score per donor"
+)
+plt.xticks(rotation=90)
+
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+
+plt.tight_layout()
+plt.show()
+
+
+# ============================================================
+# PLOT 3: 90TH PERCENTILE SOLO SCORE PER DONOR
+# ============================================================
+
+plt.figure(
+    figsize=(figure_width, 6)
+)
+
+sns.barplot(
+    data=donor_solo_summary,
+    x=donor_column,
+    y="q90_solo_score",
+    hue="disease",
+    order=donor_order,
+    dodge=False
+)
+
+plt.xlabel("Donor")
+plt.ylabel("90th percentile SOLO score")
+plt.title(
+    "90th percentile SOLO score per donor"
+)
+plt.xticks(rotation=90)
+
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+
+plt.tight_layout()
+plt.show()
+
+
+# ============================================================
+# PLOT 4: 95TH PERCENTILE SOLO SCORE PER DONOR
+# ============================================================
+
+plt.figure(
+    figsize=(figure_width, 6)
+)
+
+sns.barplot(
+    data=donor_solo_summary,
+    x=donor_column,
+    y="q95_solo_score",
+    hue="disease",
+    order=donor_order,
+    dodge=False
+)
+
+plt.xlabel("Donor")
+plt.ylabel("95th percentile SOLO score")
+plt.title(
+    "95th percentile SOLO score per donor"
+)
+plt.xticks(rotation=90)
+
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+
+plt.tight_layout()
+plt.show()
+
+
+# ============================================================
+# PLOT 5: COMPARE MEDIAN, 90TH AND 95TH PERCENTILES
+# ============================================================
+
+solo_long = donor_solo_summary.melt(
+    id_vars=[
+        donor_column,
+        "n_cells",
+        "disease"
+    ],
+    value_vars=[
+        "median_solo_score",
+        "q90_solo_score",
+        "q95_solo_score"
+    ],
+    var_name="summary_measure",
+    value_name="solo_score"
+)
+
+measure_labels = {
+    "median_solo_score": "Median",
+    "q90_solo_score": "90th percentile",
+    "q95_solo_score": "95th percentile"
+}
+
+solo_long["summary_measure"] = (
+    solo_long["summary_measure"]
+    .map(measure_labels)
+)
+
+plt.figure(figsize=(9, 6))
+
+sns.boxplot(
+    data=solo_long,
+    x="summary_measure",
+    y="solo_score",
+    showfliers=False
+)
+
+sns.stripplot(
+    data=solo_long,
+    x="summary_measure",
+    y="solo_score",
+    hue="disease",
+    jitter=True,
+    alpha=0.75,
+    size=5
+)
+
+plt.xlabel("")
+plt.ylabel("Donor-level SOLO score")
+plt.title(
+    "SOLO score summaries across donors"
+)
+
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+
+plt.tight_layout()
+plt.show()
+
+
+# ============================================================
+# PLOT 6 TO 8: RELATION WITH NUMBER OF CELLS
+# ============================================================
+
+metrics = {
+    "median_solo_score": "Median SOLO score",
+    "q90_solo_score": "90th percentile SOLO score",
+    "q95_solo_score": "95th percentile SOLO score"
+}
+
+correlation_results = []
+
+for metric, y_label in metrics.items():
+
+    rho, p_value = spearmanr(
+        donor_solo_summary["n_cells"],
+        donor_solo_summary[metric],
+        nan_policy="omit"
+    )
+
+    correlation_results.append({
+        "metric": y_label,
+        "spearman_rho": rho,
+        "p_value": p_value
+    })
+
+    plt.figure(figsize=(9, 6))
+
+    sns.scatterplot(
+        data=donor_solo_summary,
+        x="n_cells",
+        y=metric,
+        hue="disease",
+        s=80
+    )
+
+    plt.xlabel(
+        "Number of cells per donor"
+    )
+    plt.ylabel(y_label)
+
+    plt.title(
+        f"{y_label} versus number of cells per donor\n"
+        f"Spearman rho = {rho:.2f}, "
+        f"p = {p_value:.3g}"
+    )
+
+    plt.legend(
+        title="Disease",
+        bbox_to_anchor=(1.02, 1),
+        loc="upper left"
+    )
+
+    plt.tight_layout()
+    plt.show()
+
+
+# ============================================================
+# PRINT CORRELATION RESULTS
+# ============================================================
+
+correlation_results = pd.DataFrame(
+    correlation_results
+)
+
+print("\nCorrelation results:")
+print(correlation_results)
+
+correlation_results.to_csv(
+    "solo_score_correlations.csv",
+    index=False
+)
+
+print(
+    "\nSaved correlations as: "
+    "solo_score_correlations.csv"
+)
