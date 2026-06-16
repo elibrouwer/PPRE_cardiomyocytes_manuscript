@@ -5,8 +5,6 @@ import seaborn as sns
 
 from scipy import sparse
 from scipy.stats import spearmanr
-from matplotlib.backends.backend_pdf import PdfPages
-
 
 # ============================================================
 # SETTINGS
@@ -14,64 +12,22 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 adata = ACM_DCM_data
 
-gene_id = "ENSG00000186951"
-gene_name = "PPARA"
-
+gene_id = "ENSG00000186951"  # PPARA
 celltype_column = "cell_type"
-donor_column = "donor_id"
-disease_column = "disease"
 count_column = "n_counts"
-gene_count_column = "n_genes"
-
-output_pdf = "PPARA_cardiomyocyte_analysis.pdf"
-output_csv = "PPARA_donor_summary.csv"
+disease_column = "disease"
 
 sns.set_theme(style="whitegrid")
 
 
 # ============================================================
-# CHECK REQUIRED METADATA
+# CHECK RAW DATA
 # ============================================================
 
-required_obs_columns = [
-    celltype_column,
-    donor_column,
-    disease_column,
-    count_column,
-    gene_count_column
-]
+if adata.raw is None:
+    raise ValueError("ACM_DCM_data.raw is empty.")
 
-missing_columns = [
-    column
-    for column in required_obs_columns
-    if column not in adata.obs.columns
-]
-
-if missing_columns:
-    raise KeyError(
-        f"Missing metadata columns: {missing_columns}\n"
-        f"Available columns:\n{adata.obs.columns.tolist()}"
-    )
-
-
-# ============================================================
-# FIND PPARA IN var_names
-# ============================================================
-
-gene_matches = [
-    gene
-    for gene in adata.var_names
-    if str(gene).split(".")[0] == gene_id
-]
-
-if len(gene_matches) == 0:
-    raise KeyError(
-        f"{gene_id} was not found in adata.var_names."
-    )
-
-gene_in_data = gene_matches[0]
-
-print(f"Using gene: {gene_in_data}")
+print("Raw matrix shape:", adata.raw.X.shape)
 
 
 # ============================================================
@@ -87,81 +43,78 @@ cardiomyocyte_labels = [
     )
 ]
 
-print("\nCardiomyocyte labels found:")
+print("Cardiomyocyte labels found:")
 print(cardiomyocyte_labels)
 
 if len(cardiomyocyte_labels) == 0:
-    raise ValueError(
-        "No cardiomyocyte labels were found."
+    raise ValueError("No cardiomyocyte labels were found.")
+
+cm_mask = adata.obs[celltype_column].isin(cardiomyocyte_labels)
+
+print(f"Number of cardiomyocyte nuclei: {cm_mask.sum():,}")
+
+
+# ============================================================
+# FIND PPARA IN RAW VAR NAMES
+# Handles version suffixes such as ENSG00000186951.13
+# ============================================================
+
+gene_matches = [
+    gene
+    for gene in adata.raw.var_names
+    if str(gene).split(".")[0] == gene_id
+]
+
+if len(gene_matches) == 0:
+    raise KeyError(
+        f"{gene_id} was not found in ACM_DCM_data.raw.var_names."
     )
 
+gene_in_raw = gene_matches[0]
 
-# ============================================================
-# SUBSET CARDIOMYOCYTES
-# ============================================================
+print("Using raw gene ID:", gene_in_raw)
 
-cm_mask = adata.obs[celltype_column].isin(
-    cardiomyocyte_labels
-)
-
-cm_adata = adata[cm_mask].copy()
-
-print(
-    f"\nNumber of cardiomyocyte nuclei before filtering: "
-    f"{cm_adata.n_obs:,}"
-)
+gene_index = adata.raw.var_names.get_loc(gene_in_raw)
 
 
 # ============================================================
-# EXTRACT PPARA EXPRESSION
+# EXTRACT RAW PPARA COUNTS FOR CARDIOMYOCYTES
 # ============================================================
 
-gene_index = cm_adata.var_names.get_loc(
-    gene_in_data
-)
+raw_ppara = adata.raw.X[cm_mask, gene_index]
 
-gene_expression = cm_adata.X[:, gene_index]
-
-if sparse.issparse(gene_expression):
-    gene_expression = gene_expression.toarray().ravel()
+if sparse.issparse(raw_ppara):
+    raw_ppara = raw_ppara.toarray().ravel()
 else:
-    gene_expression = np.asarray(
-        gene_expression
-    ).ravel()
+    raw_ppara = np.asarray(raw_ppara).ravel()
 
 
 # ============================================================
-# CREATE CLEAN DATAFRAME
+# BUILD PLOTTING DATAFRAME
 # ============================================================
 
-plot_df = cm_adata.obs[
-    [
-        donor_column,
-        disease_column,
-        count_column,
-        gene_count_column
-    ]
+plot_df = adata.obs.loc[
+    cm_mask,
+    [count_column, disease_column]
 ].copy()
 
-plot_df["PPARA_expression"] = gene_expression
+plot_df["PPARA_raw_counts"] = raw_ppara
 
-for column in [
-    count_column,
-    gene_count_column,
-    "PPARA_expression"
-]:
-    plot_df[column] = pd.to_numeric(
-        plot_df[column],
-        errors="coerce"
-    )
+plot_df[count_column] = pd.to_numeric(
+    plot_df[count_column],
+    errors="coerce"
+)
+
+plot_df["PPARA_raw_counts"] = pd.to_numeric(
+    plot_df["PPARA_raw_counts"],
+    errors="coerce"
+)
 
 plot_df = plot_df.dropna(
     subset=[
-        donor_column,
-        disease_column,
         count_column,
-        gene_count_column,
-        "PPARA_expression"
+        disease_column,
+        "PPARA_raw_counts"
     ]
 )
 
@@ -169,640 +122,104 @@ plot_df = plot_df[
     plot_df[count_column] > 0
 ].copy()
 
-plot_df[donor_column] = (
-    plot_df[donor_column].astype(str)
-)
-
-plot_df[disease_column] = (
-    plot_df[disease_column].astype(str)
-)
-
-plot_df["PPARA_detected"] = (
-    plot_df["PPARA_expression"] > 0
-)
-
-print(
-    f"Number of cardiomyocyte nuclei included: "
-    f"{len(plot_df):,}"
-)
-
+print(f"\nNuclei included: {len(plot_df):,}")
 print(
     f"PPARA-positive nuclei: "
-    f"{plot_df['PPARA_detected'].sum():,}"
+    f"{(plot_df['PPARA_raw_counts'] > 0).sum():,}"
 )
-
 print(
     f"PPARA detection percentage: "
-    f"{100 * plot_df['PPARA_detected'].mean():.2f}%"
+    f"{100 * (plot_df['PPARA_raw_counts'] > 0).mean():.2f}%"
 )
 
+print("\nRaw PPARA count distribution:")
+print(plot_df["PPARA_raw_counts"].value_counts().sort_index().head(20))
+
 
 # ============================================================
-# CELL-LEVEL CORRELATIONS
+# SPEARMAN CORRELATION
 # ============================================================
 
-rho_counts, p_counts = spearmanr(
+rho, p_value = spearmanr(
     plot_df[count_column],
-    plot_df["PPARA_expression"],
+    plot_df["PPARA_raw_counts"],
     nan_policy="omit"
 )
 
-rho_genes, p_genes = spearmanr(
-    plot_df[gene_count_column],
-    plot_df["PPARA_expression"],
-    nan_policy="omit"
-)
-
-print("\nCell-level correlations:")
-
-print(
-    f"PPARA versus n_counts: "
-    f"rho = {rho_counts:.3f}, "
-    f"p = {p_counts:.4g}"
-)
-
-print(
-    f"PPARA versus n_genes: "
-    f"rho = {rho_genes:.3f}, "
-    f"p = {p_genes:.4g}"
-)
+print(f"\nSpearman rho: {rho:.3f}")
+print(f"P-value: {p_value:.4g}")
 
 
 # ============================================================
-# DONOR-LEVEL SUMMARY
+# NORMAL SCATTERPLOT
+# Use a sample for readability
 # ============================================================
 
-donor_summary = (
-    plot_df
-    .groupby(donor_column, observed=True)
-    .agg(
-        n_cardiomyocytes=(
-            "PPARA_expression",
-            "size"
-        ),
-        n_PPARA_positive=(
-            "PPARA_detected",
-            "sum"
-        ),
-        PPARA_detection_fraction=(
-            "PPARA_detected",
-            "mean"
-        ),
-        mean_PPARA_expression=(
-            "PPARA_expression",
-            "mean"
-        ),
-        median_PPARA_expression=(
-            "PPARA_expression",
-            "median"
-        ),
-        q90_PPARA_expression=(
-            "PPARA_expression",
-            lambda x: x.quantile(0.90)
-        ),
-        q95_PPARA_expression=(
-            "PPARA_expression",
-            lambda x: x.quantile(0.95)
-        ),
-        median_n_counts=(
-            count_column,
-            "median"
-        ),
-        median_n_genes=(
-            gene_count_column,
-            "median"
-        ),
-        disease=(
-            disease_column,
-            "first"
-        )
-    )
-    .reset_index()
+sample_size = min(50_000, len(plot_df))
+
+sample_df = plot_df.sample(
+    n=sample_size,
+    random_state=42
 )
 
-donor_summary["PPARA_detection_percentage"] = (
-    donor_summary["PPARA_detection_fraction"] * 100
+plt.figure(figsize=(9, 6))
+
+sns.scatterplot(
+    data=sample_df,
+    x=count_column,
+    y="PPARA_raw_counts",
+    hue=disease_column,
+    alpha=0.18,
+    s=8,
+    linewidth=0
 )
 
-donor_summary = donor_summary.sort_values(
-    "median_PPARA_expression"
-).reset_index(drop=True)
-
-donor_summary.to_csv(
-    output_csv,
-    index=False
+plt.xscale("log")
+plt.xlabel("n_counts, log scale")
+plt.ylabel("PPARA raw counts")
+plt.title(
+    "PPARA raw counts versus n_counts in cardiomyocytes\n"
+    f"Sample n = {sample_size:,}, "
+    f"all-data Spearman rho = {rho:.2f}"
 )
 
-print(
-    f"\nSaved donor summary as: {output_csv}"
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
 )
 
-print(donor_summary.head())
+plt.tight_layout()
+plt.show()
 
 
 # ============================================================
-# DONOR-LEVEL CORRELATIONS
+# HEXBIN PLOT USING ALL NUCLEI
 # ============================================================
 
-donor_rho_counts, donor_p_counts = spearmanr(
-    donor_summary["median_n_counts"],
-    donor_summary["median_PPARA_expression"],
-    nan_policy="omit"
+plt.figure(figsize=(8, 6))
+
+hexplot = plt.hexbin(
+    plot_df[count_column],
+    plot_df["PPARA_raw_counts"],
+    gridsize=80,
+    xscale="log",
+    mincnt=1,
+    bins="log"
 )
 
-donor_rho_genes, donor_p_genes = spearmanr(
-    donor_summary["median_n_genes"],
-    donor_summary["median_PPARA_expression"],
-    nan_policy="omit"
+plt.colorbar(
+    hexplot,
+    label="Number of nuclei per hexagon, log scale"
 )
 
-detection_rho, detection_p = spearmanr(
-    donor_summary["median_n_counts"],
-    donor_summary["PPARA_detection_percentage"],
-    nan_policy="omit"
+plt.xlabel("n_counts, log scale")
+plt.ylabel("PPARA raw counts")
+plt.title(
+    "PPARA raw counts versus n_counts in cardiomyocytes\n"
+    f"n = {len(plot_df):,}, "
+    f"Spearman rho = {rho:.2f}"
 )
 
-print("\nDonor-level correlations:")
-
-print(
-    f"Median PPARA versus median n_counts: "
-    f"rho = {donor_rho_counts:.3f}, "
-    f"p = {donor_p_counts:.4g}"
-)
-
-print(
-    f"Median PPARA versus median n_genes: "
-    f"rho = {donor_rho_genes:.3f}, "
-    f"p = {donor_p_genes:.4g}"
-)
-
-print(
-    f"PPARA detection percentage versus median n_counts: "
-    f"rho = {detection_rho:.3f}, "
-    f"p = {detection_p:.4g}"
-)
-
-
-# ============================================================
-# DONOR ORDER AND FIGURE WIDTH
-# ============================================================
-
-donor_order = donor_summary[
-    donor_column
-].tolist()
-
-figure_width = max(
-    12,
-    len(donor_order) * 0.35
-)
-
-
-# ============================================================
-# SAVE ALL PLOTS TO PDF
-# ============================================================
-
-with PdfPages(output_pdf) as pdf:
-
-    # --------------------------------------------------------
-    # 1. NORMAL SCATTERPLOT, ALL CARDIOMYOCYTES
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(10, 7)
-    )
-
-    for disease, group in plot_df.groupby(
-        disease_column,
-        observed=True
-    ):
-        ax.scatter(
-            group[count_column],
-            group["PPARA_expression"],
-            s=1,
-            alpha=0.025,
-            linewidths=0,
-            label=disease,
-            rasterized=True
-        )
-
-    ax.set_xscale("log")
-    ax.set_xlabel("n_counts, log scale")
-    ax.set_ylabel("PPARA expression")
-
-    ax.set_title(
-        "PPARA expression versus n_counts in cardiomyocytes\n"
-        f"n = {len(plot_df):,}, "
-        f"Spearman rho = {rho_counts:.2f}"
-    )
-
-    ax.legend(
-        title="Disease",
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left",
-        markerscale=8
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-    # --------------------------------------------------------
-    # 2. HEXBIN PLOT
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(9, 7)
-    )
-
-    hexplot = ax.hexbin(
-        plot_df[count_column],
-        plot_df["PPARA_expression"],
-        gridsize=80,
-        xscale="log",
-        mincnt=1,
-        bins="log"
-    )
-
-    colorbar = fig.colorbar(
-        hexplot,
-        ax=ax
-    )
-
-    colorbar.set_label(
-        "Number of nuclei per hexagon, log scale"
-    )
-
-    ax.set_xlabel("n_counts, log scale")
-    ax.set_ylabel("PPARA expression")
-
-    ax.set_title(
-        "PPARA expression versus n_counts in cardiomyocytes\n"
-        f"n = {len(plot_df):,}, "
-        f"Spearman rho = {rho_counts:.2f}"
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-    # --------------------------------------------------------
-    # 3. PPARA VERSUS n_genes
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(10, 7)
-    )
-
-    for disease, group in plot_df.groupby(
-        disease_column,
-        observed=True
-    ):
-        ax.scatter(
-            group[gene_count_column],
-            group["PPARA_expression"],
-            s=1,
-            alpha=0.025,
-            linewidths=0,
-            label=disease,
-            rasterized=True
-        )
-
-    ax.set_xlabel("n_genes")
-    ax.set_ylabel("PPARA expression")
-
-    ax.set_title(
-        "PPARA expression versus n_genes in cardiomyocytes\n"
-        f"n = {len(plot_df):,}, "
-        f"Spearman rho = {rho_genes:.2f}"
-    )
-
-    ax.legend(
-        title="Disease",
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left",
-        markerscale=8
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-    # --------------------------------------------------------
-    # 4. PPARA DISTRIBUTION PER DONOR
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(figure_width, 7)
-    )
-
-    sns.boxplot(
-        data=plot_df,
-        x=donor_column,
-        y="PPARA_expression",
-        hue=disease_column,
-        order=donor_order,
-        dodge=False,
-        showfliers=False,
-        ax=ax
-    )
-
-    ax.set_xlabel("Donor")
-    ax.set_ylabel("PPARA expression")
-
-    ax.set_title(
-        "Distribution of PPARA expression per donor"
-    )
-
-    ax.tick_params(
-        axis="x",
-        rotation=90
-    )
-
-    ax.legend(
-        title="Disease",
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left"
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-    # --------------------------------------------------------
-    # 5. MEDIAN PPARA PER DONOR
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(figure_width, 6)
-    )
-
-    sns.barplot(
-        data=donor_summary,
-        x=donor_column,
-        y="median_PPARA_expression",
-        hue="disease",
-        order=donor_order,
-        dodge=False,
-        ax=ax
-    )
-
-    ax.set_xlabel("Donor")
-    ax.set_ylabel("Median PPARA expression")
-
-    ax.set_title(
-        "Median PPARA expression per donor"
-    )
-
-    ax.tick_params(
-        axis="x",
-        rotation=90
-    )
-
-    ax.legend(
-        title="Disease",
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left"
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-    # --------------------------------------------------------
-    # 6. 90TH PERCENTILE PPARA PER DONOR
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(figure_width, 6)
-    )
-
-    sns.barplot(
-        data=donor_summary,
-        x=donor_column,
-        y="q90_PPARA_expression",
-        hue="disease",
-        order=donor_order,
-        dodge=False,
-        ax=ax
-    )
-
-    ax.set_xlabel("Donor")
-    ax.set_ylabel("90th percentile PPARA expression")
-
-    ax.set_title(
-        "90th percentile PPARA expression per donor"
-    )
-
-    ax.tick_params(
-        axis="x",
-        rotation=90
-    )
-
-    ax.legend(
-        title="Disease",
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left"
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-    # --------------------------------------------------------
-    # 7. 95TH PERCENTILE PPARA PER DONOR
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(figure_width, 6)
-    )
-
-    sns.barplot(
-        data=donor_summary,
-        x=donor_column,
-        y="q95_PPARA_expression",
-        hue="disease",
-        order=donor_order,
-        dodge=False,
-        ax=ax
-    )
-
-    ax.set_xlabel("Donor")
-    ax.set_ylabel("95th percentile PPARA expression")
-
-    ax.set_title(
-        "95th percentile PPARA expression per donor"
-    )
-
-    ax.tick_params(
-        axis="x",
-        rotation=90
-    )
-
-    ax.legend(
-        title="Disease",
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left"
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-    # --------------------------------------------------------
-    # 8. PPARA DETECTION PERCENTAGE PER DONOR
-    # --------------------------------------------------------
-
-    detection_order = (
-        donor_summary
-        .sort_values("PPARA_detection_percentage")
-        [donor_column]
-        .tolist()
-    )
-
-    fig, ax = plt.subplots(
-        figsize=(figure_width, 6)
-    )
-
-    sns.barplot(
-        data=donor_summary,
-        x=donor_column,
-        y="PPARA_detection_percentage",
-        hue="disease",
-        order=detection_order,
-        dodge=False,
-        ax=ax
-    )
-
-    ax.set_xlabel("Donor")
-    ax.set_ylabel("PPARA-positive cardiomyocytes (%)")
-
-    ax.set_title(
-        "Percentage of cardiomyocytes with detectable PPARA"
-    )
-
-    ax.tick_params(
-        axis="x",
-        rotation=90
-    )
-
-    ax.legend(
-        title="Disease",
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left"
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-    # --------------------------------------------------------
-    # 9. DONOR MEDIAN PPARA VERSUS MEDIAN n_counts
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(9, 6)
-    )
-
-    sns.scatterplot(
-        data=donor_summary,
-        x="median_n_counts",
-        y="median_PPARA_expression",
-        hue="disease",
-        size="n_cardiomyocytes",
-        sizes=(30, 180),
-        ax=ax
-    )
-
-    ax.set_xscale("log")
-    ax.set_xlabel(
-        "Median n_counts in cardiomyocytes"
-    )
-
-    ax.set_ylabel(
-        "Median PPARA expression"
-    )
-
-    ax.set_title(
-        "Median PPARA expression versus median n_counts\n"
-        f"Spearman rho = {donor_rho_counts:.2f}, "
-        f"p = {donor_p_counts:.3g}"
-    )
-
-    ax.legend(
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left"
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-    # --------------------------------------------------------
-    # 10. PPARA DETECTION VERSUS MEDIAN n_counts
-    # --------------------------------------------------------
-
-    fig, ax = plt.subplots(
-        figsize=(9, 6)
-    )
-
-    sns.scatterplot(
-        data=donor_summary,
-        x="median_n_counts",
-        y="PPARA_detection_percentage",
-        hue="disease",
-        size="n_cardiomyocytes",
-        sizes=(30, 180),
-        ax=ax
-    )
-
-    ax.set_xscale("log")
-    ax.set_xlabel(
-        "Median n_counts in cardiomyocytes"
-    )
-
-    ax.set_ylabel(
-        "PPARA-positive cardiomyocytes (%)"
-    )
-
-    ax.set_title(
-        "PPARA detection versus median n_counts\n"
-        f"Spearman rho = {detection_rho:.2f}, "
-        f"p = {detection_p:.3g}"
-    )
-
-    ax.legend(
-        bbox_to_anchor=(1.02, 1),
-        loc="upper left"
-    )
-
-    fig.tight_layout()
-    pdf.savefig(fig, bbox_inches="tight")
-    plt.show()
-    plt.close(fig)
-
-
-print(
-    f"\nSaved all plots to: {output_pdf}"
-)
-
-print(
-    f"Saved donor-level table to: {output_csv}"
-)
+plt.tight_layout()
+plt.show()
