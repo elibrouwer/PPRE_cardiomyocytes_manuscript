@@ -12,13 +12,13 @@ from scipy.stats import spearmanr
 
 adata = ACM_DCM_data
 
-# Enter multiple genes as:
-# "display name": "Ensembl ID without version suffix"
+# Add or remove genes here
+# Format: "Gene symbol": "Ensembl ID without version suffix"
 genes = {
     "PPARA": "ENSG00000186951",
     "GAPDH": "ENSG00000111640",
-    # "PPARD": "ENSG00000112033",
-    # "PPARG": "ENSG00000132170",
+    "ACTB": "ENSG00000075624",
+    "TNNI3": "ENSG00000129991",
 }
 
 celltype_column = "cell_type"
@@ -26,7 +26,12 @@ count_column = "n_counts"
 disease_column = "disease"
 
 # Maximum number of nuclei shown in each scatterplot
-sample_size_max = 100_000
+sample_size_max = 300_000
+
+# Shared axis limits based on percentiles
+# This prevents a few extreme outliers from determining the scale
+x_axis_percentile = 0.995
+y_axis_percentile = 0.995
 
 sns.set_theme(style="whitegrid")
 
@@ -44,6 +49,11 @@ print("Raw matrix shape:", adata.raw.X.shape)
 # ============================================================
 # IDENTIFY CARDIOMYOCYTES
 # ============================================================
+
+if celltype_column not in adata.obs.columns:
+    raise KeyError(
+        f"Column '{celltype_column}' was not found in adata.obs."
+    )
 
 cardiomyocyte_labels = [
     label
@@ -67,6 +77,27 @@ print(f"Number of cardiomyocyte nuclei: {cm_mask.sum():,}")
 
 
 # ============================================================
+# CHECK REQUIRED OBS COLUMNS
+# ============================================================
+
+required_obs_columns = [
+    count_column,
+    disease_column,
+]
+
+missing_obs_columns = [
+    column
+    for column in required_obs_columns
+    if column not in adata.obs.columns
+]
+
+if missing_obs_columns:
+    raise KeyError(
+        f"Missing columns in adata.obs: {missing_obs_columns}"
+    )
+
+
+# ============================================================
 # BUILD BASE DATAFRAME
 # ============================================================
 
@@ -81,12 +112,17 @@ plot_df[count_column] = pd.to_numeric(
 )
 
 plot_df = plot_df.dropna(
-    subset=[count_column, disease_column]
+    subset=[
+        count_column,
+        disease_column,
+    ]
 )
 
 plot_df = plot_df[
     plot_df[count_column] > 0
 ].copy()
+
+print(f"Nuclei remaining after filtering: {len(plot_df):,}")
 
 
 # ============================================================
@@ -96,29 +132,44 @@ plot_df = plot_df[
 found_genes = {}
 missing_genes = []
 
+raw_var_names = pd.Index(
+    adata.raw.var_names.astype(str)
+)
+
+# Remove Ensembl version suffixes for matching
+raw_var_names_without_version = pd.Index(
+    [
+        gene.split(".")[0]
+        for gene in raw_var_names
+    ]
+)
+
 for gene_name, gene_id in genes.items():
 
-    gene_matches = [
-        gene
-        for gene in adata.raw.var_names
-        if str(gene).split(".")[0] == gene_id
-    ]
+    matching_positions = np.where(
+        raw_var_names_without_version == gene_id
+    )[0]
 
-    if len(gene_matches) == 0:
-        print(f"Warning: {gene_name} ({gene_id}) was not found.")
+    if len(matching_positions) == 0:
+        print(
+            f"Warning: {gene_name} ({gene_id}) was not found."
+        )
         missing_genes.append(gene_name)
         continue
 
-    if len(gene_matches) > 1:
+    if len(matching_positions) > 1:
         print(
             f"Warning: multiple matches found for {gene_name}. "
-            f"Using {gene_matches[0]}."
+            f"Using the first match."
         )
 
-    gene_in_raw = gene_matches[0]
-    gene_index = adata.raw.var_names.get_loc(gene_in_raw)
+    gene_index = matching_positions[0]
+    gene_in_raw = raw_var_names[gene_index]
 
-    raw_counts = adata.raw.X[cm_mask_array, gene_index]
+    raw_counts = adata.raw.X[
+        cm_mask_array,
+        gene_index
+    ]
 
     if sparse.issparse(raw_counts):
         raw_counts = raw_counts.toarray().ravel()
@@ -127,14 +178,16 @@ for gene_name, gene_id in genes.items():
 
     column_name = f"{gene_name}_raw_counts"
 
-    # Align counts to the original cardiomyocyte dataframe
     gene_series = pd.Series(
         raw_counts,
         index=adata.obs.index[cm_mask],
         name=column_name
     )
 
-    plot_df[column_name] = gene_series.loc[plot_df.index]
+    plot_df[column_name] = gene_series.reindex(
+        plot_df.index
+    )
+
     plot_df[column_name] = pd.to_numeric(
         plot_df[column_name],
         errors="coerce"
@@ -143,13 +196,58 @@ for gene_name, gene_id in genes.items():
     found_genes[gene_name] = {
         "gene_id": gene_id,
         "raw_id": gene_in_raw,
-        "column": column_name
+        "column": column_name,
     }
 
-    print(f"Found {gene_name}: {gene_in_raw}")
+    print(
+        f"Found {gene_name}: {gene_in_raw}"
+    )
 
 if len(found_genes) == 0:
-    raise ValueError("None of the selected genes were found in adata.raw.var_names.")
+    raise ValueError(
+        "None of the selected genes were found in adata.raw.var_names."
+    )
+
+if missing_genes:
+    print(
+        "\nGenes not found:",
+        ", ".join(missing_genes)
+    )
+
+
+# ============================================================
+# CHECK WHETHER RAW.X CONTAINS INTEGER COUNTS
+# ============================================================
+
+test_matrix = adata.raw.X[:10_000, :100]
+
+if sparse.issparse(test_matrix):
+    test_values = test_matrix.data
+else:
+    test_values = np.asarray(test_matrix).ravel()
+    test_values = test_values[test_values != 0]
+
+if len(test_values) > 0:
+    integer_percentage = (
+        100
+        * np.mean(
+            np.isclose(
+                test_values,
+                np.round(test_values)
+            )
+        )
+    )
+
+    print(
+        "\nPercentage integer-valued entries in test subset: "
+        f"{integer_percentage:.2f}%"
+    )
+
+    if integer_percentage < 99:
+        print(
+            "Warning: adata.raw.X may contain normalized or "
+            "transformed values rather than raw integer counts."
+        )
 
 
 # ============================================================
@@ -163,89 +261,166 @@ for gene_name, gene_info in found_genes.items():
     column_name = gene_info["column"]
 
     gene_df = plot_df.dropna(
-        subset=[count_column, column_name]
+        subset=[
+            count_column,
+            column_name,
+        ]
     ).copy()
 
     detected = gene_df[column_name] > 0
 
-    rho, p_value = spearmanr(
-        gene_df[count_column],
-        gene_df[column_name],
-        nan_policy="omit"
-    )
+    if gene_df[column_name].nunique() > 1:
+        rho, p_value = spearmanr(
+            gene_df[count_column],
+            gene_df[column_name],
+            nan_policy="omit"
+        )
+    else:
+        rho = np.nan
+        p_value = np.nan
 
     summary_results.append({
         "gene": gene_name,
         "ensembl_id": gene_info["gene_id"],
         "raw_gene_id": gene_info["raw_id"],
         "n_nuclei": len(gene_df),
-        "positive_nuclei": detected.sum(),
+        "positive_nuclei": int(detected.sum()),
         "detection_percentage": 100 * detected.mean(),
         "mean_raw_count": gene_df[column_name].mean(),
         "median_raw_count": gene_df[column_name].median(),
         "mean_positive_count": (
-            gene_df.loc[detected, column_name].mean()
+            gene_df.loc[
+                detected,
+                column_name
+            ].mean()
             if detected.any()
             else np.nan
         ),
+        "max_raw_count": gene_df[column_name].max(),
         "spearman_rho": rho,
-        "p_value": p_value
+        "p_value": p_value,
     })
 
 summary_df = pd.DataFrame(summary_results)
 
 summary_df = summary_df.sort_values(
     "spearman_rho",
-    ascending=False
+    ascending=False,
+    na_position="last"
 ).reset_index(drop=True)
 
 print("\nComparison of genes:")
+
+summary_print_df = summary_df[
+    [
+        "gene",
+        "n_nuclei",
+        "positive_nuclei",
+        "detection_percentage",
+        "mean_raw_count",
+        "mean_positive_count",
+        "max_raw_count",
+        "spearman_rho",
+        "p_value",
+    ]
+].copy()
+
+summary_print_df["p_value"] = summary_print_df[
+    "p_value"
+].apply(
+    lambda value: (
+        f"{value:.2e}"
+        if pd.notna(value)
+        else "NA"
+    )
+)
+
 print(
-    summary_df[
-        [
-            "gene",
-            "n_nuclei",
-            "positive_nuclei",
-            "detection_percentage",
-            "mean_raw_count",
-            "mean_positive_count",
-            "spearman_rho",
-            "p_value"
-        ]
-    ].round({
+    summary_print_df.round({
         "detection_percentage": 2,
         "mean_raw_count": 3,
         "mean_positive_count": 3,
+        "max_raw_count": 2,
         "spearman_rho": 3,
-        "p_value": 4
     }).to_string(index=False)
 )
 
 
 # ============================================================
-# SCATTERPLOT FOR EACH GENE
+# CREATE A FIXED SAMPLE FOR ALL SCATTERPLOTS
 # ============================================================
 
-sample_size = min(sample_size_max, len(plot_df))
+sample_size = min(
+    sample_size_max,
+    len(plot_df)
+)
 
 sample_df = plot_df.sample(
     n=sample_size,
     random_state=42
 )
 
+print(
+    f"\nScatterplot sample size: {sample_size:,}"
+)
+
+
+# ============================================================
+# CALCULATE SHARED AXIS LIMITS
+# ============================================================
+
+gene_count_columns = [
+    gene_info["column"]
+    for gene_info in found_genes.values()
+]
+
+x_max = plot_df[count_column].quantile(
+    x_axis_percentile
+)
+
+stacked_gene_values = (
+    plot_df[gene_count_columns]
+    .stack()
+    .dropna()
+)
+
+y_max = stacked_gene_values.quantile(
+    y_axis_percentile
+)
+
+# Round limits upward for cleaner axes
+x_max = np.ceil(x_max / 1000) * 1000
+y_max = np.ceil(y_max)
+
+if x_max <= 0:
+    x_max = plot_df[count_column].max()
+
+if y_max <= 0:
+    y_max = stacked_gene_values.max()
+
+print(
+    f"\nShared x-axis maximum: {x_max:.0f}"
+)
+
+print(
+    f"Shared y-axis maximum: {y_max:.0f}"
+)
+
+
+# ============================================================
+# SCATTERPLOT FOR EACH GENE WITH SHARED AXES
+# ============================================================
+
 for gene_name, gene_info in found_genes.items():
 
     column_name = gene_info["column"]
 
-    rho = summary_df.loc[
-        summary_df["gene"] == gene_name,
-        "spearman_rho"
+    result_row = summary_df.loc[
+        summary_df["gene"] == gene_name
     ].iloc[0]
 
-    detection = summary_df.loc[
-        summary_df["gene"] == gene_name,
-        "detection_percentage"
-    ].iloc[0]
+    rho = result_row["spearman_rho"]
+    detection = result_row["detection_percentage"]
 
     plt.figure(figsize=(9, 6))
 
@@ -256,17 +431,18 @@ for gene_name, gene_info in found_genes.items():
         hue=disease_column,
         alpha=0.18,
         s=8,
-        linewidth=0
+        linewidth=0,
     )
 
-    # Uncomment for logarithmic x-axis
-    # plt.xscale("log")
+    plt.xlim(0, x_max)
+    plt.ylim(0, y_max)
 
     plt.xlabel("n_counts")
     plt.ylabel(f"{gene_name} raw counts")
 
     plt.title(
-        f"{gene_name} raw counts versus n_counts in cardiomyocytes\n"
+        f"{gene_name} raw counts versus n_counts "
+        f"in cardiomyocytes\n"
         f"Sample n = {sample_size:,}, "
         f"Spearman rho = {rho:.2f}, "
         f"detection = {detection:.1f}%"
@@ -283,35 +459,47 @@ for gene_name, gene_info in found_genes.items():
 
 
 # ============================================================
-# HEXBIN PLOT FOR EACH GENE
+# HEXBIN PLOT FOR EACH GENE WITH SHARED AXES
 # ============================================================
 
 for gene_name, gene_info in found_genes.items():
 
     column_name = gene_info["column"]
 
-    rho = summary_df.loc[
-        summary_df["gene"] == gene_name,
-        "spearman_rho"
+    result_row = summary_df.loc[
+        summary_df["gene"] == gene_name
     ].iloc[0]
 
-    detection = summary_df.loc[
-        summary_df["gene"] == gene_name,
-        "detection_percentage"
-    ].iloc[0]
+    rho = result_row["spearman_rho"]
+    detection = result_row["detection_percentage"]
 
     gene_df = plot_df.dropna(
-        subset=[count_column, column_name]
+        subset=[
+            count_column,
+            column_name,
+        ]
     )
+
+    # Restrict data to the shared plotted range
+    hexbinned_df = gene_df[
+        (gene_df[count_column] <= x_max)
+        & (gene_df[column_name] <= y_max)
+    ].copy()
 
     plt.figure(figsize=(8, 6))
 
     hexplot = plt.hexbin(
-        gene_df[count_column],
-        gene_df[column_name],
+        hexbinned_df[count_column],
+        hexbinned_df[column_name],
         gridsize=80,
         mincnt=1,
-        bins="log"
+        bins="log",
+        extent=(
+            0,
+            x_max,
+            0,
+            y_max,
+        )
     )
 
     plt.colorbar(
@@ -319,11 +507,15 @@ for gene_name, gene_info in found_genes.items():
         label="Number of nuclei per hexagon, log scale"
     )
 
+    plt.xlim(0, x_max)
+    plt.ylim(0, y_max)
+
     plt.xlabel("n_counts")
     plt.ylabel(f"{gene_name} raw counts")
 
     plt.title(
-        f"{gene_name} raw counts versus n_counts in cardiomyocytes\n"
+        f"{gene_name} raw counts versus n_counts "
+        f"in cardiomyocytes\n"
         f"n = {len(gene_df):,}, "
         f"Spearman rho = {rho:.2f}, "
         f"detection = {detection:.1f}%"
@@ -334,7 +526,7 @@ for gene_name, gene_info in found_genes.items():
 
 
 # ============================================================
-# DIRECT COMPARISON OF SUMMARY RESULTS
+# COMPARE SPEARMAN CORRELATIONS
 # ============================================================
 
 plt.figure(figsize=(8, 5))
@@ -346,19 +538,29 @@ sns.barplot(
 )
 
 plt.axhline(
-    0,
+    y=0,
     linewidth=1,
     linestyle="--"
 )
 
 plt.xlabel("Gene")
 plt.ylabel("Spearman correlation with n_counts")
-plt.title("Correlation between gene counts and total nucleus counts")
+plt.title(
+    "Correlation between gene counts and n_counts"
+)
 
-plt.xticks(rotation=45, ha="right")
+plt.xticks(
+    rotation=45,
+    ha="right"
+)
+
 plt.tight_layout()
 plt.show()
 
+
+# ============================================================
+# COMPARE DETECTION PERCENTAGES
+# ============================================================
 
 plt.figure(figsize=(8, 5))
 
@@ -370,8 +572,32 @@ sns.barplot(
 
 plt.xlabel("Gene")
 plt.ylabel("Detection percentage")
-plt.title("Percentage of cardiomyocyte nuclei expressing each gene")
+plt.title(
+    "Gene detection in cardiomyocyte nuclei"
+)
 
-plt.xticks(rotation=45, ha="right")
+plt.ylim(
+    0,
+    max(
+        100,
+        summary_df["detection_percentage"].max() * 1.1
+    )
+)
+
+plt.xticks(
+    rotation=45,
+    ha="right"
+)
+
 plt.tight_layout()
 plt.show()
+
+
+# ============================================================
+# OPTIONAL: SAVE SUMMARY TABLE
+# ============================================================
+
+# summary_df.to_csv(
+#     "gene_ncounts_comparison.csv",
+#     index=False
+# )
