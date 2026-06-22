@@ -12,7 +12,7 @@ from scipy.stats import spearmanr
 
 adata = ACM_DCM_data
 
-gene_id = "ENSG00000186951"  # PPARA
+gene_id = "ENSG00000111640"  #ENSG00000186951 PPARA
 celltype_column = "cell_type"
 count_column = "n_counts"
 disease_column = "disease"
@@ -81,7 +81,9 @@ gene_index = adata.raw.var_names.get_loc(gene_in_raw)
 # EXTRACT RAW PPARA COUNTS FOR CARDIOMYOCYTES
 # ============================================================
 
-raw_ppara = adata.raw.X[cm_mask, gene_index]
+cm_mask_array = cm_mask.to_numpy()
+
+raw_ppara = adata.raw.X[cm_mask_array, gene_index]
 
 if sparse.issparse(raw_ppara):
     raw_ppara = raw_ppara.toarray().ravel()
@@ -155,7 +157,7 @@ print(f"P-value: {p_value:.4g}")
 # Use a sample for readability
 # ============================================================
 
-sample_size = min(50_000, len(plot_df))
+sample_size = min(311_000, len(plot_df))
 
 sample_df = plot_df.sample(
     n=sample_size,
@@ -174,8 +176,8 @@ sns.scatterplot(
     linewidth=0
 )
 
-plt.xscale("log")
-plt.xlabel("n_counts, log scale")
+#plt.xscale("log")
+plt.xlabel("n_counts")
 plt.ylabel("PPARA raw counts")
 plt.title(
     "PPARA raw counts versus n_counts in cardiomyocytes\n"
@@ -203,7 +205,7 @@ hexplot = plt.hexbin(
     plot_df[count_column],
     plot_df["PPARA_raw_counts"],
     gridsize=80,
-    xscale="log",
+    #xscale="log",
     mincnt=1,
     bins="log"
 )
@@ -213,7 +215,7 @@ plt.colorbar(
     label="Number of nuclei per hexagon, log scale"
 )
 
-plt.xlabel("n_counts, log scale")
+plt.xlabel("n_counts")
 plt.ylabel("PPARA raw counts")
 plt.title(
     "PPARA raw counts versus n_counts in cardiomyocytes\n"
