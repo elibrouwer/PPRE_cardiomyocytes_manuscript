@@ -1,1 +1,128 @@
+# ============================================================
+# Pseudobulk PPRE expression per donor × cardiomyocyte cluster
+# ============================================================
 
+import numpy as np
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+# ------------------------------------------------------------
+# 1. Create pseudobulk raw counts
+#    Sum counts for each donor × CM cluster
+# ------------------------------------------------------------
+
+pb_counts, pb_meta = make_pseudobulk(
+    vcm_raw,
+    groupby=["donor_id", "leiden_nn20_res03"],
+    layer=None
+)
+
+# ------------------------------------------------------------
+# 2. Keep sufficiently large pseudobulks
+# ------------------------------------------------------------
+
+MIN_CELLS = 100
+
+keep_samples = pb_meta["n_cells"] >= MIN_CELLS
+
+pb_counts = pb_counts.loc[keep_samples].copy()
+pb_meta   = pb_meta.loc[keep_samples].copy()
+
+print(f"Keeping {keep_samples.sum()} pseudobulks with >= {MIN_CELLS} cells")
+
+
+# ------------------------------------------------------------
+# 3. Select PPRE-associated genes present in the dataset
+# ------------------------------------------------------------
+
+ppre_present = [gene for gene in ppre_genes if gene in pb_counts.columns]
+
+print(f"{len(ppre_present)} / {len(ppre_genes)} PPRE genes found")
+
+
+# ------------------------------------------------------------
+# 4. Convert pseudobulk counts to CPM
+# ------------------------------------------------------------
+
+library_sizes = pb_counts.sum(axis=1)
+
+pb_cpm = pb_counts.div(library_sizes, axis=0) * 1e6
+
+
+# ------------------------------------------------------------
+# 5. log2(CPM + 1)
+# ------------------------------------------------------------
+
+pb_logcpm = np.log2(pb_cpm + 1)
+
+
+# ------------------------------------------------------------
+# 6. Calculate PPRE expression score
+#
+# Mean expression across all PPRE-associated genes
+# for each donor × cluster pseudobulk
+# ------------------------------------------------------------
+
+pb_meta["PPRE_mean_expression"] = (
+    pb_logcpm[ppre_present]
+    .mean(axis=1)
+)
+
+
+# ------------------------------------------------------------
+# 7. Plot
+# ------------------------------------------------------------
+
+plt.figure(figsize=(8, 5))
+
+sns.boxplot(
+    data=pb_meta,
+    x="leiden_nn20_res03",
+    y="PPRE_mean_expression",
+    color="white",
+    showfliers=False
+)
+
+sns.stripplot(
+    data=pb_meta,
+    x="leiden_nn20_res03",
+    y="PPRE_mean_expression",
+    hue="disease",
+    size=5,
+    alpha=0.8
+)
+
+plt.xlabel("Cardiomyocyte cluster")
+plt.ylabel("Mean PPRE expression [log2(CPM + 1)]")
+plt.title("Pseudobulk PPRE expression")
+
+plt.legend(
+    title="Disease",
+    bbox_to_anchor=(1.02, 1),
+    loc="upper left"
+)
+
+sns.despine()
+plt.tight_layout()
+plt.show()
+
+
+# ------------------------------------------------------------
+# 8. Optional: inspect values
+# ------------------------------------------------------------
+
+display(
+    pb_meta[
+        [
+            "donor_id",
+            "leiden_nn20_res03",
+            "disease",
+            "n_cells",
+            "PPRE_mean_expression"
+        ]
+    ].sort_values(
+        ["leiden_nn20_res03", "PPRE_mean_expression"],
+        ascending=[True, False]
+    )
+)
