@@ -1,4 +1,4 @@
-obulk ppre analysis · PY
+e analysis · PY
 # ============================================================
 # Pseudobulk PPRE expression analysis
 #   Part A: donor-level pseudobulk (no cluster split)
@@ -156,6 +156,22 @@ for cluster, n in n_after.items():
               f"and consider whether it is a low-depth/technical group rather than "
               f"a distinct CM population")
  
+# --- Disease representation per cluster AFTER filtering. A cluster that
+#     loses every diseased (or every control) donor under the MIN_CELLS
+#     filter cannot support any disease-related claim, no matter how many
+#     total pseudobulks it retains -- this needs to be checked explicitly,
+#     not inferred from the retention count alone.
+disease_by_cluster = pd.crosstab(pbB_meta["leiden_nn20_res03"], pbB_meta["disease"])
+print("Disease representation per cluster after MIN_CELLS filter:")
+print(disease_by_cluster)
+disease_by_cluster.to_csv("pseudobulk_cluster_disease_representation.csv")
+ 
+for cluster, row in disease_by_cluster.iterrows():
+    present_groups = row[row > 0].index.tolist()
+    if len(present_groups) <= 1:
+        print(f"WARNING: cluster {cluster} contains only {present_groups} after filtering -- "
+              f"no disease contrast is possible for this cluster")
+ 
 ppre_present_B = [g for g in ppre_genes if g in pbB_counts.columns]
 library_sizes_B = pbB_counts.sum(axis=1)
 pbB_cpm = pbB_counts.div(library_sizes_B, axis=0) * 1e6
@@ -165,6 +181,27 @@ pbB_meta["PPRE_mean_expression"] = pbB_logcpm[ppre_present_B].mean(axis=1)
 # --- Depth-confound check within cluster-level pseudobulk too
 rho_B, p_B = stats.spearmanr(pbB_meta["n_cells"], pbB_meta["PPRE_mean_expression"])
 print(f"[Donor x cluster] Spearman rho(PPRE score, n_cells) = {rho_B:.3f}, p = {p_B:.2e}")
+ 
+# A pooled correlation across all clusters can be null while a real
+# depth relationship is hiding inside one specific cluster (Simpson's
+# paradox) -- e.g. if that cluster's surviving pseudobulks all sit near
+# the MIN_CELLS floor. Check every cluster on its own, not just pooled.
+per_cluster_depth = []
+for cl, sub in pbB_meta.groupby("leiden_nn20_res03"):
+    if len(sub) < MIN_GROUP_N:
+        print(f"[Cluster {cl}] n={len(sub)} < {MIN_GROUP_N} -- skipping per-cluster "
+              f"depth check (too few pseudobulks to test reliably)")
+        continue
+    rho_cl, p_cl = stats.spearmanr(sub["n_cells"], sub["PPRE_mean_expression"])
+    per_cluster_depth.append({"cluster": cl, "n": len(sub), "rho": rho_cl, "p_raw": p_cl})
+    print(f"[Cluster {cl}] Spearman rho(PPRE score, n_cells) = {rho_cl:.3f}, "
+          f"p = {p_cl:.3f}, n = {len(sub)}")
+ 
+if per_cluster_depth:
+    per_cluster_depth = pd.DataFrame(per_cluster_depth)
+    per_cluster_depth["p_adj_BH"] = multipletests(per_cluster_depth["p_raw"], method="fdr_bh")[1]
+    print(per_cluster_depth)
+    per_cluster_depth.to_csv("pseudobulk_per_cluster_depth_confound.csv", index=False)
  
 plt.figure(figsize=(7, 5))
 sns.scatterplot(data=pbB_meta, x="n_cells", y="PPRE_mean_expression",
@@ -209,8 +246,16 @@ model_df = pbB_meta.copy()
 model_df["leiden_nn20_res03"] = model_df["leiden_nn20_res03"].astype(str)
 model_df["donor_id"] = model_df["donor_id"].astype(str)
  
+# NOTE: the disease reference level matters a lot here. Left to its
+# default, patsy/statsmodels picks the alphabetically/positionally first
+# category as reference -- for this dataset that can end up being
+# "non-compaction cardiomyopathy", which has only 1 donor, making every
+# disease coefficient a comparison against a single noisy person. Pin
+# the reference explicitly to "normal" (the actual control group, and
+# the best-powered category) so the disease effect is interpretable.
 mixed_model = smf.mixedlm(
-    "PPRE_mean_expression ~ C(leiden_nn20_res03, Treatment(reference='0')) + C(disease)",
+    "PPRE_mean_expression ~ C(leiden_nn20_res03, Treatment(reference='0')) "
+    "+ C(disease, Treatment(reference='normal'))",
     data=model_df,
     groups=model_df["donor_id"],
 )
@@ -218,6 +263,23 @@ mixed_result = mixed_model.fit(reml=True)
 print(mixed_result.summary())
 with open("pseudobulk_mixedlm_summary.txt", "w") as f:
     f.write(mixed_result.summary().as_text())
+ 
+# --- Effect sizes, not just p-values. With n=306 and low residual
+#     variance, even tiny coefficients can hit p<0.001 -- report each
+#     coefficient as an approx. % CPM difference (score is log2(CPM+1))
+#     so a "significant" result can also be judged on whether it's
+#     biologically meaningful, not just statistically detectable.
+#     (Pulled from .params/.pvalues directly rather than parsed from
+#     the printed summary table, which is fragile to reformat.)
+effect_sizes = pd.DataFrame({
+    "coef": mixed_result.params,
+    "p": mixed_result.pvalues,
+})
+effect_sizes["approx_pct_CPM_change"] = (2 ** effect_sizes["coef"] - 1) * 100
+print("\nApprox. % change in PPRE-set CPM per coefficient "
+      "(small % with p<0.05 = statistically real but tiny effect):")
+print(effect_sizes.round(4))
+effect_sizes.to_csv("pseudobulk_mixedlm_effect_sizes.csv")
  
 # --- Post-hoc paired comparisons vs. reference cluster 0,
 #     restricted to donors present in BOTH clusters, with
