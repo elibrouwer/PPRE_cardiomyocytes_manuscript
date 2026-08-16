@@ -88,7 +88,7 @@ sns.stripplot(
     data=pb_meta,
     x="leiden_nn20_res03",
     y="PPRE_mean_expression",
-    hue="disease",
+    #hue="disease",
     size=5,
     alpha=0.8
 )
@@ -97,11 +97,7 @@ plt.xlabel("Cardiomyocyte cluster")
 plt.ylabel("Mean PPRE expression [log2(CPM + 1)]")
 plt.title("Pseudobulk PPRE expression")
 
-plt.legend(
-    title="Disease",
-    bbox_to_anchor=(1.02, 1),
-    loc="upper left"
-)
+
 
 sns.despine()
 plt.tight_layout()
@@ -117,7 +113,7 @@ display(
         [
             "donor_id",
             "leiden_nn20_res03",
-            "disease",
+            #"disease",
             "n_cells",
             "PPRE_mean_expression"
         ]
