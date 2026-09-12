@@ -1,0 +1,566 @@
+"""Consolidated ventricular cardiomyocyte (vCM) subclustering and PPRE
+pseudobulk analysis pipeline.
+
+Replaces Berlin_zoomin_clustering.ipynb, Berlin_zoomin_clustering(3).ipynb,
+and Objective2_Overlap_snRNAseq(2).ipynb with one linear, top-to-bottom
+runnable script covering only what's used for the manuscript. A notebook
+can silently produce results computed in a different cell order than the
+one on screen (confirmed to have happened in Berlin_zoomin_clustering(3):
+its Harmony-integration cell was never actually executed even though all
+downstream cells were) -- a script can't drift that way.
+
+Methodology decisions baked in here (team discussion, 2026-09-12), matched
+to what the manuscript's Materials & Methods actually states:
+  - CM subclustering uses the EXISTING PCA representation already present
+    on the source h5ad (no renormalization, no new HVG selection, no
+    Harmony integration, no rescaling) -- per: "Leiden clustering was then
+    performed within the ventricular CM subset using the existing PCA
+    representation ... silhouette scores were calculated in PCA space."
+  - Visualization reuses the EXISTING atlas UMAP coordinates, sliced to the
+    vCM subset -- per: "subsetted cells were visualised using the original
+    atlas UMAP coordinates to preserve their position within the global
+    cellular landscape." No UMAP is ever recomputed for the subset.
+  - vCM0 is EXCLUDED before subclustering.
+  - The PPRE module/pseudobulk score uses the TOP 2000 scoring cPPRE genes
+    (matching the manuscript's reported module-score numbers), not the full
+    ~11,834-gene candidate list.
+  - A PPRE gene is called "expressed" in a pseudobulk sample at CPM > 10.
+
+A donor-mixing (kNN label entropy) check is included as a supplementary QC
+diagnostic -- it answers the manuscript's own open to-do item ("check
+donor mixing... rerun with Harmony if needed") without changing the
+clustering method itself, since donor mixing turned out not to require
+Harmony correction.
+
+Raw counts are kept in a separate AnnData (`raw_counts`) that pseudobulk
+work operates on exclusively, with final cluster labels attached onto it.
+This avoids relying on AnnData's `.raw` slot surviving a chain of
+subsetting operations, which is what caused the ambiguity in the original
+notebooks.
+"""
+from __future__ import annotations
+
+import warnings
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import scanpy as sc
+import matplotlib.pyplot as plt
+import seaborn as sns
+from anndata import AnnData
+from matplotlib.backends.backend_pdf import PdfPages
+from scipy import sparse, stats
+from sklearn.metrics import silhouette_score
+from sklearn.neighbors import NearestNeighbors
+from scipy.stats import entropy
+from statsmodels.stats.multitest import multipletests
+import statsmodels.formula.api as smf
+
+
+# =============================================================================
+# Configuration -- every tunable knob lives here, nowhere else in the file.
+# =============================================================================
+@dataclass
+class Config:
+    h5ad_path: Path
+    ppre_bed_path: Path
+    outdir: Path
+
+    # Clustering (on the EXISTING PCA representation -- see module docstring)
+    n_neighbors_sweep: tuple = (20, 30, 40)
+    resolution_sweep: tuple = (0.1, 0.2, 0.3, 0.5, 0.8)
+    final_n_pcs: int = 20
+    final_n_neighbors: int = 20
+    final_resolution: float = 0.3
+    silhouette_sample_size: int = 5000
+
+    # PPRE gene set / pseudobulk
+    n_top_ppre_genes: int = 2000
+    cpm_detection_threshold: float = 10.0
+    min_cells_per_pseudobulk: int = 100
+    min_group_n: int = 10  # below this, a group's stats are exploratory only
+
+    random_state: int = 0
+
+    def __post_init__(self):
+        self.outdir.mkdir(parents=True, exist_ok=True)
+
+
+# =============================================================================
+# Step 1: Load and subset to vCM (excluding vCM0)
+# =============================================================================
+def load_vcm_subset(cfg: Config) -> AnnData:
+    """Load the full dataset and subset to vCM nuclei (vCM0 excluded).
+
+    Deliberately does NOT renormalize, rescale, reselect HVGs, or recompute
+    PCA/UMAP: the manuscript's stated method reuses the EXISTING PCA
+    representation and EXISTING atlas UMAP coordinates already present on
+    the source h5ad, sliced down to this subset. Whatever `.obsm["X_pca"]`
+    and `.obsm["X_umap"]` the source file already has is what this pipeline
+    clusters and plots with.
+    """
+    adata = sc.read_h5ad(cfg.h5ad_path)
+
+    cell_states = adata.obs["cell_states"].astype(str)
+    is_vcm = cell_states.str.startswith("vCM") & (cell_states != "vCM0")
+    vcm = adata[is_vcm].copy()
+    del adata
+
+    if "X_pca" not in vcm.obsm:
+        raise ValueError(
+            "Source h5ad has no existing 'X_pca' in .obsm -- the manuscript's stated "
+            "method requires reusing the existing PCA representation, not computing a new one."
+        )
+    print(f"[load] {vcm.n_obs} vCM nuclei (vCM0 excluded), {vcm.n_vars} genes, "
+          f"existing PCA with {vcm.obsm['X_pca'].shape[1]} components")
+    return vcm
+
+
+def extract_raw_counts(vcm: AnnData) -> AnnData:
+    """Pull the untouched, full-gene raw-count AnnData out of `vcm.raw` for
+    pseudobulk work. This is a one-time snapshot taken right after loading,
+    before anything else touches `vcm` -- pseudobulk code operates on this
+    object exclusively and never on `vcm` itself.
+    """
+    raw_counts = vcm.raw.to_adata()
+    raw_counts.obs = vcm.obs.copy()
+
+    values = raw_counts.X.data if sparse.issparse(raw_counts.X) else np.asarray(raw_counts.X).ravel()
+    frac_non_integer = np.mean(np.abs(values - np.round(values)) > 1e-8)
+    if frac_non_integer > 0:
+        warnings.warn(
+            f"{frac_non_integer:.1%} of values in raw_counts.X are non-integer -- "
+            "this does not look like raw counts. Check the .raw slot of the source h5ad."
+        )
+    return raw_counts
+
+
+# =============================================================================
+# Step 2: Donor-mixing check (kNN label entropy) -- reported, not gating
+# =============================================================================
+def knn_label_entropy(adata: AnnData, label_key: str, use_rep: str, k: int = 30,
+                       random_state: int = 0) -> np.ndarray:
+    """Per-cell entropy of `label_key` among its k nearest neighbors in
+    `use_rep`. Low entropy = neighbors mostly share one label (e.g. one
+    donor dominates a neighborhood); high entropy = well-mixed.
+    """
+    X = adata.obsm[use_rep]
+    labels = adata.obs[label_key].astype(str).values
+
+    nn = NearestNeighbors(n_neighbors=k + 1)
+    nn.fit(X)
+    neighbor_idx = nn.kneighbors(X, return_distance=False)[:, 1:]
+
+    entropies = np.empty(X.shape[0])
+    for i, idxs in enumerate(neighbor_idx):
+        probs = pd.Series(labels[idxs]).value_counts(normalize=True)
+        entropies[i] = entropy(probs)
+    return entropies
+
+
+def report_cluster_donor_mixing(adata: AnnData, cluster_key: str, outdir: Path,
+                                 use_rep: str = "X_pca", k: int = 30,
+                                 random_state: int = 0) -> pd.DataFrame:
+    """Per-cluster donor-mixing diagnostic, combining two independent checks:
+      - composition: what fraction of each cluster comes from its single
+        largest-contributing donor (flags a cluster that is really "one
+        donor's cells" rather than a shared biological state)
+      - kNN label entropy: for each cell, how mixed are its neighbors'
+        donor identities in `use_rep` (low entropy = a neighborhood
+        dominated by one donor, independent of cluster boundaries)
+    Neither check is used to gate or alter the clustering -- this answers
+    the manuscript's own "check donor mixing" to-do item as a reported
+    diagnostic alongside the existing-PCA-based clustering.
+    """
+    comp = pd.crosstab(adata.obs[cluster_key], adata.obs["donor_id"])
+    donor_frac = comp.div(comp.sum(axis=1), axis=0)
+
+    entropies = knn_label_entropy(adata, label_key="donor_id", use_rep=use_rep,
+                                   k=k, random_state=random_state)
+    adata.obs["donor_knn_entropy"] = entropies
+    mean_entropy_per_cluster = adata.obs.groupby(cluster_key, observed=True)["donor_knn_entropy"].mean()
+
+    summary = pd.DataFrame({
+        "n_cells": comp.sum(axis=1),
+        "n_donors_present": (comp > 0).sum(axis=1),
+        "top_donor_fraction": donor_frac.max(axis=1).round(3),
+        "mean_donor_knn_entropy": mean_entropy_per_cluster.round(3),
+    })
+    print("Per-cluster donor mixing summary:")
+    print(summary)
+    summary.to_csv(outdir / "cluster_donor_mixing_summary.csv")
+
+    suspect = summary[summary["top_donor_fraction"] > 0.5]
+    if len(suspect):
+        warnings.warn(
+            f"Clusters {list(suspect.index)} are each >50% dominated by a single donor -- "
+            "inspect these before trusting them as biological subpopulations."
+        )
+    return summary
+
+
+# =============================================================================
+# Step 3: Leiden parameter sweep on the EXISTING PCA representation
+# =============================================================================
+def leiden_parameter_sweep(vcm: AnnData, cfg: Config) -> pd.DataFrame:
+    """Sweep n_neighbors x resolution using the existing `X_pca` already on
+    `vcm` (default `use_rep` for sc.pp.neighbors). Silhouette is computed
+    on X_pca, matching "silhouette scores were calculated in PCA space" in
+    Methods, and capped to `silhouette_sample_size` cells, since
+    silhouette_score is O(n^2): at n=60,000 that's the difference between
+    ~0.3s and ~27s per call, and this loop calls it once per
+    (n_neighbors, resolution) combination. UMAP is never touched here --
+    the manuscript's stated method never recomputes it for this subset.
+    """
+    results = []
+    for nn in cfg.n_neighbors_sweep:
+        sc.pp.neighbors(vcm, n_neighbors=nn, n_pcs=cfg.final_n_pcs,
+                         random_state=cfg.random_state)
+
+        for res in cfg.resolution_sweep:
+            key = f"leiden_nn{nn}_res{str(res).replace('.', '')}"
+            sc.tl.leiden(
+                vcm, resolution=res, key_added=key,
+                flavor="igraph", n_iterations=2, directed=False,
+                random_state=cfg.random_state,
+            )
+            sample_size = min(cfg.silhouette_sample_size, vcm.n_obs)
+            score = silhouette_score(
+                vcm.obsm["X_pca"][:, :cfg.final_n_pcs], vcm.obs[key],
+                sample_size=sample_size, random_state=cfg.random_state,
+            )
+            n_clusters = vcm.obs[key].nunique()
+            results.append({
+                "n_neighbors": nn, "resolution": res, "key": key,
+                "n_clusters": n_clusters, "silhouette": round(score, 4),
+            })
+            print(f"  n_neighbors={nn} res={res}: {n_clusters} clusters, silhouette={score:.4f}")
+
+    results_df = pd.DataFrame(results).sort_values("silhouette", ascending=False)
+    return results_df
+
+
+def finalize_clusters(vcm: AnnData, cfg: Config, cluster_key: str = "leiden_final") -> AnnData:
+    """Recompute neighbors/Leiden at the chosen final parameters (still on
+    the existing X_pca) so the cluster labels actually reflect a graph
+    built with those exact parameters -- the original notebook picked its
+    final (n_neighbors, resolution) but then plotted a UMAP left over from
+    a *different* sweep iteration, so the picture shown didn't match the
+    graph that produced the clusters. Per the manuscript's stated method,
+    UMAP itself is still never recomputed here -- only `vcm.obsm["X_umap"]`
+    (the existing atlas UMAP, sliced to this subset) is ever plotted.
+    """
+    sc.pp.neighbors(vcm, n_neighbors=cfg.final_n_neighbors, n_pcs=cfg.final_n_pcs,
+                     random_state=cfg.random_state)
+    sc.tl.leiden(
+        vcm, resolution=cfg.final_resolution, key_added=cluster_key,
+        flavor="igraph", n_iterations=2, directed=False,
+        random_state=cfg.random_state,
+    )
+    return vcm
+
+
+# =============================================================================
+# Step 4: PPRE gene set (top-N by score)
+# =============================================================================
+def load_top_ppre_genes(cfg: Config) -> list[str]:
+    bed = pd.read_csv(cfg.ppre_bed_path, sep="\t", comment="#", header=0)
+    top = bed.sort_values("score", ascending=False).head(cfg.n_top_ppre_genes)
+    return top["ensembl_genes"].tolist()
+
+
+# =============================================================================
+# Step 5: Pseudobulk construction (sparse-aware -- no full densification)
+# =============================================================================
+def make_pseudobulk(adata: AnnData, groupby: list[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Sum raw counts per group. Sums are computed directly on the sparse
+    matrix per group; only the small resulting pseudobulk matrix is ever
+    densified. The original version of this function called `X.toarray()`
+    on the FULL matrix before grouping -- for a 315,618 x 33,145 count
+    matrix that allocates ~40GB for a result that only needs to be
+    471 x 33,145 (~60MB). This is very likely the actual reason the full
+    pipeline was too slow to run outside MyDRE.
+    """
+    X = adata.X
+    obs = adata.obs[groupby].copy()
+    obs["_pos"] = np.arange(len(obs))
+    groups = obs.groupby(groupby, observed=True)["_pos"].apply(list)
+
+    pb_rows, pb_meta_rows = [], []
+    for group_key, pos in groups.items():
+        summed = np.asarray(X[pos, :].sum(axis=0)).ravel()
+        pb_rows.append(summed)
+        keys = group_key if isinstance(group_key, tuple) else (group_key,)
+        meta = dict(zip(groupby, keys))
+        meta["n_cells"] = len(pos)
+        pb_meta_rows.append(meta)
+
+    pb_matrix = pd.DataFrame(np.vstack(pb_rows), columns=adata.var_names)
+    pb_meta = pd.DataFrame(pb_meta_rows)
+    pb_matrix.index = pb_meta.index.astype(str)
+    pb_meta.index = pb_meta.index.astype(str)
+    return pb_matrix, pb_meta
+
+
+def compute_cpm(pb_counts: pd.DataFrame) -> pd.DataFrame:
+    library_sizes = pb_counts.sum(axis=1)
+    return pb_counts.div(library_sizes, axis=0) * 1e6
+
+
+def compute_ppre_detection_pct(pb_cpm_ppre: pd.DataFrame, pb_meta: pd.DataFrame,
+                                threshold: float) -> pd.DataFrame:
+    """% of the PPRE gene set with CPM > threshold, per pseudobulk sample."""
+    detected = pb_cpm_ppre > threshold
+    result = pb_meta.copy()
+    result["n_ppre_total"] = detected.shape[1]
+    result["n_ppre_expressed"] = detected.sum(axis=1).values
+    result["pct_ppre_expressed"] = detected.mean(axis=1).values * 100
+    return result
+
+
+# =============================================================================
+# Step 6: Pseudobulk statistics
+#   Part A: donor-level (no cluster split)
+#   Part B: donor x cluster, with explicit retention/representation reporting
+#   Part C: mixed-effects model (donor random intercept) + paired post-hoc
+# =============================================================================
+def run_pseudobulk_analysis(raw_counts: AnnData, ppre_genes: list[str], cfg: Config,
+                             cluster_key: str, pdf: PdfPages) -> dict:
+    donor_condition = raw_counts.obs[["donor_id", "disease"]].drop_duplicates()
+    dup_donors = donor_condition["donor_id"][donor_condition["donor_id"].duplicated()].unique()
+    if len(dup_donors):
+        raise ValueError(
+            f"donor_id(s) {list(dup_donors)} map to more than one 'disease' value in .obs -- "
+            "disease is expected to be a donor-level attribute. Merging pseudobulk metadata "
+            "against this would silently duplicate rows for these donors and corrupt every "
+            "downstream statistic. Fix the inconsistent metadata before proceeding."
+        )
+    out = {}
+
+    def save_fig():
+        pdf.savefig(plt.gcf(), bbox_inches="tight")
+
+    def add_text_page(title, text, fontsize=8):
+        fig = plt.figure(figsize=(11, 8.5))
+        fig.text(0.04, 0.96, title, fontsize=13, fontweight="bold", va="top")
+        fig.text(0.04, 0.90, text, fontsize=fontsize, va="top", family="monospace")
+        plt.axis("off")
+        pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+
+    # ---- Part A: donor-level pseudobulk ----
+    pbA_counts, pbA_meta = make_pseudobulk(raw_counts, groupby=["donor_id"])
+    pbA_meta = pbA_meta.merge(donor_condition, on="donor_id", how="left")
+    pbA_meta.index = pbA_counts.index
+
+    ppre_present = [g for g in ppre_genes if g in pbA_counts.columns]
+    missing = set(ppre_genes) - set(ppre_present)
+    if missing:
+        print(f"[PPRE gene set] {len(missing)} of {len(ppre_genes)} requested genes "
+              f"not found in the dataset and will be skipped.")
+
+    pbA_cpm = compute_cpm(pbA_counts)
+    pbA_logcpm = np.log2(pbA_cpm[ppre_present] + 1)
+    pbA_meta["PPRE_mean_expression"] = pbA_logcpm.mean(axis=1)
+
+    rho_A, p_A = stats.spearmanr(pbA_meta["n_cells"], pbA_meta["PPRE_mean_expression"])
+    print(f"[Donor-level] Spearman rho(PPRE score, n_cells) = {rho_A:.3f}, p = {p_A:.2e}")
+
+    plt.figure(figsize=(6, 5))
+    sns.scatterplot(data=pbA_meta, x="n_cells", y="PPRE_mean_expression", hue="disease", alpha=0.8)
+    plt.xscale("log")
+    plt.xlabel("Nuclei per donor pseudobulk")
+    plt.ylabel("Mean PPRE expression [log2(CPM+1)]")
+    plt.title(f"Donor-level PPRE score vs. pseudobulk depth\nrho={rho_A:.2f}, p={p_A:.1e}")
+    plt.tight_layout()
+    save_fig()
+    plt.close()
+
+    pbA_meta.to_csv(cfg.outdir / "pseudobulk_donor_level_PPRE_scores.csv", index=False)
+    out["pbA_meta"] = pbA_meta
+    out["depth_confound_donor_level"] = (rho_A, p_A)
+
+    # ---- Part B: donor x cluster pseudobulk, with retention reporting ----
+    pbB_counts_raw, pbB_meta_raw = make_pseudobulk(raw_counts, groupby=["donor_id", cluster_key])
+    pbB_meta_raw = pbB_meta_raw.merge(donor_condition, on="donor_id", how="left")
+    pbB_meta_raw.index = pbB_counts_raw.index
+
+    # observed=False here is deliberate: a cluster that loses every one of its
+    # pseudobulks to the MIN_CELLS filter should still show up with n_after=0,
+    # not silently disappear from the retention table.
+    n_before = pbB_meta_raw.groupby(cluster_key, observed=False).size()
+    keep = pbB_meta_raw["n_cells"] >= cfg.min_cells_per_pseudobulk
+    pbB_counts = pbB_counts_raw.loc[keep].copy()
+    pbB_meta = pbB_meta_raw.loc[keep].copy()
+    n_after = pbB_meta.groupby(cluster_key, observed=False).size()
+
+    retention = pd.DataFrame({"n_before": n_before, "n_after": n_after}).fillna(0).astype(int)
+    retention["pct_retained"] = (100 * retention["n_after"] / retention["n_before"]).round(1)
+    print(f"Pseudobulk retention per cluster (n_cells >= {cfg.min_cells_per_pseudobulk}):")
+    print(retention)
+
+    if pbB_meta.empty:
+        raise ValueError(
+            f"Every donor x cluster pseudobulk was dropped by the "
+            f"min_cells_per_pseudobulk={cfg.min_cells_per_pseudobulk} filter (see retention "
+            "table above) -- there is nothing left for Part B/C. Lower the threshold or check "
+            "that `cluster_key` and `raw_counts` actually line up."
+        )
+    retention.to_csv(cfg.outdir / "pseudobulk_cluster_retention.csv")
+    add_text_page("Part B: Pseudobulk retention per cluster", retention.to_string())
+
+    for cluster, n in n_after.items():
+        if n < cfg.min_group_n:
+            warnings.warn(
+                f"Cluster {cluster} has only {n} donor-pseudobulks after filtering -- "
+                "treat any statistics for it as exploratory, and check whether it's a "
+                "low-depth/technical group rather than a distinct CM population."
+            )
+
+    disease_by_cluster = pd.crosstab(pbB_meta[cluster_key], pbB_meta["disease"])
+    disease_by_cluster.to_csv(cfg.outdir / "pseudobulk_cluster_disease_representation.csv")
+    add_text_page("Part B: Disease representation per cluster after filtering",
+                  disease_by_cluster.to_string())
+    for cluster, row in disease_by_cluster.iterrows():
+        present = row[row > 0].index.tolist()
+        if len(present) <= 1:
+            warnings.warn(f"Cluster {cluster} contains only {present} after filtering -- "
+                           "no disease contrast is possible for it.")
+
+    ppre_present_B = [g for g in ppre_genes if g in pbB_counts.columns]
+    pbB_cpm = compute_cpm(pbB_counts)
+    pbB_logcpm = np.log2(pbB_cpm[ppre_present_B] + 1)
+    pbB_meta["PPRE_mean_expression"] = pbB_logcpm.mean(axis=1)
+
+    ppre_detection = compute_ppre_detection_pct(
+        pbB_cpm[ppre_present_B], pbB_meta, threshold=cfg.cpm_detection_threshold
+    )
+    ppre_detection.to_csv(cfg.outdir / "pseudobulk_ppre_detection_pct.csv", index=False)
+
+    rho_B, p_B = stats.spearmanr(pbB_meta["n_cells"], pbB_meta["PPRE_mean_expression"])
+    print(f"[Donor x cluster] Spearman rho(PPRE score, n_cells) = {rho_B:.3f}, p = {p_B:.2e}")
+
+    per_cluster_depth = []
+    for cl, sub in pbB_meta.groupby(cluster_key, observed=True):
+        if len(sub) < cfg.min_group_n:
+            continue
+        rho_cl, p_cl = stats.spearmanr(sub["n_cells"], sub["PPRE_mean_expression"])
+        per_cluster_depth.append({"cluster": cl, "n": len(sub), "rho": rho_cl, "p_raw": p_cl})
+    if per_cluster_depth:
+        per_cluster_depth = pd.DataFrame(per_cluster_depth)
+        per_cluster_depth["p_adj_BH"] = multipletests(per_cluster_depth["p_raw"], method="fdr_bh")[1]
+        per_cluster_depth.to_csv(cfg.outdir / "pseudobulk_per_cluster_depth_confound.csv", index=False)
+        add_text_page("Part B: Per-cluster depth-confound check (Spearman, BH-adjusted)",
+                      per_cluster_depth.to_string(index=False))
+
+    plt.figure(figsize=(9, 5))
+    sns.boxplot(data=pbB_meta, x=cluster_key, y="PPRE_mean_expression", color="white", showfliers=False)
+    sns.stripplot(data=pbB_meta, x=cluster_key, y="PPRE_mean_expression", hue="disease", dodge=True,
+                  size=4, alpha=0.8)
+    plt.xlabel("Cardiomyocyte cluster")
+    plt.ylabel("Mean PPRE expression [log2(CPM+1)]")
+    plt.title(f"Pseudobulk PPRE expression per CM cluster (n_cells >= {cfg.min_cells_per_pseudobulk})")
+    plt.legend(title="Disease", bbox_to_anchor=(1.02, 1), loc="upper left")
+    sns.despine()
+    plt.tight_layout()
+    save_fig()
+    plt.close()
+
+    pbB_meta.to_csv(cfg.outdir / "pseudobulk_donor_cluster_PPRE_scores.csv", index=False)
+    out["pbB_meta"] = pbB_meta
+    out["ppre_detection"] = ppre_detection
+    out["depth_confound_cluster_level"] = (rho_B, p_B)
+
+    # ---- Part C: mixed-effects model + paired post-hoc ----
+    model_df = pbB_meta.copy()
+    model_df[cluster_key] = model_df[cluster_key].astype(str)
+    model_df["donor_id"] = model_df["donor_id"].astype(str)
+
+    reference_cluster = sorted(model_df[cluster_key].unique())[0]
+    mixed_model = smf.mixedlm(
+        f"PPRE_mean_expression ~ C({cluster_key}, Treatment(reference='{reference_cluster}')) "
+        "+ C(disease, Treatment(reference='normal'))",
+        data=model_df, groups=model_df["donor_id"],
+    )
+    mixed_result = mixed_model.fit(reml=True)
+    with open(cfg.outdir / "pseudobulk_mixedlm_summary.txt", "w") as f:
+        f.write(mixed_result.summary().as_text())
+    add_text_page("Part C: Mixed-effects model (donor random intercept)",
+                  mixed_result.summary().as_text(), fontsize=6)
+
+    effect_sizes = pd.DataFrame({"coef": mixed_result.params, "p": mixed_result.pvalues})
+    effect_sizes["approx_pct_CPM_change"] = (2 ** effect_sizes["coef"] - 1) * 100
+    effect_sizes.to_csv(cfg.outdir / "pseudobulk_mixedlm_effect_sizes.csv")
+    add_text_page("Part C: Mixed model effect sizes (approx. % CPM change)",
+                  effect_sizes.round(4).to_string())
+
+    other_clusters = sorted(c for c in model_df[cluster_key].unique() if c != reference_cluster)
+    pairwise_pvals, pairwise_labels, pairwise_n = [], [], []
+    for cl in other_clusters:
+        ref_vals = model_df.loc[model_df[cluster_key] == reference_cluster,
+                                 ["donor_id", "PPRE_mean_expression"]].set_index("donor_id")
+        cmp_vals = model_df.loc[model_df[cluster_key] == cl,
+                                 ["donor_id", "PPRE_mean_expression"]].set_index("donor_id")
+        paired = ref_vals.join(cmp_vals, lsuffix="_ref", rsuffix="_cmp", how="inner")
+        if len(paired) < cfg.min_group_n:
+            continue
+        stat, p = stats.wilcoxon(paired["PPRE_mean_expression_cmp"], paired["PPRE_mean_expression_ref"])
+        pairwise_pvals.append(p)
+        pairwise_labels.append(f"cluster_{cl}_vs_{reference_cluster}")
+        pairwise_n.append(len(paired))
+
+    if pairwise_pvals:
+        reject, padj, _, _ = multipletests(pairwise_pvals, method="fdr_bh")
+        pairwise_results = pd.DataFrame({
+            "contrast": pairwise_labels, "n_paired_donors": pairwise_n,
+            "p_raw": pairwise_pvals, "p_adj_BH": padj, "significant": reject,
+        })
+        pairwise_results.to_csv(cfg.outdir / "pseudobulk_cluster_PPRE_pairwise_tests.csv", index=False)
+        add_text_page("Part C: Paired post-hoc tests vs. reference cluster (Wilcoxon, BH-adjusted)",
+                      pairwise_results.to_string(index=False))
+        out["pairwise_results"] = pairwise_results
+
+    out["mixed_result"] = mixed_result
+    out["effect_sizes"] = effect_sizes
+    return out
+
+
+# =============================================================================
+# Main
+# =============================================================================
+def main(cfg: Config):
+    vcm = load_vcm_subset(cfg)
+    raw_counts = extract_raw_counts(vcm)
+
+    print("\nRunning n_neighbors x resolution sweep on the existing PCA representation...")
+    sweep_results = leiden_parameter_sweep(vcm, cfg)
+    sweep_results.to_csv(cfg.outdir / "param_sweep_results.csv", index=False)
+    print(sweep_results.head(10).to_string(index=False))
+
+    vcm = finalize_clusters(vcm, cfg, cluster_key="leiden_final")
+    report_cluster_donor_mixing(vcm, "leiden_final", cfg.outdir, use_rep="X_pca")
+
+    vcm.write_h5ad(cfg.outdir / "vcm_clustered.h5ad")
+
+    raw_counts.obs["leiden_final"] = raw_counts.obs.index.map(vcm.obs["leiden_final"])
+
+    ppre_genes = load_top_ppre_genes(cfg)
+    print(f"\nUsing top {len(ppre_genes)} PPRE-scored genes for pseudobulk analysis.")
+
+    pdf_path = cfg.outdir / "pseudobulk_PPRE_all_results.pdf"
+    with PdfPages(pdf_path) as pdf:
+        results = run_pseudobulk_analysis(raw_counts, ppre_genes, cfg,
+                                           cluster_key="leiden_final", pdf=pdf)
+    print(f"\nCombined report saved to {pdf_path}")
+    return results
+
+
+if __name__ == "__main__":
+    cfg = Config(
+        h5ad_path=Path("C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad"),
+        ppre_bed_path=Path("C:/Users/Eli.Brouwer/Section2_snRNAseq/PPRE_gtex_ranked_scores_abs_3k_test(1).bed"),
+        outdir=Path("C:/Users/Eli.Brouwer/Section2_snRNAseq/Results"),
+    )
+    main(cfg)
