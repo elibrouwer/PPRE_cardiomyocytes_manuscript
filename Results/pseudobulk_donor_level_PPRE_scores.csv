@@ -1,15 +1,15 @@
 donor_id,n_cells,disease,PPRE_mean_expression
 D1,5752,normal,3.089733
-D2,6291,normal,3.129137
+D2,6291,normal,3.1291368
 D4,8482,normal,3.1952918
 D5,9100,normal,3.1506584
-D6,5823,normal,3.2315936
+D6,5823,normal,3.2315934
 D7,6396,normal,3.3430438
 DL2,2569,dilated cardiomyopathy,3.2261925
 DL3,66,dilated cardiomyopathy,3.007282
 DO1,214,dilated cardiomyopathy,3.3962371
 DP1,2629,dilated cardiomyopathy,3.4342713
-DP2,1338,dilated cardiomyopathy,3.3854735
+DP2,1338,dilated cardiomyopathy,3.3854733
 DS3,363,dilated cardiomyopathy,3.4845817
 DT4,3979,dilated cardiomyopathy,3.329005
 H01,2913,dilated cardiomyopathy,3.3974302
@@ -23,7 +23,7 @@ H05,4094,dilated cardiomyopathy,3.202718
 H5,20568,normal,3.2788687
 H06,3726,dilated cardiomyopathy,3.2956321
 H6,13564,normal,3.3117976
-H07,2440,arrhythmogenic right ventricular cardiomyopathy,3.2125409
+H07,2440,arrhythmogenic right ventricular cardiomyopathy,3.212541
 H7,11206,normal,3.3014054
 H08,6146,arrhythmogenic right ventricular cardiomyopathy,3.2652307
 H09,1464,arrhythmogenic right ventricular cardiomyopathy,3.2743387
@@ -72,7 +72,7 @@ H73,752,dilated cardiomyopathy,3.2997818
 H78,1214,dilated cardiomyopathy,3.2161887
 H79,12609,dilated cardiomyopathy,3.3811288
 H80,5839,dilated cardiomyopathy,3.1722457
-H81,2180,dilated cardiomyopathy,3.1607878
+H81,2180,dilated cardiomyopathy,3.160788
 H84,3074,non-compaction cardiomyopathy,3.2070787
 IC_H01,868,dilated cardiomyopathy,3.2025354
 IC_H02,1624,dilated cardiomyopathy,3.063432
