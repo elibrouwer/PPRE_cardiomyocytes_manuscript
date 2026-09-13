@@ -52,7 +52,7 @@ import seaborn as sns
 from anndata import AnnData
 from matplotlib.backends.backend_pdf import PdfPages
 from scipy import sparse, stats
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import silhouette_score, adjusted_rand_score
 from sklearn.neighbors import NearestNeighbors
 from scipy.stats import entropy
 from statsmodels.stats.multitest import multipletests
@@ -81,6 +81,7 @@ class Config:
     cpm_detection_threshold: float = 10.0
     min_cells_per_pseudobulk: int = 100
     min_group_n: int = 10  # below this, a group's stats are exploratory only
+    robustness_alt_n_neighbors: int = 20  # cluster identity/effect stability check
 
     # n_counts technical-confound diagnostic
     confound_genes: tuple = ("TNNI3", "ACTB")
@@ -491,6 +492,76 @@ def run_ncounts_confound_diagnostics(vcm: AnnData, raw_counts: AnnData, full_atl
 
 
 # =============================================================================
+# Step 5c: Reusable mixed-model fit (shared by the main analysis and the
+# clustering-robustness check, so both use identical statistics)
+# =============================================================================
+def fit_cluster_mixed_model(pbB_meta: pd.DataFrame, cluster_key: str, min_group_n: int) -> dict:
+    """Fit the donor-random-intercept mixed model (PPRE score ~ cluster + disease,
+    grouped by donor) plus paired post-hoc Wilcoxon tests vs. the reference cluster.
+    Pure computation, no file/plot I/O -- callers decide what to save.
+    """
+    model_df = pbB_meta.copy()
+    model_df[cluster_key] = model_df[cluster_key].astype(str)
+    model_df["donor_id"] = model_df["donor_id"].astype(str)
+
+    # Sort numerically, not lexicographically -- cluster labels are strings, and
+    # sorted(["0",...,"10","2"]) puts "10" before "2".
+    reference_cluster = sorted(model_df[cluster_key].unique(), key=int)[0]
+    mixed_model = smf.mixedlm(
+        f"PPRE_mean_expression ~ C({cluster_key}, Treatment(reference='{reference_cluster}')) "
+        "+ C(disease, Treatment(reference='normal'))",
+        data=model_df, groups=model_df["donor_id"],
+    )
+    mixed_result = mixed_model.fit(reml=True)
+    convergence_check = None
+    if not mixed_result.converged:
+        alt_result = mixed_model.fit(reml=True, method=["lbfgs"])
+        convergence_check = pd.DataFrame({
+            "coef_default": mixed_result.params, "coef_lbfgs": alt_result.params,
+            "p_default": mixed_result.pvalues, "p_lbfgs": alt_result.pvalues,
+        })
+
+    # "Group Var" is the donor random-intercept variance, not a fixed effect -- the
+    # 2**coef-1 "% CPM change" transform and its p-value are meaningless for it.
+    is_variance_row = mixed_result.params.index == "Group Var"
+    effect_sizes = pd.DataFrame({"coef": mixed_result.params, "p": mixed_result.pvalues})
+    effect_sizes["approx_pct_CPM_change"] = np.where(
+        is_variance_row, np.nan, (2 ** effect_sizes["coef"] - 1) * 100
+    )
+
+    other_clusters = sorted((c for c in model_df[cluster_key].unique() if c != reference_cluster), key=int)
+    pairwise_pvals, pairwise_labels, pairwise_n = [], [], []
+    for cl in other_clusters:
+        ref_vals = model_df.loc[model_df[cluster_key] == reference_cluster,
+                                 ["donor_id", "PPRE_mean_expression"]].set_index("donor_id")
+        cmp_vals = model_df.loc[model_df[cluster_key] == cl,
+                                 ["donor_id", "PPRE_mean_expression"]].set_index("donor_id")
+        paired = ref_vals.join(cmp_vals, lsuffix="_ref", rsuffix="_cmp", how="inner")
+        if len(paired) < min_group_n:
+            continue
+        stat, p = stats.wilcoxon(paired["PPRE_mean_expression_cmp"], paired["PPRE_mean_expression_ref"])
+        pairwise_pvals.append(p)
+        pairwise_labels.append(f"cluster_{cl}_vs_{reference_cluster}")
+        pairwise_n.append(len(paired))
+
+    pairwise_results = None
+    if pairwise_pvals:
+        reject, padj, _, _ = multipletests(pairwise_pvals, method="fdr_bh")
+        pairwise_results = pd.DataFrame({
+            "contrast": pairwise_labels, "n_paired_donors": pairwise_n,
+            "p_raw": pairwise_pvals, "p_adj_BH": padj, "significant": reject,
+        })
+
+    return {
+        "reference_cluster": reference_cluster,
+        "mixed_result": mixed_result,
+        "effect_sizes": effect_sizes,
+        "pairwise_results": pairwise_results,
+        "convergence_check": convergence_check,
+    }
+
+
+# =============================================================================
 # Step 6: Pseudobulk statistics
 #   Part A: donor-level (no cluster split)
 #   Part B: donor x cluster, with explicit retention/representation reporting
@@ -648,49 +719,28 @@ def run_pseudobulk_analysis(raw_counts: AnnData, ppre_genes: list[str], cfg: Con
     out["depth_confound_cluster_level"] = (rho_B, p_B)
 
     # ---- Part C: mixed-effects model + paired post-hoc ----
-    model_df = pbB_meta.copy()
-    model_df[cluster_key] = model_df[cluster_key].astype(str)
-    model_df["donor_id"] = model_df["donor_id"].astype(str)
+    fit = fit_cluster_mixed_model(pbB_meta, cluster_key, cfg.min_group_n)
+    mixed_result = fit["mixed_result"]
+    effect_sizes = fit["effect_sizes"]
+    pairwise_results = fit["pairwise_results"]
 
-    # Sort numerically, not lexicographically -- cluster labels are strings, and
-    # sorted(["0",...,"10","2"]) puts "10" before "2". Harmless at 6 clusters (0-5),
-    # but would silently pick the wrong reference cluster at a resolution with >=10.
-    reference_cluster = sorted(model_df[cluster_key].unique(), key=int)[0]
-    mixed_model = smf.mixedlm(
-        f"PPRE_mean_expression ~ C({cluster_key}, Treatment(reference='{reference_cluster}')) "
-        "+ C(disease, Treatment(reference='normal'))",
-        data=model_df, groups=model_df["donor_id"],
-    )
-    mixed_result = mixed_model.fit(reml=True)
-    if not mixed_result.converged:
+    if fit["convergence_check"] is not None:
         warnings.warn(
             "Mixed model did not converge cleanly (MLE may be on the boundary of the "
             "parameter space) -- refitting with an alternative optimizer as a robustness "
             "check; if effect sizes/p-values barely move, the original fit can be trusted "
             "despite the warning."
         )
-        alt_result = mixed_model.fit(reml=True, method=["lbfgs"])
-        comparison = pd.DataFrame({
-            "coef_default": mixed_result.params, "coef_lbfgs": alt_result.params,
-            "p_default": mixed_result.pvalues, "p_lbfgs": alt_result.pvalues,
-        })
         print("Convergence robustness check (default optimizer vs. lbfgs):")
-        print(comparison.round(4).to_string())
-        comparison.to_csv(cfg.outdir / "pseudobulk_mixedlm_convergence_check.csv")
-        out["convergence_check"] = comparison
+        print(fit["convergence_check"].round(4).to_string())
+        fit["convergence_check"].to_csv(cfg.outdir / "pseudobulk_mixedlm_convergence_check.csv")
+        out["convergence_check"] = fit["convergence_check"]
+
     with open(cfg.outdir / "pseudobulk_mixedlm_summary.txt", "w") as f:
         f.write(mixed_result.summary().as_text())
     add_text_page("Part C: Mixed-effects model (donor random intercept)",
                   mixed_result.summary().as_text(), fontsize=6)
 
-    # "Group Var" is the donor random-intercept variance, not a fixed effect -- the
-    # 2**coef-1 "% CPM change" transform and its p-value are meaningless for a variance
-    # component and would misleadingly show up as a huge, "significant" effect.
-    is_variance_row = mixed_result.params.index == "Group Var"
-    effect_sizes = pd.DataFrame({"coef": mixed_result.params, "p": mixed_result.pvalues})
-    effect_sizes["approx_pct_CPM_change"] = np.where(
-        is_variance_row, np.nan, (2 ** effect_sizes["coef"] - 1) * 100
-    )
     effect_sizes.to_csv(cfg.outdir / "pseudobulk_mixedlm_effect_sizes.csv")
     add_text_page(
         "Part C: Mixed model effect sizes (approx. % CPM change; "
@@ -698,27 +748,7 @@ def run_pseudobulk_analysis(raw_counts: AnnData, ppre_genes: list[str], cfg: Con
         effect_sizes.round(4).to_string(),
     )
 
-    other_clusters = sorted(c for c in model_df[cluster_key].unique() if c != reference_cluster)
-    pairwise_pvals, pairwise_labels, pairwise_n = [], [], []
-    for cl in other_clusters:
-        ref_vals = model_df.loc[model_df[cluster_key] == reference_cluster,
-                                 ["donor_id", "PPRE_mean_expression"]].set_index("donor_id")
-        cmp_vals = model_df.loc[model_df[cluster_key] == cl,
-                                 ["donor_id", "PPRE_mean_expression"]].set_index("donor_id")
-        paired = ref_vals.join(cmp_vals, lsuffix="_ref", rsuffix="_cmp", how="inner")
-        if len(paired) < cfg.min_group_n:
-            continue
-        stat, p = stats.wilcoxon(paired["PPRE_mean_expression_cmp"], paired["PPRE_mean_expression_ref"])
-        pairwise_pvals.append(p)
-        pairwise_labels.append(f"cluster_{cl}_vs_{reference_cluster}")
-        pairwise_n.append(len(paired))
-
-    if pairwise_pvals:
-        reject, padj, _, _ = multipletests(pairwise_pvals, method="fdr_bh")
-        pairwise_results = pd.DataFrame({
-            "contrast": pairwise_labels, "n_paired_donors": pairwise_n,
-            "p_raw": pairwise_pvals, "p_adj_BH": padj, "significant": reject,
-        })
+    if pairwise_results is not None:
         pairwise_results.to_csv(cfg.outdir / "pseudobulk_cluster_PPRE_pairwise_tests.csv", index=False)
         add_text_page("Part C: Paired post-hoc tests vs. reference cluster (Wilcoxon, BH-adjusted)",
                       pairwise_results.to_string(index=False))
@@ -726,6 +756,121 @@ def run_pseudobulk_analysis(raw_counts: AnnData, ppre_genes: list[str], cfg: Con
 
     out["mixed_result"] = mixed_result
     out["effect_sizes"] = effect_sizes
+    return out
+
+
+# =============================================================================
+# Step 6b: Clustering robustness check
+#
+# Leiden cluster numbers are not guaranteed to refer to the same population of
+# cells across two separate graph-construction choices. Comparing a "cluster 3"
+# effect between an n_neighbors=20 and an n_neighbors=40 run at face value can
+# silently compare two different partitions of the data. This check makes that
+# explicit: cell-level overlap (Adjusted Rand Index + per-cluster best match)
+# plus a side-by-side effect-size table matched by that overlap, not by label.
+# =============================================================================
+def check_clustering_robustness(vcm: AnnData, raw_counts: AnnData, ppre_genes: list[str], cfg: Config,
+                                 primary_key: str, primary_effect_sizes: pd.DataFrame,
+                                 pdf: PdfPages) -> dict:
+    out = {}
+    alt_nn = cfg.robustness_alt_n_neighbors
+    alt_key = f"leiden_alt_nn{alt_nn}"
+
+    sc.pp.neighbors(vcm, n_neighbors=alt_nn, n_pcs=cfg.final_n_pcs, random_state=cfg.random_state)
+    sc.tl.leiden(vcm, resolution=cfg.final_resolution, key_added=alt_key,
+                 flavor="igraph", n_iterations=2, directed=False, random_state=cfg.random_state)
+
+    primary_labels = vcm.obs[primary_key].astype(str)
+    alt_labels = vcm.obs[alt_key].astype(str)
+    ari = adjusted_rand_score(primary_labels, alt_labels)
+
+    overlap = pd.crosstab(primary_labels, alt_labels)
+    overlap_frac = overlap.div(overlap.sum(axis=1), axis=0)
+    match_table = pd.DataFrame({
+        "n_cells": overlap.sum(axis=1),
+        "best_match_alt_cluster": overlap_frac.idxmax(axis=1),
+        "overlap_fraction": overlap_frac.max(axis=1).round(3),
+    })
+
+    print(f"Adjusted Rand Index between {primary_key} (nn={cfg.final_n_neighbors}) and "
+          f"{alt_key} (nn={alt_nn}), both at resolution={cfg.final_resolution}: {ari:.3f}")
+    print("Per-cluster best match in the alternative clustering, by cell overlap "
+          "(a low overlap_fraction means this cluster's membership is unstable to the "
+          "n_neighbors choice -- do not report an effect attributed to it alone):")
+    print(match_table.to_string())
+    match_table.to_csv(cfg.outdir / f"clustering_robustness_overlap_nn{alt_nn}.csv")
+
+    def add_text_page(title, text, fontsize=8):
+        fig = plt.figure(figsize=(11, 8.5))
+        fig.text(0.04, 0.96, title, fontsize=13, fontweight="bold", va="top")
+        fig.text(0.04, 0.90, text, fontsize=fontsize, va="top", family="monospace")
+        plt.axis("off")
+        pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+
+    add_text_page(
+        f"Clustering robustness: ARI = {ari:.3f} between nn={cfg.final_n_neighbors} "
+        f"and nn={alt_nn} (resolution={cfg.final_resolution})",
+        match_table.to_string(),
+    )
+
+    # Rebuild donor x alt-cluster pseudobulk and fit the same mixed model on it.
+    raw_counts_alt = raw_counts.copy()
+    raw_counts_alt.obs[alt_key] = raw_counts_alt.obs.index.map(vcm.obs[alt_key])
+    donor_condition = raw_counts.obs[["donor_id", "disease"]].drop_duplicates()
+
+    pbB_counts_raw, pbB_meta_raw = make_pseudobulk(raw_counts_alt, groupby=["donor_id", alt_key])
+    pbB_meta_raw = pbB_meta_raw.merge(donor_condition, on="donor_id", how="left")
+    pbB_meta_raw.index = pbB_counts_raw.index
+    keep = pbB_meta_raw["n_cells"] >= cfg.min_cells_per_pseudobulk
+    pbB_counts = pbB_counts_raw.loc[keep].copy()
+    pbB_meta = pbB_meta_raw.loc[keep].copy()
+
+    ppre_present = [g for g in ppre_genes if g in pbB_counts.columns]
+    pbB_cpm = compute_cpm(pbB_counts)
+    pbB_meta["PPRE_mean_expression"] = np.log2(pbB_cpm[ppre_present] + 1).mean(axis=1)
+
+    alt_fit = fit_cluster_mixed_model(pbB_meta, alt_key, cfg.min_group_n)
+    alt_effect_sizes = alt_fit["effect_sizes"]
+    primary_ref = sorted(primary_labels.unique(), key=int)[0]
+    alt_ref = alt_fit["reference_cluster"]
+
+    def pct_change_for(effect_sizes: pd.DataFrame, key: str, ref: str, cluster: str):
+        if cluster == ref:
+            return 0.0, np.nan  # a cluster compared against itself, by definition
+        param = f"C({key}, Treatment(reference='{ref}'))[T.{cluster}]"
+        if param not in effect_sizes.index:
+            return np.nan, np.nan
+        return effect_sizes.loc[param, "approx_pct_CPM_change"], effect_sizes.loc[param, "p"]
+
+    comparison_rows = []
+    for cl, row in match_table.iterrows():
+        alt_cl = row["best_match_alt_cluster"]
+        primary_pct, primary_p = pct_change_for(primary_effect_sizes, primary_key, primary_ref, cl)
+        alt_pct, alt_p = pct_change_for(alt_effect_sizes, alt_key, alt_ref, alt_cl)
+        comparison_rows.append({
+            "primary_cluster": cl,
+            "best_match_alt_cluster": alt_cl,
+            "cell_overlap_fraction": row["overlap_fraction"],
+            "primary_pct_CPM_change": primary_pct,
+            "primary_p": primary_p,
+            "alt_pct_CPM_change": alt_pct,
+            "alt_p": alt_p,
+        })
+    comparison_df = pd.DataFrame(comparison_rows)
+
+    print("\nSide-by-side effect-size comparison, matched by cell overlap (not by cluster "
+          "label) -- a cluster whose effect changes sign or drops significance here should "
+          "not be reported as a standalone finding; one that holds up across both is robust:")
+    print(comparison_df.to_string(index=False))
+    comparison_df.to_csv(cfg.outdir / "clustering_robustness_effect_comparison.csv", index=False)
+    add_text_page("Clustering robustness: side-by-side effect-size comparison",
+                  comparison_df.to_string(index=False))
+
+    out["ari"] = ari
+    out["match_table"] = match_table
+    out["comparison_df"] = comparison_df
+    out["alt_fit"] = alt_fit
     return out
 
 
@@ -765,7 +910,19 @@ def main(cfg: Config):
         results = run_pseudobulk_analysis(raw_counts, ppre_genes, cfg,
                                            cluster_key="leiden_final", pdf=pdf)
     print(f"\nCombined report saved to {pdf_path}")
+
+    print(f"\nChecking clustering robustness against n_neighbors={cfg.robustness_alt_n_neighbors}...")
+    robustness_pdf_path = cfg.outdir / "clustering_robustness.pdf"
+    with PdfPages(robustness_pdf_path) as robustness_pdf:
+        robustness_results = check_clustering_robustness(
+            vcm, raw_counts, ppre_genes, cfg,
+            primary_key="leiden_final", primary_effect_sizes=results["effect_sizes"],
+            pdf=robustness_pdf,
+        )
+    print(f"Clustering robustness report saved to {robustness_pdf_path}")
+
     results["confound_results"] = confound_results
+    results["robustness_results"] = robustness_results
     return results
 
 
