@@ -88,6 +88,12 @@ class Config:
     flagship_gene: str = "MALAT1"
     confound_plot_sample_size: int = 300_000
 
+    # Cluster characterization: does a cluster correspond to a known substate,
+    # and does it carry a coherent marker-gene identity beyond the PPRE set itself?
+    marker_gene_symbols: tuple = ("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG",
+                                   "ACADVL", "HADHA", "HADHB", "CPT1B")
+    n_top_de_genes: int = 20
+
     random_state: int = 0
 
     def __post_init__(self):
@@ -488,6 +494,112 @@ def run_ncounts_confound_diagnostics(vcm: AnnData, raw_counts: AnnData, full_atl
 
     out["flagship_gene_stats"] = {"gene": cfg.flagship_gene, "ensembl_id": flagship_id,
                                    "rho_vs_n_counts": rho_f, "p": p_f, "detection_pct": detection_f}
+    return out
+
+
+# =============================================================================
+# Step 5b2: Cluster characterization
+#
+# A cluster with a "significant" pseudobulk effect is only worth reporting as a
+# real finding if it's also a coherent biological population -- not just a label
+# from one specific Leiden run. Two checks: does it correspond to a substate
+# already annotated in the source atlas (cell_states), and does it carry a marker
+# -gene identity (the manuscript's own PPAR/RXR/fatty-acid-oxidation gene set,
+# plus an unbiased top-DE-genes scan) beyond just the PPRE module score itself?
+# =============================================================================
+def characterize_clusters(vcm: AnnData, cfg: Config, cluster_key: str, pdf: PdfPages) -> dict:
+    out = {}
+
+    def save_fig():
+        pdf.savefig(plt.gcf(), bbox_inches="tight")
+
+    def add_text_page(title, text, fontsize=8):
+        fig = plt.figure(figsize=(11, 8.5))
+        fig.text(0.04, 0.96, title, fontsize=13, fontweight="bold", va="top")
+        fig.text(0.04, 0.90, text, fontsize=fontsize, va="top", family="monospace")
+        plt.axis("off")
+        pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+
+    # --- 1. Crosswalk against the atlas's own pre-existing substate annotation ---
+    crosstab = pd.crosstab(vcm.obs[cluster_key], vcm.obs["cell_states"])
+    crosstab_frac = crosstab.div(crosstab.sum(axis=1), axis=0)
+    crosstab.to_csv(cfg.outdir / "cluster_vs_cell_states_crosstab.csv")
+    crosstab_frac.round(3).to_csv(cfg.outdir / "cluster_vs_cell_states_crosstab_fraction.csv")
+
+    print("Crosswalk: new cluster composition by pre-existing cell_states label "
+          "(fraction of each new cluster's cells carrying each original atlas label) -- "
+          "a cluster dominated by one pre-existing label is arguably the same population "
+          "under a new name; a cluster split across many pre-existing labels is more "
+          "likely a novel split, or noise, from this specific reclustering:")
+    print(crosstab_frac.round(3).to_string())
+
+    plt.figure(figsize=(10, 5))
+    sns.heatmap(crosstab_frac, cmap="viridis", annot=True, fmt=".2f")
+    plt.xlabel("Pre-existing cell_states label (source atlas)")
+    plt.ylabel(cluster_key)
+    plt.title("New cluster composition versus pre-existing cardiomyocyte substate annotation")
+    plt.tight_layout()
+    save_fig()
+    plt.close()
+    add_text_page("Crosswalk: new cluster vs. pre-existing cell_states (fraction of cluster)",
+                  crosstab_frac.round(3).to_string())
+    out["crosstab"] = crosstab
+    out["crosstab_frac"] = crosstab_frac
+
+    # --- 2. Manuscript's own PPAR/RXR/fatty-acid-oxidation marker genes, per cluster ---
+    marker_ids = {}
+    for symbol in cfg.marker_gene_symbols:
+        ensembl_id = gene_symbol_to_ensembl(vcm, symbol)
+        if ensembl_id is None:
+            warnings.warn(f"Marker gene '{symbol}' not found in var['feature_name'] -- skipped.")
+            continue
+        marker_ids[symbol] = ensembl_id
+
+    if marker_ids:
+        marker_expr = pd.DataFrame(index=vcm.obs_names)
+        for symbol, ensembl_id in marker_ids.items():
+            col = vcm[:, ensembl_id].X
+            marker_expr[symbol] = np.asarray(col.todense()).ravel() if sparse.issparse(col) else np.asarray(col).ravel()
+        marker_expr[cluster_key] = vcm.obs[cluster_key].values
+        marker_means = marker_expr.groupby(cluster_key, observed=True).mean()
+        marker_means.to_csv(cfg.outdir / "cluster_marker_gene_means.csv")
+
+        print("\nMean expression of PPAR/RXR/fatty-acid-oxidation marker genes per cluster "
+              "(does the cluster with an elevated PPRE score also show elevated expression "
+              "of the genes that define the PPRE program itself, not just its downstream targets?):")
+        print(marker_means.round(3).to_string())
+
+        plt.figure(figsize=(8, 5))
+        sns.heatmap(marker_means, cmap="magma", annot=True, fmt=".2f")
+        plt.xlabel("Marker gene")
+        plt.ylabel(cluster_key)
+        plt.title("PPAR/RXR/fatty-acid-oxidation marker gene expression per cluster")
+        plt.tight_layout()
+        save_fig()
+        plt.close()
+        add_text_page("Marker gene means per cluster", marker_means.round(3).to_string())
+        out["marker_means"] = marker_means
+
+    # --- 3. Unbiased top differentially-expressed genes per cluster (Wilcoxon vs. rest) ---
+    sc.tl.rank_genes_groups(vcm, groupby=cluster_key, method="wilcoxon", use_raw=False)
+    top_genes = {}
+    for cl in sorted(vcm.obs[cluster_key].unique(), key=int):
+        names = vcm.uns["rank_genes_groups"]["names"][cl][:cfg.n_top_de_genes]
+        lfc = vcm.uns["rank_genes_groups"]["logfoldchanges"][cl][:cfg.n_top_de_genes]
+        padj = vcm.uns["rank_genes_groups"]["pvals_adj"][cl][:cfg.n_top_de_genes]
+        symbols = vcm.var.loc[names, "feature_name"].values if "feature_name" in vcm.var else names
+        df = pd.DataFrame({"ensembl": names, "symbol": symbols, "log2FC": lfc, "padj": padj})
+        top_genes[cl] = df
+        df.to_csv(cfg.outdir / f"cluster_{cl}_top_markers.csv", index=False)
+        add_text_page(f"Top {cfg.n_top_de_genes} marker genes for cluster {cl} (Wilcoxon vs. rest)",
+                      df.to_string(index=False))
+
+    print(f"\nTop {cfg.n_top_de_genes} marker genes per cluster saved as cluster_<N>_top_markers.csv -- "
+          "check whether the cluster(s) with a robust PPRE effect also have a coherent, "
+          "nameable top-marker-gene identity, or just noisy/housekeeping genes at the top.")
+    out["top_genes"] = top_genes
+
     return out
 
 
@@ -902,6 +1014,14 @@ def main(cfg: Config):
         )
     print(f"n_counts confound diagnostics saved to {confound_pdf_path}")
 
+    print("\nCharacterizing clusters (crosswalk against pre-existing substates + marker genes)...")
+    characterization_pdf_path = cfg.outdir / "cluster_characterization.pdf"
+    with PdfPages(characterization_pdf_path) as characterization_pdf:
+        characterization_results = characterize_clusters(
+            vcm, cfg, cluster_key="leiden_final", pdf=characterization_pdf
+        )
+    print(f"Cluster characterization saved to {characterization_pdf_path}")
+
     ppre_genes = load_top_ppre_genes(cfg)
     print(f"\nUsing top {len(ppre_genes)} PPRE-scored genes for pseudobulk analysis.")
 
@@ -922,6 +1042,7 @@ def main(cfg: Config):
     print(f"Clustering robustness report saved to {robustness_pdf_path}")
 
     results["confound_results"] = confound_results
+    results["characterization_results"] = characterization_results
     results["robustness_results"] = robustness_results
     return results
 
