@@ -72,7 +72,7 @@ class Config:
     n_neighbors_sweep: tuple = (20, 30, 40)
     resolution_sweep: tuple = (0.1, 0.2, 0.3, 0.5, 0.8)
     final_n_pcs: int = 20
-    final_n_neighbors: int = 20
+    final_n_neighbors: int = 40  # sweep's own best silhouette at resolution=0.3 (0.1649 vs 0.1342 at nn=20)
     final_resolution: float = 0.3
     silhouette_sample_size: int = 5000
 
@@ -81,6 +81,11 @@ class Config:
     cpm_detection_threshold: float = 10.0
     min_cells_per_pseudobulk: int = 100
     min_group_n: int = 10  # below this, a group's stats are exploratory only
+
+    # n_counts technical-confound diagnostic
+    confound_genes: tuple = ("TNNI3", "ACTB")
+    flagship_gene: str = "MALAT1"
+    confound_plot_sample_size: int = 300_000
 
     random_state: int = 0
 
@@ -321,6 +326,171 @@ def compute_ppre_detection_pct(pb_cpm_ppre: pd.DataFrame, pb_meta: pd.DataFrame,
 
 
 # =============================================================================
+# Step 5b: n_counts technical-confound diagnostic
+#
+# Answers the manuscript's own "n_counts: biological or technical?" open question:
+# does apparent expression of housekeeping/marker genes just track sequencing depth?
+# =============================================================================
+def load_full_atlas_obs(cfg: Config, columns=("cell_type", "solo_score", "n_counts")) -> pd.DataFrame:
+    """Read a few .obs columns for the WHOLE atlas (every cell type, not only vCM) --
+    needed for the SOLO-score-by-cell-type panel. Uses backed mode so the full
+    expression matrix (hundreds of thousands of nuclei x genes) is never loaded.
+    """
+    adata = sc.read_h5ad(cfg.h5ad_path, backed="r")
+    obs = adata.obs[list(columns)].copy()
+    adata.file.close()
+    return obs
+
+
+def gene_symbol_to_ensembl(raw_counts: AnnData, symbol: str) -> str | None:
+    """Map an HGNC symbol to its Ensembl ID via var['feature_name']. Returns None
+    (never raises) if not found, so a missing gene skips its panel with a warning
+    instead of crashing the whole diagnostic report.
+    """
+    matches = raw_counts.var_names[raw_counts.var["feature_name"].astype(str) == symbol]
+    return matches[0] if len(matches) else None
+
+
+def get_gene_raw_counts(raw_counts: AnnData, ensembl_id: str) -> np.ndarray:
+    col = raw_counts[:, ensembl_id].X
+    return np.asarray(col.todense()).ravel() if sparse.issparse(col) else np.asarray(col).ravel()
+
+
+def run_ncounts_confound_diagnostics(vcm: AnnData, raw_counts: AnnData, full_atlas_obs: pd.DataFrame,
+                                      cfg: Config, cluster_key: str, pdf: PdfPages) -> dict:
+    """n_counts technical-confound report: cluster/n_counts UMAPs, SOLO doublet score
+    by cell type (whole atlas) and versus n_counts (vCM), housekeeping/marker gene raw
+    counts versus n_counts with Spearman rho + detection %, and one flagship gene
+    (default MALAT1) shown as a depth-binned density plot plus its own UMAP.
+    """
+    out = {}
+    rng = np.random.RandomState(cfg.random_state)
+
+    def save_fig():
+        pdf.savefig(plt.gcf(), bbox_inches="tight")
+
+    # --- UMAP by cluster and by n_counts (existing atlas UMAP, never recomputed) ---
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    sc.pl.umap(vcm, color=cluster_key, ax=axes[0], show=False, title=cluster_key)
+    sc.pl.umap(vcm, color="n_counts", ax=axes[1], show=False, title="n_counts")
+    plt.tight_layout()
+    save_fig()
+    plt.close(fig)
+
+    # --- SOLO doublet score by cell type, WHOLE atlas (not just vCM) ---
+    plt.figure(figsize=(10, 5))
+    order = full_atlas_obs.groupby("cell_type", observed=True)["solo_score"].median().sort_values().index
+    sns.boxplot(data=full_atlas_obs, x="cell_type", y="solo_score", order=order, showfliers=False)
+    plt.xticks(rotation=45, ha="right")
+    plt.ylabel("SOLO score")
+    plt.xlabel("")
+    plt.title("SOLO doublet score by cell type (whole atlas)")
+    plt.tight_layout()
+    save_fig()
+    plt.close()
+
+    # --- SOLO score vs n_counts, within vCM ---
+    n_counts_full = raw_counts.obs["n_counts"].values
+    rho_solo, p_solo = stats.spearmanr(n_counts_full, raw_counts.obs["solo_score"])
+    sample_idx = rng.choice(raw_counts.n_obs,
+                             size=min(cfg.confound_plot_sample_size, raw_counts.n_obs), replace=False)
+    plt.figure(figsize=(6, 5))
+    plt.scatter(n_counts_full[sample_idx], raw_counts.obs["solo_score"].values[sample_idx],
+                s=6, alpha=0.15, color="steelblue")
+    plt.xscale("log")
+    plt.xlabel("n_counts")
+    plt.ylabel("SOLO score")
+    plt.title(f"SOLO score versus n_counts\nSpearman rho = {rho_solo:.2f}, p = {p_solo:.1e}")
+    plt.tight_layout()
+    save_fig()
+    plt.close()
+    out["solo_vs_ncounts"] = (rho_solo, p_solo)
+
+    # --- Housekeeping/marker genes: raw counts vs n_counts, with rho + detection % ---
+    gene_stats = []
+    for gene_symbol in cfg.confound_genes:
+        ensembl_id = gene_symbol_to_ensembl(raw_counts, gene_symbol)
+        if ensembl_id is None:
+            warnings.warn(f"Gene symbol '{gene_symbol}' not found in var['feature_name'] -- skipped.")
+            continue
+
+        gene_counts = get_gene_raw_counts(raw_counts, ensembl_id)
+        rho, p = stats.spearmanr(n_counts_full, gene_counts)
+        detection_pct = 100 * np.mean(gene_counts > 0)
+        gene_stats.append({"gene": gene_symbol, "ensembl_id": ensembl_id,
+                            "rho_vs_n_counts": rho, "p": p, "detection_pct": detection_pct})
+
+        sample_idx = rng.choice(len(gene_counts),
+                                 size=min(cfg.confound_plot_sample_size, len(gene_counts)), replace=False)
+        plt.figure(figsize=(6, 5))
+        plt.scatter(n_counts_full[sample_idx], gene_counts[sample_idx], s=4, alpha=0.15, color="firebrick")
+        plt.xlabel("n_counts")
+        plt.ylabel(f"{gene_symbol} raw counts")
+        plt.title(f"{gene_symbol} raw counts versus n_counts in cardiomyocytes\n"
+                  f"Sample n = {len(sample_idx):,}, Spearman rho = {rho:.2f}, detection = {detection_pct:.1f}%")
+        plt.tight_layout()
+        save_fig()
+        plt.close()
+
+    gene_stats_df = pd.DataFrame(gene_stats)
+    if not gene_stats_df.empty:
+        gene_stats_df.to_csv(cfg.outdir / "ncounts_confound_gene_stats.csv", index=False)
+    out["gene_stats"] = gene_stats_df
+
+    # --- Flagship gene: depth-binned density plot (IQR band + binned median) + UMAP ---
+    flagship_id = gene_symbol_to_ensembl(raw_counts, cfg.flagship_gene)
+    if flagship_id is None:
+        warnings.warn(f"Flagship gene '{cfg.flagship_gene}' not found in var['feature_name'] -- skipped.")
+        return out
+
+    flagship_counts = get_gene_raw_counts(raw_counts, flagship_id)
+    rho_f, p_f = stats.spearmanr(n_counts_full, flagship_counts)
+    detection_f = 100 * np.mean(flagship_counts > 0)
+
+    n_bins = 30
+    bin_edges = np.linspace(n_counts_full.min(), n_counts_full.max(), n_bins + 1)
+    bin_idx = np.digitize(n_counts_full, bin_edges)
+    binned = pd.DataFrame({"bin": bin_idx, "n_counts": n_counts_full, "gene_counts": flagship_counts})
+    stats_per_bin = (
+        binned.groupby("bin")
+        .agg(n_counts_mid=("n_counts", "median"),
+             median=("gene_counts", "median"),
+             q25=("gene_counts", lambda s: s.quantile(0.25)),
+             q75=("gene_counts", lambda s: s.quantile(0.75)))
+        .dropna()
+        .sort_values("n_counts_mid")
+    )
+
+    plt.figure(figsize=(6, 5))
+    hb = plt.hexbin(n_counts_full, flagship_counts, gridsize=60, cmap="magma", bins="log", mincnt=1)
+    plt.colorbar(hb, label="Number of nuclei per hexagon, log scale")
+    plt.fill_between(stats_per_bin["n_counts_mid"], stats_per_bin["q25"], stats_per_bin["q75"],
+                      color="lightblue", alpha=0.4, label="Interquartile range")
+    plt.plot(stats_per_bin["n_counts_mid"], stats_per_bin["median"], color="steelblue",
+              label="Binned median")
+    plt.xlabel("Total counts per nucleus")
+    plt.ylabel(f"{cfg.flagship_gene} raw counts")
+    plt.title(f"{cfg.flagship_gene} raw counts versus total counts\n"
+              f"n = {len(flagship_counts):,}, Spearman rho = {rho_f:.2f}, detection = {detection_f:.1f}%")
+    plt.legend()
+    plt.tight_layout()
+    save_fig()
+    plt.close()
+
+    vcm.obs["_flagship_log1p"] = np.log1p(flagship_counts)
+    plt.figure(figsize=(6, 5))
+    sc.pl.umap(vcm, color="_flagship_log1p", show=False,
+               title=f"{cfg.flagship_gene} expression in cardiomyocytes\nDisplayed nuclei = {vcm.n_obs:,}")
+    save_fig()
+    plt.close()
+    del vcm.obs["_flagship_log1p"]
+
+    out["flagship_gene_stats"] = {"gene": cfg.flagship_gene, "ensembl_id": flagship_id,
+                                   "rho_vs_n_counts": rho_f, "p": p_f, "detection_pct": detection_f}
+    return out
+
+
+# =============================================================================
 # Step 6: Pseudobulk statistics
 #   Part A: donor-level (no cluster split)
 #   Part B: donor x cluster, with explicit retention/representation reporting
@@ -451,9 +621,13 @@ def run_pseudobulk_analysis(raw_counts: AnnData, ppre_genes: list[str], cfg: Con
     if per_cluster_depth:
         per_cluster_depth = pd.DataFrame(per_cluster_depth)
         per_cluster_depth["p_adj_BH"] = multipletests(per_cluster_depth["p_raw"], method="fdr_bh")[1]
+        print("Per-cluster depth-confound check (Simpson's-paradox guard -- a pooled rho can hide "
+              "a strong depth relationship inside one specific cluster):")
+        print(per_cluster_depth.to_string(index=False))
         per_cluster_depth.to_csv(cfg.outdir / "pseudobulk_per_cluster_depth_confound.csv", index=False)
         add_text_page("Part B: Per-cluster depth-confound check (Spearman, BH-adjusted)",
                       per_cluster_depth.to_string(index=False))
+        out["per_cluster_depth"] = per_cluster_depth
 
     plt.figure(figsize=(9, 5))
     sns.boxplot(data=pbB_meta, x=cluster_key, y="PPRE_mean_expression", color="white", showfliers=False)
@@ -478,23 +652,51 @@ def run_pseudobulk_analysis(raw_counts: AnnData, ppre_genes: list[str], cfg: Con
     model_df[cluster_key] = model_df[cluster_key].astype(str)
     model_df["donor_id"] = model_df["donor_id"].astype(str)
 
-    reference_cluster = sorted(model_df[cluster_key].unique())[0]
+    # Sort numerically, not lexicographically -- cluster labels are strings, and
+    # sorted(["0",...,"10","2"]) puts "10" before "2". Harmless at 6 clusters (0-5),
+    # but would silently pick the wrong reference cluster at a resolution with >=10.
+    reference_cluster = sorted(model_df[cluster_key].unique(), key=int)[0]
     mixed_model = smf.mixedlm(
         f"PPRE_mean_expression ~ C({cluster_key}, Treatment(reference='{reference_cluster}')) "
         "+ C(disease, Treatment(reference='normal'))",
         data=model_df, groups=model_df["donor_id"],
     )
     mixed_result = mixed_model.fit(reml=True)
+    if not mixed_result.converged:
+        warnings.warn(
+            "Mixed model did not converge cleanly (MLE may be on the boundary of the "
+            "parameter space) -- refitting with an alternative optimizer as a robustness "
+            "check; if effect sizes/p-values barely move, the original fit can be trusted "
+            "despite the warning."
+        )
+        alt_result = mixed_model.fit(reml=True, method=["lbfgs"])
+        comparison = pd.DataFrame({
+            "coef_default": mixed_result.params, "coef_lbfgs": alt_result.params,
+            "p_default": mixed_result.pvalues, "p_lbfgs": alt_result.pvalues,
+        })
+        print("Convergence robustness check (default optimizer vs. lbfgs):")
+        print(comparison.round(4).to_string())
+        comparison.to_csv(cfg.outdir / "pseudobulk_mixedlm_convergence_check.csv")
+        out["convergence_check"] = comparison
     with open(cfg.outdir / "pseudobulk_mixedlm_summary.txt", "w") as f:
         f.write(mixed_result.summary().as_text())
     add_text_page("Part C: Mixed-effects model (donor random intercept)",
                   mixed_result.summary().as_text(), fontsize=6)
 
+    # "Group Var" is the donor random-intercept variance, not a fixed effect -- the
+    # 2**coef-1 "% CPM change" transform and its p-value are meaningless for a variance
+    # component and would misleadingly show up as a huge, "significant" effect.
+    is_variance_row = mixed_result.params.index == "Group Var"
     effect_sizes = pd.DataFrame({"coef": mixed_result.params, "p": mixed_result.pvalues})
-    effect_sizes["approx_pct_CPM_change"] = (2 ** effect_sizes["coef"] - 1) * 100
+    effect_sizes["approx_pct_CPM_change"] = np.where(
+        is_variance_row, np.nan, (2 ** effect_sizes["coef"] - 1) * 100
+    )
     effect_sizes.to_csv(cfg.outdir / "pseudobulk_mixedlm_effect_sizes.csv")
-    add_text_page("Part C: Mixed model effect sizes (approx. % CPM change)",
-                  effect_sizes.round(4).to_string())
+    add_text_page(
+        "Part C: Mixed model effect sizes (approx. % CPM change; "
+        "'Group Var' is the donor random-intercept variance, not a fixed effect)",
+        effect_sizes.round(4).to_string(),
+    )
 
     other_clusters = sorted(c for c in model_df[cluster_key].unique() if c != reference_cluster)
     pairwise_pvals, pairwise_labels, pairwise_n = [], [], []
@@ -546,6 +748,15 @@ def main(cfg: Config):
 
     raw_counts.obs["leiden_final"] = raw_counts.obs.index.map(vcm.obs["leiden_final"])
 
+    print("\nRunning n_counts technical-confound diagnostics...")
+    confound_pdf_path = cfg.outdir / "ncounts_confound_diagnostics.pdf"
+    full_atlas_obs = load_full_atlas_obs(cfg)
+    with PdfPages(confound_pdf_path) as confound_pdf:
+        confound_results = run_ncounts_confound_diagnostics(
+            vcm, raw_counts, full_atlas_obs, cfg, cluster_key="leiden_final", pdf=confound_pdf
+        )
+    print(f"n_counts confound diagnostics saved to {confound_pdf_path}")
+
     ppre_genes = load_top_ppre_genes(cfg)
     print(f"\nUsing top {len(ppre_genes)} PPRE-scored genes for pseudobulk analysis.")
 
@@ -554,6 +765,7 @@ def main(cfg: Config):
         results = run_pseudobulk_analysis(raw_counts, ppre_genes, cfg,
                                            cluster_key="leiden_final", pdf=pdf)
     print(f"\nCombined report saved to {pdf_path}")
+    results["confound_results"] = confound_results
     return results
 
 
