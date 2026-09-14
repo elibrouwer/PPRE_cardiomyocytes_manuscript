@@ -1,0 +1,6 @@
+leiden_final,n_cells,n_donors_present,top_donor_fraction,mean_donor_knn_entropy
+0,52703,79,0.049,2.859
+1,98442,79,0.076,2.716
+2,116672,79,0.073,2.713
+3,37737,79,0.041,2.887
+4,5864,79,0.069,2.679
