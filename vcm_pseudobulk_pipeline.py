@@ -100,6 +100,15 @@ class Config:
     # Genotype column for the RBM20/LMNA/TTN/PKP2 enrichment check
     genotype_col: str = "Primary.Genetic.Diagnosis"
 
+    # Whole-atlas figures (ported from the older, superseded notebooks)
+    n_top_ppre_genes_atlas: int = 2000  # matches n_top_ppre_genes; kept separate for clarity in whole-atlas plots
+    # Local .gmt file, not the Enrichr web API -- MyDRE's domain allowlist does not
+    # include Enrichr, so live API calls fail there. This file (Reactome_2022,
+    # downloaded once from a machine with internet access) ships in the repo and
+    # is used for fully offline enrichment via gseapy's local gp.enrich().
+    reactome_gmt_path: Path = Path(__file__).parent / "Reactome_2022.gmt"
+    enrichment_padj_cutoff: float = 0.05
+
     random_state: int = 0
 
     def __post_init__(self):
@@ -296,6 +305,353 @@ def load_top_ppre_genes(cfg: Config) -> list[str]:
     bed = pd.read_csv(cfg.ppre_bed_path, sep="\t", comment="#", header=0)
     top = bed.sort_values("score", ascending=False).head(cfg.n_top_ppre_genes)
     return top["ensembl_genes"].tolist()
+
+
+def load_full_ppre_gene_list(cfg: Config) -> list[str]:
+    """The full candidate cPPRE-RG list (all rows in the bed file), not just the
+    top-N scoring subset -- needed for the manuscript's ~99% CM-expression overlap
+    figure, which is computed against the full candidate list, not the top 2000.
+    """
+    bed = pd.read_csv(cfg.ppre_bed_path, sep="\t", comment="#", header=0)
+    return bed["ensembl_genes"].tolist()
+
+
+# =============================================================================
+# Step 4b: Whole-atlas figures
+#
+# Ported from the older, superseded notebooks (Section2_Berlin_markers_ppre*)
+# so every figure the manuscript cites has one home. These need the FULL atlas
+# (all cell types), not just the vCM subset -- loaded here in backed mode and
+# materialized only for the specific genes needed, so the full ~880k x 33k
+# matrix is never densified (same reasoning as make_pseudobulk's fix).
+# =============================================================================
+def load_full_atlas_for_genes(cfg: Config, ensembl_ids: list[str]) -> AnnData:
+    """Backed-mode load of the whole atlas, materialized only for the given genes
+    (plus obs and the existing UMAP) -- keeps memory bounded regardless of how
+    many of the ~880k nuclei x 33k genes the full matrix actually has.
+    """
+    adata = sc.read_h5ad(cfg.h5ad_path, backed="r")
+    present = [g for g in ensembl_ids if g in adata.var_names]
+    missing = set(ensembl_ids) - set(present)
+    if missing:
+        warnings.warn(f"{len(missing)} of {len(ensembl_ids)} requested genes not found in "
+                       "the full atlas and will be skipped.")
+    sub = adata[:, present].to_memory()
+    adata.file.close()
+    return sub
+
+
+def plot_celltype_composition(cfg: Config, pdf: PdfPages) -> pd.DataFrame:
+    """Per-donor cell-type composition, split by disease -- Fig. SX. Answers
+    "how much does cell-type abundance vary between samples" before any
+    cPPRE-specific analysis, since uneven composition could otherwise confound
+    cross-cell-type comparisons.
+    """
+    full_atlas_obs = load_full_atlas_obs(cfg, columns=("cell_type", "donor_id", "disease"))
+    counts = (full_atlas_obs[["donor_id", "cell_type", "disease"]]
+              .value_counts(["donor_id", "cell_type", "disease"])
+              .rename("n").reset_index())
+    counts["frac"] = counts.groupby("donor_id", observed=True)["n"].transform(lambda x: x / x.sum())
+
+    cell_order = counts["cell_type"].unique().tolist()
+    diseases = list(counts["disease"].unique())
+
+    fig, axes = plt.subplots(1, len(diseases), figsize=(4.5 * len(diseases), 6), sharex=True)
+    axes = np.atleast_1d(axes)
+    for ax, dis in zip(axes, diseases):
+        sub = counts[counts["disease"] == dis]
+        wide = sub.pivot(index="donor_id", columns="cell_type", values="frac").fillna(0)
+        wide = wide.reindex(columns=cell_order).fillna(0)
+        cum = np.zeros(len(wide))
+        for ct in wide.columns:
+            ax.barh(wide.index, wide[ct].values, left=cum, label=ct)
+            cum += wide[ct].values
+        ax.set_xlim(0, 1)
+        ax.set_title(str(dis), fontsize=10)
+        ax.tick_params(axis="y", labelsize=6)
+    axes[0].set_xlabel("Fraction of nuclei")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=min(len(cell_order), 5), fontsize=8,
+               bbox_to_anchor=(0.5, -0.05))
+    plt.tight_layout()
+    pdf.savefig(fig, bbox_inches="tight")
+    plt.close(fig)
+
+    counts.to_csv(cfg.outdir / "celltype_composition_by_donor.csv", index=False)
+
+    cm_frac = counts[counts["cell_type"] == "cardiac muscle cell"]
+    print("Cardiomyocyte fraction per donor, by disease group:")
+    print(cm_frac.groupby("disease", observed=True)["frac"].describe().round(3).to_string())
+    return counts
+
+
+def plot_marker_gene_umaps(cfg: Config, vcm: AnnData, pdf: PdfPages) -> dict:
+    """The manuscript's 4-control + 6-heterodimer marker gene panel (correcting
+    "eight heterodimer-related genes" in the draft text -- there are only six:
+    PPARA/PPARD/PPARG/RXRA/RXRB/RXRG), visualised on the existing UMAP for both
+    the whole atlas (cell-type specificity) and the vCM subset (within-CM
+    heterogeneity) -- Fig. SXA.
+    """
+    marker_ids = {}
+    for symbol in cfg.marker_gene_symbols:
+        ensembl_id = gene_symbol_to_ensembl(vcm, symbol)
+        if ensembl_id is None:
+            warnings.warn(f"Marker gene '{symbol}' not found -- skipped from UMAP panel.")
+            continue
+        marker_ids[symbol] = ensembl_id
+
+    full_atlas = load_full_atlas_for_genes(cfg, list(marker_ids.values()))
+
+    def panel(adata, title):
+        n = len(marker_ids)
+        ncols = 4
+        nrows = -(-n // ncols)
+        fig, axes = plt.subplots(nrows, ncols, figsize=(4 * ncols, 3.6 * nrows))
+        axes = np.atleast_1d(axes).ravel()
+        for ax, (symbol, ensembl_id) in zip(axes, marker_ids.items()):
+            sc.pl.umap(adata, color=ensembl_id, ax=ax, show=False, title=symbol, use_raw=False)
+        for ax in axes[len(marker_ids):]:
+            ax.axis("off")
+        fig.suptitle(title, fontsize=13)
+        plt.tight_layout()
+        pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+
+    panel(full_atlas, "Marker gene expression -- whole atlas (cell-type specificity)")
+    panel(vcm, "Marker gene expression -- vCM subset (within-CM heterogeneity)")
+
+    return {"marker_ids": marker_ids}
+
+
+def plot_marker_module_score(cfg: Config, vcm: AnnData, pdf: PdfPages) -> dict:
+    """Combined 10-gene module score: by cell type (whole atlas, Fig. 3A/3C) and
+    by disease (Fig. SXB) -- "in disease, the same cells continue to express the
+    PPRE markers; only the magnitude of expression within the cells changes."
+    """
+    marker_ids = [gene_symbol_to_ensembl(vcm, s) for s in cfg.marker_gene_symbols]
+    marker_ids = [g for g in marker_ids if g is not None]
+
+    full_atlas = load_full_atlas_for_genes(cfg, marker_ids)
+    full_atlas_obs = load_full_atlas_obs(cfg, columns=("cell_type", "donor_id", "disease"))
+    full_atlas.obs["cell_type"] = full_atlas_obs.loc[full_atlas.obs_names, "cell_type"].values
+    full_atlas.obs["disease"] = full_atlas_obs.loc[full_atlas.obs_names, "disease"].values
+
+    sc.tl.score_genes(full_atlas, gene_list=marker_ids, score_name="marker_module_score")
+
+    plt.figure(figsize=(9, 5))
+    order = (full_atlas.obs.groupby("cell_type", observed=True)["marker_module_score"]
+             .median().sort_values(ascending=False).index)
+    sns.boxplot(data=full_atlas.obs, x="cell_type", y="marker_module_score", order=order, showfliers=False)
+    plt.xticks(rotation=45, ha="right")
+    plt.ylabel("Marker module score")
+    plt.xlabel("")
+    plt.title("Combined marker module score by cell type (whole atlas)")
+    plt.tight_layout()
+    pdf.savefig(plt.gcf(), bbox_inches="tight")
+    plt.close()
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    sc.pl.umap(full_atlas, color="marker_module_score", ax=axes[0], show=False, title="Whole atlas")
+    cm_mask = full_atlas.obs["cell_type"] == "cardiac muscle cell"
+    if cm_mask.any():
+        sc.pl.umap(full_atlas[cm_mask], color="marker_module_score", ax=axes[1], show=False,
+                   title="Cardiomyocytes only")
+    plt.tight_layout()
+    pdf.savefig(fig, bbox_inches="tight")
+    plt.close(fig)
+
+    diseases = full_atlas.obs["disease"].astype(str).unique()
+    fig, axes = plt.subplots(1, len(diseases), figsize=(4.5 * len(diseases), 4.5))
+    axes = np.atleast_1d(axes)
+    vmin, vmax = full_atlas.obs["marker_module_score"].quantile([0.01, 0.99])
+    for ax, dis in zip(axes, diseases):
+        mask = full_atlas.obs["disease"].astype(str) == dis
+        sc.pl.umap(full_atlas[mask], color="marker_module_score", ax=ax, show=False,
+                   title=dis, vmin=vmin, vmax=vmax)
+    plt.tight_layout()
+    pdf.savefig(fig, bbox_inches="tight")
+    plt.close(fig)
+
+    return {"full_atlas_module_score": full_atlas.obs[["cell_type", "disease", "marker_module_score"]]}
+
+
+def compute_cppre_cm_overlap(raw_counts: AnnData, cfg: Config, pdf: PdfPages) -> dict:
+    """What fraction of the full candidate cPPRE-RG list is actually detected in
+    cardiomyocytes (Fig. X, ~99%), and which genes are detected ONLY in diseased
+    samples (Fig. X, the 148-gene set + its enrichment).
+    """
+    full_ppre_genes = load_full_ppre_gene_list(cfg)
+    present = [g for g in full_ppre_genes if g in raw_counts.var_names]
+
+    X = raw_counts[:, present].X
+    detected_any = np.asarray((X > 0).sum(axis=0)).ravel() > 0
+    n_detected = int(detected_any.sum())
+    pct_detected = 100 * n_detected / len(full_ppre_genes)
+    print(f"[cPPRE-RG x CM overlap] {n_detected} of {len(full_ppre_genes)} candidate cPPRE-RGs "
+          f"detected in cardiomyocytes ({pct_detected:.1f}%).")
+
+    disease = raw_counts.obs["disease"].astype(str)
+    is_control = disease.str.contains("normal", case=False, na=False)
+    X_control = raw_counts[is_control.values, :][:, present].X
+    X_disease = raw_counts[~is_control.values, :][:, present].X
+    detected_control = np.asarray((X_control > 0).sum(axis=0)).ravel() > 0
+    detected_disease = np.asarray((X_disease > 0).sum(axis=0)).ravel() > 0
+    disease_only_mask = detected_disease & ~detected_control
+    disease_only_genes = [g for g, m in zip(present, disease_only_mask) if m]
+    print(f"[Disease-only detection] {len(disease_only_genes)} candidate cPPRE-RGs detected "
+          f"only in diseased samples, never in controls.")
+
+    fig = plt.figure(figsize=(6, 5))
+    plt.bar(["Detected in CMs", "Not detected"], [n_detected, len(full_ppre_genes) - n_detected],
+            color=["#2A9D8F", "#D9D9D9"])
+    plt.ylabel("Number of candidate cPPRE-RGs")
+    plt.title(f"cPPRE-RG detection in cardiomyocytes\n{pct_detected:.1f}% of {len(full_ppre_genes)} candidates")
+    plt.tight_layout()
+    pdf.savefig(fig, bbox_inches="tight")
+    plt.close(fig)
+
+    pd.DataFrame({"gene": disease_only_genes}).to_csv(
+        cfg.outdir / "disease_only_ppre_genes.csv", index=False)
+
+    return {"n_detected": n_detected, "pct_detected": pct_detected,
+            "disease_only_genes": disease_only_genes}
+
+
+def run_disease_gene_enrichment(disease_only_genes: list[str], raw_counts: AnnData, cfg: Config,
+                                 pdf: PdfPages) -> pd.DataFrame | None:
+    """Functional enrichment of the disease-only gene set (Fig. X). Uses gseapy's
+    offline hypergeometric test (gp.enrich) against a local Reactome_2022 .gmt
+    file shipped in the repo -- NOT the Enrichr web API, which needs live
+    internet access that MyDRE's domain allowlist does not grant. This is a
+    Python equivalent of the original R analysis (ReactomePA/clusterProfiler),
+    a different engine and gene-set snapshot, so exact pathway names/statistics
+    are not guaranteed to match the original R output, though the underlying
+    question (is this gene set biologically coherent, or diffuse/likely-
+    artifactual) is the same. Fails gracefully (warns, returns None) if the
+    .gmt file is missing or gseapy isn't installed.
+    """
+    try:
+        import gseapy as gp
+    except ImportError:
+        warnings.warn("gseapy not installed -- skipping disease-only gene enrichment. "
+                       "Install with `pip install gseapy` to enable this step.")
+        return None
+
+    if not cfg.reactome_gmt_path.exists():
+        warnings.warn(f"Reactome gene-set file not found at {cfg.reactome_gmt_path} -- "
+                       "skipping disease-only gene enrichment. This file ships in the repo; "
+                       "if it's missing, re-pull or regenerate it on a machine with internet "
+                       "access via gseapy.get_library(name='Reactome_2022', organism='human').")
+        return None
+
+    if len(disease_only_genes) < 5:
+        warnings.warn(f"Only {len(disease_only_genes)} disease-only genes -- too few for a "
+                       "reliable enrichment test.")
+        return None
+
+    symbols = []
+    for g in disease_only_genes:
+        if g in raw_counts.var_names:
+            sym = raw_counts.var.loc[g, "feature_name"] if "feature_name" in raw_counts.var else g
+            symbols.append(str(sym))
+
+    try:
+        enr = gp.enrich(gene_list=symbols, gene_sets=str(cfg.reactome_gmt_path),
+                         outdir=None, no_plot=True)
+    except Exception as e:
+        warnings.warn(f"Offline gseapy enrichment failed: {e}. Skipping disease-only gene enrichment.")
+        return None
+
+    results = enr.results.sort_values("Adjusted P-value")
+    sig = results[results["Adjusted P-value"] < cfg.enrichment_padj_cutoff]
+    results.to_csv(cfg.outdir / "disease_only_gene_enrichment.csv", index=False)
+    print(f"Disease-only gene enrichment (offline, {cfg.reactome_gmt_path.name}): "
+          f"{len(sig)} terms significant at padj<{cfg.enrichment_padj_cutoff}.")
+    print(results.head(10)[["Term", "Overlap", "Adjusted P-value"]].to_string(index=False))
+
+    top = results.head(15).iloc[::-1]
+    plt.figure(figsize=(8, 6))
+    plt.barh(top["Term"], -np.log10(top["Adjusted P-value"].clip(lower=1e-300)), color="#E63946")
+    plt.xlabel("-log10 adjusted p-value")
+    plt.title(f"Disease-only cPPRE-RG enrichment ({cfg.reactome_gmt_path.stem})")
+    plt.tight_layout()
+    pdf.savefig(plt.gcf(), bbox_inches="tight")
+    plt.close()
+
+    return results
+
+
+def plot_top_ppre_module_by_celltype(cfg: Config, ppre_genes: list[str], pdf: PdfPages) -> dict:
+    """Top-N cPPRE-RG module score by cell type (Fig. 3D) and by disease
+    (Fig. SXC) across the whole atlas.
+    """
+    full_atlas = load_full_atlas_for_genes(cfg, ppre_genes)
+    full_atlas_obs = load_full_atlas_obs(cfg, columns=("cell_type", "donor_id", "disease"))
+    full_atlas.obs["cell_type"] = full_atlas_obs.loc[full_atlas.obs_names, "cell_type"].values
+    full_atlas.obs["disease"] = full_atlas_obs.loc[full_atlas.obs_names, "disease"].values
+
+    present = [g for g in ppre_genes if g in full_atlas.var_names]
+    sc.tl.score_genes(full_atlas, gene_list=present, score_name="ppre_module_score")
+
+    plt.figure(figsize=(9, 5))
+    order = (full_atlas.obs.groupby("cell_type", observed=True)["ppre_module_score"]
+             .median().sort_values(ascending=False).index)
+    sns.boxplot(data=full_atlas.obs, x="cell_type", y="ppre_module_score", order=order, showfliers=False)
+    plt.xticks(rotation=45, ha="right")
+    plt.ylabel(f"Top-{len(present)} cPPRE-RG module score")
+    plt.xlabel("")
+    plt.title("cPPRE-RG module score by cell type (whole atlas)")
+    plt.tight_layout()
+    pdf.savefig(plt.gcf(), bbox_inches="tight")
+    plt.close()
+
+    diseases = full_atlas.obs["disease"].astype(str).unique()
+    plt.figure(figsize=(8, 5))
+    sns.boxplot(data=full_atlas.obs, x="cell_type", y="ppre_module_score", hue=full_atlas.obs["disease"].astype(str),
+                order=order, showfliers=False)
+    plt.xticks(rotation=45, ha="right")
+    plt.ylabel(f"Top-{len(present)} cPPRE-RG module score")
+    plt.xlabel("")
+    plt.title("cPPRE-RG module score by cell type, split by disease")
+    plt.legend(bbox_to_anchor=(1.02, 1), loc="upper left", fontsize=8)
+    plt.tight_layout()
+    pdf.savefig(plt.gcf(), bbox_inches="tight")
+    plt.close()
+
+    return {"full_atlas_ppre_score": full_atlas.obs[["cell_type", "disease", "ppre_module_score"]]}
+
+
+def compute_depth_corrected_score(vcm: AnnData, ppre_genes: list[str], cfg: Config,
+                                   pdf: PdfPages) -> dict:
+    """Single-nucleus depth-corrected cPPRE score (Fig. 3F): regress the module
+    score on log-transformed n_counts and keep the residuals. This is the
+    single-cell-level complement to the donor-level pseudobulk correction
+    (Part A) -- a different correction applied at a different resolution, not a
+    duplicate of it.
+    """
+    present = [g for g in ppre_genes if g in vcm.var_names]
+    sc.tl.score_genes(vcm, gene_list=present, score_name="ppre_module_score_sc")
+
+    log_n_counts = np.log1p(vcm.obs["n_counts"].values)
+    score = vcm.obs["ppre_module_score_sc"].values
+    slope, intercept = np.polyfit(log_n_counts, score, 1)
+    predicted = slope * log_n_counts + intercept
+    residual = score - predicted
+    vcm.obs["ppre_score_depth_corrected"] = residual
+
+    r2 = 1 - np.sum(residual ** 2) / np.sum((score - score.mean()) ** 2)
+    print(f"[Depth correction] module score ~ log(n_counts): R^2 = {r2:.3f} "
+          f"(fraction of single-nucleus variance attributable to depth)")
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    sc.pl.umap(vcm, color="ppre_module_score_sc", ax=axes[0], show=False, title="Raw module score")
+    sc.pl.umap(vcm, color="ppre_score_depth_corrected", ax=axes[1], show=False,
+               title=f"Depth-corrected (residual)\nR² removed = {r2:.2f}")
+    plt.tight_layout()
+    pdf.savefig(fig, bbox_inches="tight")
+    plt.close(fig)
+
+    return {"r2": r2, "depth_corrected_score": vcm.obs["ppre_score_depth_corrected"]}
 
 
 # =============================================================================
@@ -848,12 +1204,24 @@ def run_pseudobulk_analysis(raw_counts: AnnData, ppre_genes: list[str], cfg: Con
     threshold_pivot = threshold_df.pivot(index=cluster_key, columns="threshold_cpm",
                                           values="mean_pct_ppre_expressed")
     threshold_pivot.to_csv(cfg.outdir / "ppre_detection_threshold_sensitivity.csv")
-    print(f"PPRE detection %% across CPM thresholds {cfg.detection_threshold_sweep} "
+    print(f"PPRE detection % across CPM thresholds {cfg.detection_threshold_sweep} "
           f"(currently using {cfg.cpm_detection_threshold}) -- check that cluster rank "
           f"order is stable regardless of the exact threshold chosen:")
     print(threshold_pivot.round(1).to_string())
     add_text_page(f"Detection-threshold sensitivity (CPM thresholds {cfg.detection_threshold_sweep})",
                   threshold_pivot.round(1).to_string())
+
+    plt.figure(figsize=(7, 5))
+    for cl in threshold_pivot.index:
+        plt.plot(threshold_pivot.columns, threshold_pivot.loc[cl], marker="o", label=f"Cluster {cl}")
+    plt.xlabel("CPM detection threshold")
+    plt.ylabel("Mean % PPRE genes expressed")
+    plt.title("Detection-threshold sensitivity by cluster")
+    plt.legend(fontsize=8, bbox_to_anchor=(1.02, 1), loc="upper left")
+    plt.tight_layout()
+    save_fig()
+    plt.close()
+
     out["detection_threshold_sensitivity"] = threshold_pivot
 
     rho_B, p_B = stats.spearmanr(pbB_meta["n_cells"], pbB_meta["PPRE_mean_expression"])
@@ -1166,7 +1534,8 @@ def run_ppre_gene_level_de(raw_counts: AnnData, ppre_genes: list[str], cfg: Conf
 # of their cardiomyocytes to the target cluster than other donors do.
 # =============================================================================
 def check_genotype_enrichment(raw_counts: AnnData, cfg: Config, cluster_key: str,
-                               target_cluster: str, genotype_substring: str = "RBM20") -> pd.DataFrame | None:
+                               target_cluster: str, genotype_substring: str = "RBM20",
+                               pdf: PdfPages | None = None) -> pd.DataFrame | None:
     if cfg.genotype_col not in raw_counts.obs.columns:
         warnings.warn(f"'{cfg.genotype_col}' not found in .obs -- skipping genotype enrichment check.")
         return None
@@ -1206,6 +1575,22 @@ def check_genotype_enrichment(raw_counts: AnnData, cfg: Config, cluster_key: str
     out_path = cfg.outdir / f"cluster{target_cluster}_{genotype_substring}_enrichment.csv"
     df.to_csv(out_path)
     print(f"Saved to {out_path}")
+
+    if pdf is not None:
+        plot_df = df.copy()
+        plot_df["group"] = np.where(plot_df["has_genotype"], genotype_substring, "Other donors")
+        plt.figure(figsize=(5.5, 5))
+        sns.boxplot(data=plot_df, x="group", y="frac_in_target_cluster", showfliers=False,
+                    order=[genotype_substring, "Other donors"])
+        sns.stripplot(data=plot_df, x="group", y="frac_in_target_cluster",
+                      order=[genotype_substring, "Other donors"], color="black", alpha=0.5, size=4)
+        plt.xlabel("")
+        plt.ylabel(f"Fraction of donor's cardiomyocytes\nin cluster {target_cluster}")
+        plt.title(f"{genotype_substring} enrichment in cluster {target_cluster}")
+        plt.tight_layout()
+        pdf.savefig(plt.gcf(), bbox_inches="tight")
+        plt.close()
+
     return df
 
 
@@ -1248,6 +1633,21 @@ def main(cfg: Config):
     ppre_genes = load_top_ppre_genes(cfg)
     print(f"\nUsing top {len(ppre_genes)} PPRE-scored genes for pseudobulk analysis.")
 
+    print("\nGenerating whole-atlas figures (composition, marker genes, module scores, "
+          "cPPRE-RG/CM overlap, depth correction)...")
+    whole_atlas_pdf_path = cfg.outdir / "whole_atlas_figures.pdf"
+    with PdfPages(whole_atlas_pdf_path) as whole_atlas_pdf:
+        composition_df = plot_celltype_composition(cfg, whole_atlas_pdf)
+        marker_umap_results = plot_marker_gene_umaps(cfg, vcm, whole_atlas_pdf)
+        marker_module_results = plot_marker_module_score(cfg, vcm, whole_atlas_pdf)
+        overlap_results = compute_cppre_cm_overlap(raw_counts, cfg, whole_atlas_pdf)
+        enrichment_results = run_disease_gene_enrichment(
+            overlap_results["disease_only_genes"], raw_counts, cfg, whole_atlas_pdf
+        )
+        top_module_results = plot_top_ppre_module_by_celltype(cfg, ppre_genes, whole_atlas_pdf)
+        depth_correction_results = compute_depth_corrected_score(vcm, ppre_genes, cfg, whole_atlas_pdf)
+    print(f"Whole-atlas figures saved to {whole_atlas_pdf_path}")
+
     pdf_path = cfg.outdir / "pseudobulk_PPRE_all_results.pdf"
     with PdfPages(pdf_path) as pdf:
         results = run_pseudobulk_analysis(raw_counts, ppre_genes, cfg,
@@ -1267,6 +1667,15 @@ def main(cfg: Config):
     results["confound_results"] = confound_results
     results["characterization_results"] = characterization_results
     results["robustness_results"] = robustness_results
+    results["whole_atlas"] = {
+        "composition": composition_df,
+        "marker_umap": marker_umap_results,
+        "marker_module": marker_module_results,
+        "cppre_cm_overlap": overlap_results,
+        "disease_gene_enrichment": enrichment_results,
+        "top_module_by_celltype": top_module_results,
+        "depth_correction": depth_correction_results,
+    }
     return results
 
 
