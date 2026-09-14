@@ -94,10 +94,25 @@ class Config:
                                    "ACADVL", "HADHA", "HADHB", "CPT1B")
     n_top_de_genes: int = 20
 
+    # Detection-threshold sensitivity (is "% PPRE expressed" stable across thresholds?)
+    detection_threshold_sweep: tuple = (1.0, 5.0, 10.0, 20.0)
+
+    # Genotype column for the RBM20/LMNA/TTN/PKP2 enrichment check
+    genotype_col: str = "Primary.Genetic.Diagnosis"
+
     random_state: int = 0
 
     def __post_init__(self):
         self.outdir.mkdir(parents=True, exist_ok=True)
+        # sc.pp.neighbors' approximate-nearest-neighbor step (pynndescent) is
+        # multi-threaded and NOT fully deterministic across runs even with a fixed
+        # random_state -- confirmed directly: an identical (n_neighbors=40,
+        # resolution=0.3) config produced 6 clusters in one run and 5 in another.
+        # Forcing single-threaded execution here removes the thread-scheduling
+        # source of that nondeterminism, so re-running this notebook reproduces
+        # the same clustering every time. Slower, but reproducibility matters more
+        # than wall-clock time for a result going into a manuscript.
+        sc.settings.n_jobs = 1
 
 
 # =============================================================================
@@ -521,6 +536,33 @@ def characterize_clusters(vcm: AnnData, cfg: Config, cluster_key: str, pdf: PdfP
         pdf.savefig(fig, bbox_inches="tight")
         plt.close(fig)
 
+    # --- 0. QC sanity check: is a cluster with a PPRE effect just low-quality/stressed
+    #        nuclei, rather than a real substate? A cluster with unusual n_counts,
+    #        n_genes, percent_mito, percent_ribo, or solo_score relative to the rest
+    #        should be treated with far more suspicion than one with ordinary QC.
+    qc_cols = [c for c in ["n_counts", "n_genes", "percent_mito", "percent_ribo", "solo_score"]
+               if c in vcm.obs.columns]
+    if qc_cols:
+        qc_summary = vcm.obs.groupby(cluster_key, observed=True)[qc_cols].median()
+        print("Per-cluster QC metric medians -- a cluster far outside the rest here "
+              "(especially high percent_mito or solo_score) may be a low-quality/stressed "
+              "population rather than a genuine substate, regardless of its PPRE effect:")
+        print(qc_summary.round(4).to_string())
+        qc_summary.to_csv(cfg.outdir / "cluster_qc_metrics_median.csv")
+
+        fig, axes = plt.subplots(1, len(qc_cols), figsize=(4 * len(qc_cols), 4))
+        axes = np.atleast_1d(axes)
+        for ax, col in zip(axes, qc_cols):
+            sns.boxplot(data=vcm.obs, x=cluster_key, y=col, ax=ax, showfliers=False)
+            ax.set_title(col)
+        plt.tight_layout()
+        save_fig()
+        plt.close(fig)
+        out["qc_summary"] = qc_summary
+    else:
+        warnings.warn("None of the expected QC columns (n_counts, n_genes, percent_mito, "
+                       "percent_ribo, solo_score) were found on vcm.obs -- skipping QC check.")
+
     # --- 1. Crosswalk against the atlas's own pre-existing substate annotation ---
     crosstab = pd.crosstab(vcm.obs[cluster_key], vcm.obs["cell_states"])
     crosstab_frac = crosstab.div(crosstab.sum(axis=1), axis=0)
@@ -792,6 +834,28 @@ def run_pseudobulk_analysis(raw_counts: AnnData, ppre_genes: list[str], cfg: Con
     )
     ppre_detection.to_csv(cfg.outdir / "pseudobulk_ppre_detection_pct.csv", index=False)
 
+    # cfg.cpm_detection_threshold is otherwise a single hardcoded number with no
+    # justification behind it. Show the per-cluster detection percentage across a
+    # range of thresholds instead -- if cluster rank order barely moves, the
+    # conclusion doesn't depend on which exact threshold was picked.
+    threshold_rows = []
+    for t in cfg.detection_threshold_sweep:
+        det_t = compute_ppre_detection_pct(pbB_cpm[ppre_present_B], pbB_meta, threshold=t)
+        per_cluster = det_t.groupby(cluster_key, observed=True)["pct_ppre_expressed"].mean()
+        for cl, val in per_cluster.items():
+            threshold_rows.append({cluster_key: cl, "threshold_cpm": t, "mean_pct_ppre_expressed": val})
+    threshold_df = pd.DataFrame(threshold_rows)
+    threshold_pivot = threshold_df.pivot(index=cluster_key, columns="threshold_cpm",
+                                          values="mean_pct_ppre_expressed")
+    threshold_pivot.to_csv(cfg.outdir / "ppre_detection_threshold_sensitivity.csv")
+    print(f"PPRE detection %% across CPM thresholds {cfg.detection_threshold_sweep} "
+          f"(currently using {cfg.cpm_detection_threshold}) -- check that cluster rank "
+          f"order is stable regardless of the exact threshold chosen:")
+    print(threshold_pivot.round(1).to_string())
+    add_text_page(f"Detection-threshold sensitivity (CPM thresholds {cfg.detection_threshold_sweep})",
+                  threshold_pivot.round(1).to_string())
+    out["detection_threshold_sensitivity"] = threshold_pivot
+
     rho_B, p_B = stats.spearmanr(pbB_meta["n_cells"], pbB_meta["PPRE_mean_expression"])
     print(f"[Donor x cluster] Spearman rho(PPRE score, n_cells) = {rho_B:.3f}, p = {p_B:.2e}")
 
@@ -984,6 +1048,165 @@ def check_clustering_robustness(vcm: AnnData, raw_counts: AnnData, ppre_genes: l
     out["comparison_df"] = comparison_df
     out["alt_fit"] = alt_fit
     return out
+
+
+# =============================================================================
+# Step 6c: Per-gene PPRE differential expression for one cluster of interest
+#
+# Opt-in, not run automatically from main() -- which cluster to test is a
+# decision made AFTER inspecting the sweep, robustness check, and
+# characterization results, not something to hardcode. Fills the manuscript's
+# "revealing XXX genes that are differentially expressed" placeholder with an
+# actual gene list, at the individual-gene level rather than only the
+# aggregate module score.
+#
+# Uses paired (donor-matched) Wilcoxon tests per gene with BH correction --
+# the same statistical logic already used for the aggregate score in
+# fit_cluster_mixed_model's post-hoc tests, just applied gene-by-gene, rather
+# than DESeq2 with donor_id as a fixed effect (the original notebooks' approach
+# -- ~79 fixed-effect parameters against a few hundred samples is
+# mis-specified and was dropped for exactly that reason).
+# =============================================================================
+def run_ppre_gene_level_de(raw_counts: AnnData, ppre_genes: list[str], cfg: Config,
+                            cluster_key: str, target_cluster: str, reference_cluster: str,
+                            pdf: PdfPages | None = None) -> pd.DataFrame:
+    pb_counts, pb_meta = make_pseudobulk(raw_counts, groupby=["donor_id", cluster_key])
+    keep = pb_meta["n_cells"] >= cfg.min_cells_per_pseudobulk
+    pb_counts = pb_counts.loc[keep].copy()
+    pb_meta = pb_meta.loc[keep].copy()
+    pb_meta[cluster_key] = pb_meta[cluster_key].astype(str)
+
+    ppre_present = [g for g in ppre_genes if g in pb_counts.columns]
+    # Keep genes with at least 10 raw counts in at least 5 pseudobulk samples,
+    # matching the manuscript's own stated filtering rule for pseudobulk DE.
+    keep_mask = (pb_counts[ppre_present] >= 10).sum(axis=0) >= 5
+    ppre_present = list(pd.Index(ppre_present)[keep_mask.values])
+    if not ppre_present:
+        warnings.warn("No PPRE genes passed the expression filter -- cannot run gene-level DE.")
+        return pd.DataFrame()
+
+    pb_cpm = compute_cpm(pb_counts)[ppre_present].copy()
+    pb_cpm[cluster_key] = pb_meta[cluster_key].values
+    pb_cpm["donor_id"] = pb_meta["donor_id"].values
+
+    target = pb_cpm[pb_cpm[cluster_key] == str(target_cluster)].set_index("donor_id")
+    reference = pb_cpm[pb_cpm[cluster_key] == str(reference_cluster)].set_index("donor_id")
+    paired_donors = target.index.intersection(reference.index)
+
+    if len(paired_donors) < cfg.min_group_n:
+        warnings.warn(
+            f"Only {len(paired_donors)} donors have both cluster {target_cluster} and "
+            f"{reference_cluster} pseudobulks (min_group_n={cfg.min_group_n}) -- too few "
+            "for reliable per-gene DE. Reporting nothing rather than an unreliable result."
+        )
+        return pd.DataFrame()
+
+    results = []
+    for gene in ppre_present:
+        t_vals = target.loc[paired_donors, gene]
+        r_vals = reference.loc[paired_donors, gene]
+        if np.allclose(t_vals.values, r_vals.values):
+            continue
+        stat, p = stats.wilcoxon(t_vals, r_vals)
+        log2fc = np.log2((t_vals.mean() + 1) / (r_vals.mean() + 1))
+        results.append({
+            "gene": gene, "log2FC": log2fc, "p_raw": p,
+            "mean_cpm_target": t_vals.mean(), "mean_cpm_reference": r_vals.mean(),
+        })
+
+    de_df = pd.DataFrame(results)
+    if de_df.empty:
+        warnings.warn("No PPRE genes showed any within-donor difference -- nothing to report.")
+        return de_df
+
+    de_df["padj"] = multipletests(de_df["p_raw"], method="fdr_bh")[1]
+    de_df = de_df.sort_values("padj").reset_index(drop=True)
+    out_path = cfg.outdir / f"ppre_gene_level_de_cluster{target_cluster}_vs_{reference_cluster}.csv"
+    de_df.to_csv(out_path, index=False)
+
+    n_sig = int((de_df["padj"] < 0.05).sum())
+    print(f"PPRE gene-level DE, cluster {target_cluster} vs {reference_cluster} "
+          f"(paired Wilcoxon, n={len(paired_donors)} donors, {len(ppre_present)} genes tested): "
+          f"{n_sig} significant at padj<0.05. Saved to {out_path}")
+    print(de_df.head(20).to_string(index=False))
+
+    if pdf is not None:
+        fig = plt.figure(figsize=(11, 8.5))
+        fig.text(0.04, 0.96, f"PPRE gene-level DE: cluster {target_cluster} vs {reference_cluster} "
+                              f"(top 30 by padj)", fontsize=12, fontweight="bold", va="top")
+        fig.text(0.04, 0.90, de_df.head(30).to_string(index=False), fontsize=6, va="top", family="monospace")
+        plt.axis("off")
+        pdf.savefig(fig, bbox_inches="tight")
+        plt.close(fig)
+
+        plot_df = de_df.copy()
+        plot_df["neglog10_padj"] = -np.log10(plot_df["padj"].clip(lower=1e-300))
+        plt.figure(figsize=(6, 5))
+        sns.scatterplot(data=plot_df, x="log2FC", y="neglog10_padj",
+                         hue=plot_df["padj"] < 0.05, alpha=0.7, s=20)
+        plt.axhline(-np.log10(0.05), linestyle="--", color="black")
+        plt.xlabel(f"log2 fold change (cluster {target_cluster} vs {reference_cluster})")
+        plt.ylabel("-log10 adjusted p-value")
+        plt.title(f"PPRE gene-level DE: cluster {target_cluster} vs {reference_cluster}")
+        plt.tight_layout()
+        pdf.savefig(plt.gcf(), bbox_inches="tight")
+        plt.close()
+
+    return de_df
+
+
+# =============================================================================
+# Step 6d: Genotype enrichment for one cluster of interest
+#
+# Also opt-in. vCM1.3 (which cluster 4 matched in the characterization
+# crosswalk) is described in the source atlas as "modestly increased in
+# RBM20" -- RBM20 is a specific pathogenic-variant genotype in this cohort,
+# not one of the coarse "disease" categories the mixed model already tests.
+# Checks whether donors carrying a given genotype contribute a larger share
+# of their cardiomyocytes to the target cluster than other donors do.
+# =============================================================================
+def check_genotype_enrichment(raw_counts: AnnData, cfg: Config, cluster_key: str,
+                               target_cluster: str, genotype_substring: str = "RBM20") -> pd.DataFrame | None:
+    if cfg.genotype_col not in raw_counts.obs.columns:
+        warnings.warn(f"'{cfg.genotype_col}' not found in .obs -- skipping genotype enrichment check.")
+        return None
+
+    obs = raw_counts.obs
+    donor_totals = obs.groupby("donor_id", observed=True).size()
+    donor_in_target = obs[obs[cluster_key].astype(str) == str(target_cluster)].groupby(
+        "donor_id", observed=True).size()
+    frac_in_target = (donor_in_target / donor_totals).fillna(0.0)
+
+    donor_genotype = (obs[["donor_id", cfg.genotype_col]]
+                       .drop_duplicates(subset="donor_id")
+                       .set_index("donor_id")[cfg.genotype_col])
+
+    df = pd.DataFrame({"frac_in_target_cluster": frac_in_target}).join(donor_genotype)
+    df["has_genotype"] = df[cfg.genotype_col].astype(str).str.contains(
+        genotype_substring, case=False, na=False)
+
+    with_genotype = df.loc[df["has_genotype"], "frac_in_target_cluster"]
+    without_genotype = df.loc[~df["has_genotype"], "frac_in_target_cluster"]
+
+    print(f"Fraction of each donor's cardiomyocytes falling in cluster {target_cluster}: "
+          f"{genotype_substring} donors (n={len(with_genotype)}) median="
+          f"{with_genotype.median() if len(with_genotype) else float('nan'):.4f} vs. "
+          f"other donors (n={len(without_genotype)}) median="
+          f"{without_genotype.median() if len(without_genotype) else float('nan'):.4f}")
+
+    if len(with_genotype) >= 3 and len(without_genotype) >= 3:
+        stat, p = stats.mannwhitneyu(with_genotype, without_genotype, alternative="two-sided")
+        print(f"Mann-Whitney U p = {p:.4f}")
+    else:
+        warnings.warn(
+            f"Only {len(with_genotype)} {genotype_substring} donor(s) found -- "
+            "too few for a reliable statistical test; reporting descriptive numbers only."
+        )
+
+    out_path = cfg.outdir / f"cluster{target_cluster}_{genotype_substring}_enrichment.csv"
+    df.to_csv(out_path)
+    print(f"Saved to {out_path}")
+    return df
 
 
 # =============================================================================
