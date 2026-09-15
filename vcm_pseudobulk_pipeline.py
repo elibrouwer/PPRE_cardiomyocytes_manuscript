@@ -341,6 +341,16 @@ def load_full_atlas_for_genes(cfg: Config, ensembl_ids: list[str]) -> AnnData:
     return sub
 
 
+def _rasterize_scatter(ax) -> None:
+    """Rasterize an axes' scatter points before saving to PDF. A vector PDF with
+    one path per nucleus (up to ~880k of them) balloons to hundreds of MB;
+    rasterizing just the point cloud (axes/labels/text stay vector) keeps file
+    size proportional to pixel count instead of cell count.
+    """
+    for coll in ax.collections:
+        coll.set_rasterized(True)
+
+
 def plot_celltype_composition(cfg: Config, pdf: PdfPages) -> pd.DataFrame:
     """Per-donor cell-type composition, split by disease -- Fig. SX. Answers
     "how much does cell-type abundance vary between samples" before any
@@ -410,6 +420,7 @@ def plot_marker_gene_umaps(cfg: Config, vcm: AnnData, pdf: PdfPages) -> dict:
         axes = np.atleast_1d(axes).ravel()
         for ax, (symbol, ensembl_id) in zip(axes, marker_ids.items()):
             sc.pl.umap(adata, color=ensembl_id, ax=ax, show=False, title=symbol, use_raw=False)
+            _rasterize_scatter(ax)
         for ax in axes[len(marker_ids):]:
             ax.axis("off")
         fig.suptitle(title, fontsize=13)
@@ -452,10 +463,12 @@ def plot_marker_module_score(cfg: Config, vcm: AnnData, pdf: PdfPages) -> dict:
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
     sc.pl.umap(full_atlas, color="marker_module_score", ax=axes[0], show=False, title="Whole atlas")
+    _rasterize_scatter(axes[0])
     cm_mask = full_atlas.obs["cell_type"] == "cardiac muscle cell"
     if cm_mask.any():
         sc.pl.umap(full_atlas[cm_mask], color="marker_module_score", ax=axes[1], show=False,
                    title="Cardiomyocytes only")
+        _rasterize_scatter(axes[1])
     plt.tight_layout()
     pdf.savefig(fig, bbox_inches="tight")
     plt.close(fig)
@@ -468,6 +481,7 @@ def plot_marker_module_score(cfg: Config, vcm: AnnData, pdf: PdfPages) -> dict:
         mask = full_atlas.obs["disease"].astype(str) == dis
         sc.pl.umap(full_atlas[mask], color="marker_module_score", ax=ax, show=False,
                    title=dis, vmin=vmin, vmax=vmax)
+        _rasterize_scatter(ax)
     plt.tight_layout()
     pdf.savefig(fig, bbox_inches="tight")
     plt.close(fig)
@@ -645,8 +659,10 @@ def compute_depth_corrected_score(vcm: AnnData, ppre_genes: list[str], cfg: Conf
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
     sc.pl.umap(vcm, color="ppre_module_score_sc", ax=axes[0], show=False, title="Raw module score")
+    _rasterize_scatter(axes[0])
     sc.pl.umap(vcm, color="ppre_score_depth_corrected", ax=axes[1], show=False,
                title=f"Depth-corrected (residual)\nR² removed = {r2:.2f}")
+    _rasterize_scatter(axes[1])
     plt.tight_layout()
     pdf.savefig(fig, bbox_inches="tight")
     plt.close(fig)
@@ -1635,18 +1651,26 @@ def main(cfg: Config):
 
     print("\nGenerating whole-atlas figures (composition, marker genes, module scores, "
           "cPPRE-RG/CM overlap, depth correction)...")
-    whole_atlas_pdf_path = cfg.outdir / "whole_atlas_figures.pdf"
-    with PdfPages(whole_atlas_pdf_path) as whole_atlas_pdf:
-        composition_df = plot_celltype_composition(cfg, whole_atlas_pdf)
-        marker_umap_results = plot_marker_gene_umaps(cfg, vcm, whole_atlas_pdf)
-        marker_module_results = plot_marker_module_score(cfg, vcm, whole_atlas_pdf)
-        overlap_results = compute_cppre_cm_overlap(raw_counts, cfg, whole_atlas_pdf)
+    print("Each figure is written to its own PDF (rather than one combined file) so no "
+          "single output is too large to open or to push to GitHub.")
+
+    with PdfPages(cfg.outdir / "whole_atlas_composition.pdf") as pdf:
+        composition_df = plot_celltype_composition(cfg, pdf)
+    with PdfPages(cfg.outdir / "whole_atlas_marker_umaps.pdf") as pdf:
+        marker_umap_results = plot_marker_gene_umaps(cfg, vcm, pdf)
+    with PdfPages(cfg.outdir / "whole_atlas_marker_module_score.pdf") as pdf:
+        marker_module_results = plot_marker_module_score(cfg, vcm, pdf)
+    with PdfPages(cfg.outdir / "whole_atlas_cppre_cm_overlap.pdf") as pdf:
+        overlap_results = compute_cppre_cm_overlap(raw_counts, cfg, pdf)
+    with PdfPages(cfg.outdir / "whole_atlas_disease_gene_enrichment.pdf") as pdf:
         enrichment_results = run_disease_gene_enrichment(
-            overlap_results["disease_only_genes"], raw_counts, cfg, whole_atlas_pdf
+            overlap_results["disease_only_genes"], raw_counts, cfg, pdf
         )
-        top_module_results = plot_top_ppre_module_by_celltype(cfg, ppre_genes, whole_atlas_pdf)
-        depth_correction_results = compute_depth_corrected_score(vcm, ppre_genes, cfg, whole_atlas_pdf)
-    print(f"Whole-atlas figures saved to {whole_atlas_pdf_path}")
+    with PdfPages(cfg.outdir / "whole_atlas_top_module_by_celltype.pdf") as pdf:
+        top_module_results = plot_top_ppre_module_by_celltype(cfg, ppre_genes, pdf)
+    with PdfPages(cfg.outdir / "whole_atlas_depth_correction.pdf") as pdf:
+        depth_correction_results = compute_depth_corrected_score(vcm, ppre_genes, cfg, pdf)
+    print(f"Whole-atlas figures saved as separate PDFs under {cfg.outdir}")
 
     pdf_path = cfg.outdir / "pseudobulk_PPRE_all_results.pdf"
     with PdfPages(pdf_path) as pdf:
