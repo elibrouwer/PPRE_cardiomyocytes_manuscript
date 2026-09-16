@@ -109,6 +109,14 @@ class Config:
     reactome_gmt_path: Path = Path(__file__).parent / "Reactome_2022.gmt"
     enrichment_padj_cutoff: float = 0.05
 
+    # Minimum fold-change (target cluster mean CPM / population median CPM) for a
+    # PPRE gene to count as part of a cluster's "signature" -- a bare >median
+    # inequality includes hundreds of genes that are only marginally above the
+    # median (e.g. 0.45 vs 0.44 CPM), which is noise, not a signature. 1.5x was
+    # picked because on the real cluster-5 data it lands at 422 genes, matching
+    # the ~500 ballpark from the original request; adjust if that changes.
+    signature_fold_change_threshold: float = 1.5
+
     random_state: int = 0
 
     def __post_init__(self):
@@ -1554,11 +1562,14 @@ def identify_cluster_signature_genes(raw_counts: AnnData, ppre_genes: list[str],
                                       cluster_key: str, target_cluster: str) -> tuple[list[str], pd.DataFrame]:
     """PPRE genes upregulated in `target_cluster` relative to the median across
     all cardiomyocytes. "Upregulated" is defined as: this cluster's mean CPM
-    (across its donor pseudobulks) exceeds the median CPM across ALL donor x
-    cluster pseudobulks (i.e. the whole CM population, not just this cluster).
-    Restricted to genes that already pass the same detection filter as
-    run_ppre_gene_level_de (>=10 raw counts in >=5 pseudobulk samples) so this
-    operates on the same ~1,728-gene tested universe, not the raw top-2000 list.
+    (across its donor pseudobulks) exceeds `cfg.signature_fold_change_threshold`
+    times the median CPM across ALL donor x cluster pseudobulks (i.e. the whole
+    CM population, not just this cluster) -- a bare >median inequality includes
+    hundreds of genes only marginally above the median, which is noise rather
+    than a real signature. Restricted to genes that already pass the same
+    detection filter as run_ppre_gene_level_de (>=10 raw counts in >=5
+    pseudobulk samples) so this operates on the same ~1,728-gene tested
+    universe, not the raw top-2000 list.
     """
     pb_counts, pb_meta = make_pseudobulk(raw_counts, groupby=["donor_id", cluster_key])
     keep = pb_meta["n_cells"] >= cfg.min_cells_per_pseudobulk
@@ -1577,15 +1588,22 @@ def identify_cluster_signature_genes(raw_counts: AnnData, ppre_genes: list[str],
     target_mask = pb_cpm[cluster_key] == str(target_cluster)
     target_mean = pb_cpm.loc[target_mask, ppre_tested].mean(axis=0)
 
-    signature = target_mean[target_mean > overall_median].sort_values(ascending=False)
+    # Avoid a divide-by-zero blowup for genes with a zero population median --
+    # any positive expression in the target cluster already clears a 0 floor,
+    # so the fold-change is effectively infinite and correctly passes.
+    fold_change = target_mean / overall_median.clip(lower=1e-9)
+    passes = fold_change >= cfg.signature_fold_change_threshold
+    signature = target_mean[passes].sort_values(ascending=False)
     print(f"[Cluster {target_cluster} signature] {len(signature)} of {len(ppre_tested)} tested "
-          f"PPRE genes are upregulated in cluster {target_cluster} vs. the median across all "
-          "cardiomyocyte donor x cluster pseudobulks.")
+          f"PPRE genes are upregulated in cluster {target_cluster} "
+          f"(>= {cfg.signature_fold_change_threshold}x the median across all "
+          "cardiomyocyte donor x cluster pseudobulks).")
 
     result = pd.DataFrame({
         "gene": signature.index,
         f"mean_cpm_cluster{target_cluster}": signature.values,
         "median_cpm_all_cm": overall_median.loc[signature.index].values,
+        "fold_change": fold_change.loc[signature.index].values,
     })
     out_path = cfg.outdir / f"cluster{target_cluster}_signature_genes.csv"
     result.to_csv(out_path, index=False)
