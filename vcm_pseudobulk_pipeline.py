@@ -1540,6 +1540,166 @@ def run_ppre_gene_level_de(raw_counts: AnnData, ppre_genes: list[str], cfg: Conf
 
 
 # =============================================================================
+# Step 6d: Cluster-specific PPRE signature genes + cohort-level heatmap
+#
+# From the ~1,728 PPRE genes that pass the pseudobulk detection filter (the
+# same filter used in run_ppre_gene_level_de above), identifies the subset
+# upregulated in one cluster of interest relative to the median across all
+# cardiomyocyte donor x cluster pseudobulks, then visualizes those genes
+# across the full donor cohort and compares them by disease status and by
+# cluster. Opt-in, like run_ppre_gene_level_de -- target_cluster is a decision
+# made after reading the characterization/robustness results, not hardcoded.
+# =============================================================================
+def identify_cluster_signature_genes(raw_counts: AnnData, ppre_genes: list[str], cfg: Config,
+                                      cluster_key: str, target_cluster: str) -> tuple[list[str], pd.DataFrame]:
+    """PPRE genes upregulated in `target_cluster` relative to the median across
+    all cardiomyocytes. "Upregulated" is defined as: this cluster's mean CPM
+    (across its donor pseudobulks) exceeds the median CPM across ALL donor x
+    cluster pseudobulks (i.e. the whole CM population, not just this cluster).
+    Restricted to genes that already pass the same detection filter as
+    run_ppre_gene_level_de (>=10 raw counts in >=5 pseudobulk samples) so this
+    operates on the same ~1,728-gene tested universe, not the raw top-2000 list.
+    """
+    pb_counts, pb_meta = make_pseudobulk(raw_counts, groupby=["donor_id", cluster_key])
+    keep = pb_meta["n_cells"] >= cfg.min_cells_per_pseudobulk
+    pb_counts = pb_counts.loc[keep].copy()
+    pb_meta = pb_meta.loc[keep].copy()
+    pb_meta[cluster_key] = pb_meta[cluster_key].astype(str)
+
+    ppre_present = [g for g in ppre_genes if g in pb_counts.columns]
+    keep_mask = (pb_counts[ppre_present] >= 10).sum(axis=0) >= 5
+    ppre_tested = list(pd.Index(ppre_present)[keep_mask.values])
+
+    pb_cpm = compute_cpm(pb_counts)[ppre_tested].copy()
+    pb_cpm[cluster_key] = pb_meta[cluster_key].values
+
+    overall_median = pb_cpm[ppre_tested].median(axis=0)
+    target_mask = pb_cpm[cluster_key] == str(target_cluster)
+    target_mean = pb_cpm.loc[target_mask, ppre_tested].mean(axis=0)
+
+    signature = target_mean[target_mean > overall_median].sort_values(ascending=False)
+    print(f"[Cluster {target_cluster} signature] {len(signature)} of {len(ppre_tested)} tested "
+          f"PPRE genes are upregulated in cluster {target_cluster} vs. the median across all "
+          "cardiomyocyte donor x cluster pseudobulks.")
+
+    result = pd.DataFrame({
+        "gene": signature.index,
+        f"mean_cpm_cluster{target_cluster}": signature.values,
+        "median_cpm_all_cm": overall_median.loc[signature.index].values,
+    })
+    out_path = cfg.outdir / f"cluster{target_cluster}_signature_genes.csv"
+    result.to_csv(out_path, index=False)
+    print(f"Saved to {out_path}")
+
+    return result["gene"].tolist(), result
+
+
+def plot_cluster_signature_heatmap(raw_counts: AnnData, signature_genes: list[str], cfg: Config,
+                                    target_cluster: str, pdf: PdfPages) -> pd.DataFrame:
+    """Donor-level heatmap of the cluster-<target_cluster> signature genes
+    (columns) across every donor in the cohort (rows), using whole-CM
+    donor-level pseudobulk CPM -- not restricted to the target cluster -- so
+    the figure shows whether a cluster-defined signature is also visible in
+    each donor's overall cardiomyocyte population. Row color bar marks
+    disease status; both axes are hierarchically clustered.
+    """
+    pbA_counts, pbA_meta = make_pseudobulk(raw_counts, groupby=["donor_id"])
+    donor_condition = raw_counts.obs[["donor_id", "disease"]].drop_duplicates()
+    pbA_meta = pbA_meta.merge(donor_condition, on="donor_id", how="left")
+    pbA_meta.index = pbA_counts.index
+
+    present = [g for g in signature_genes if g in pbA_counts.columns]
+    pbA_cpm = compute_cpm(pbA_counts)[present]
+    pbA_cpm.index = pbA_meta["donor_id"].values
+    log_cpm = np.log2(pbA_cpm + 1)
+    z = (log_cpm - log_cpm.mean(axis=0)) / log_cpm.std(axis=0)
+
+    disease = pd.Series(pbA_meta["disease"].astype(str).values, index=pbA_meta["donor_id"].values)
+    palette = dict(zip(sorted(disease.unique()), sns.color_palette("Set2", disease.nunique())))
+    row_colors = disease.map(palette)
+
+    g = sns.clustermap(z, row_colors=row_colors, cmap="vlag", center=0,
+                        xticklabels=False, yticklabels=True, figsize=(12, 14))
+    g.ax_heatmap.set_xlabel(f"Cluster {target_cluster} signature genes (n={len(present)})")
+    g.ax_heatmap.set_ylabel("Donor")
+    handles = [plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=c, markersize=8)
+               for c in palette.values()]
+    g.ax_heatmap.legend(handles, list(palette.keys()), title="Disease",
+                         bbox_to_anchor=(1.3, 1), loc="upper left")
+    pdf.savefig(g.fig, bbox_inches="tight")
+    plt.close(g.fig)
+
+    z_out = z.copy()
+    z_out.insert(0, "disease", disease.values)
+    z_out.to_csv(cfg.outdir / f"cluster{target_cluster}_signature_heatmap_zscores.csv")
+
+    return z_out
+
+
+def compare_signature_disease_and_clusters(raw_counts: AnnData, signature_genes: list[str], cfg: Config,
+                                            cluster_key: str, target_cluster: str, pdf: PdfPages) -> dict:
+    """Compares the cluster-<target_cluster> signature (mean log2 CPM across
+    its genes) (a) between disease and healthy donors within that cluster, and
+    (b) across all clusters -- checking whether the signature is
+    disease-associated and genuinely cluster-specific rather than shared.
+    """
+    pb_counts, pb_meta = make_pseudobulk(raw_counts, groupby=["donor_id", cluster_key])
+    keep = pb_meta["n_cells"] >= cfg.min_cells_per_pseudobulk
+    pb_counts = pb_counts.loc[keep].copy()
+    pb_meta = pb_meta.loc[keep].copy()
+    pb_meta[cluster_key] = pb_meta[cluster_key].astype(str)
+    donor_condition = raw_counts.obs[["donor_id", "disease"]].drop_duplicates()
+    pb_meta = pb_meta.merge(donor_condition, on="donor_id", how="left")
+
+    present = [g for g in signature_genes if g in pb_counts.columns]
+    pb_cpm = compute_cpm(pb_counts)[present]
+    pb_meta["signature_score"] = np.log2(pb_cpm + 1).mean(axis=1).values
+
+    target = pb_meta[pb_meta[cluster_key] == str(target_cluster)]
+    order = sorted(target["disease"].astype(str).unique())
+
+    plt.figure(figsize=(6, 5))
+    sns.boxplot(data=target, x="disease", y="signature_score", order=order, showfliers=False)
+    sns.stripplot(data=target, x="disease", y="signature_score", order=order, color="black", alpha=0.5)
+    plt.xticks(rotation=30, ha="right")
+    plt.ylabel(f"Cluster {target_cluster} signature score [mean log2(CPM+1)]")
+    plt.xlabel("")
+    plt.title(f"Cluster {target_cluster} signature score by disease")
+    plt.tight_layout()
+    pdf.savefig(plt.gcf(), bbox_inches="tight")
+    plt.close()
+
+    disease_stat = None
+    groups = [target.loc[target["disease"].astype(str) == d, "signature_score"].values for d in order]
+    if len(order) >= 2 and all(len(g) >= 2 for g in groups):
+        if len(order) > 2:
+            stat, p = stats.kruskal(*groups)
+            test_name = "kruskal"
+        else:
+            stat, p = stats.mannwhitneyu(*groups)
+            test_name = "mannwhitneyu"
+        disease_stat = {"test": test_name, "stat": float(stat), "p": float(p)}
+        print(f"[Cluster {target_cluster} signature vs disease] {test_name}: "
+              f"stat={stat:.3f}, p={p:.3e}")
+
+    order_clusters = sorted(pb_meta[cluster_key].unique(), key=lambda x: int(x))
+    plt.figure(figsize=(8, 5))
+    sns.boxplot(data=pb_meta, x=cluster_key, y="signature_score", order=order_clusters, showfliers=False)
+    plt.ylabel(f"Cluster {target_cluster} signature score [mean log2(CPM+1)]")
+    plt.xlabel("Cluster")
+    plt.title(f"Cluster {target_cluster} signature score across all clusters")
+    plt.tight_layout()
+    pdf.savefig(plt.gcf(), bbox_inches="tight")
+    plt.close()
+
+    out_path = cfg.outdir / f"cluster{target_cluster}_signature_score_by_donor_cluster.csv"
+    pb_meta.to_csv(out_path, index=False)
+    print(f"Saved to {out_path}")
+
+    return {"pb_meta": pb_meta, "disease_stat": disease_stat}
+
+
+# =============================================================================
 # Step 6d: Genotype enrichment for one cluster of interest
 #
 # Also opt-in. vCM1.3 (which cluster 4 matched in the characterization
