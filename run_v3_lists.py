@@ -10,7 +10,8 @@ For every list (default: v3, v3noTSS, original_sum) it
 A list that already has Results_<list>/DONE.txt is skipped, so the script can be restarted after an interruption.
 A failing step is logged in Results_<list>/run_log.txt and the remaining steps and lists still run.
 
-Run from a terminal in this folder:      python run_v3_lists.py
+Run from a terminal in this folder:      python run_v3_lists.py            (main steps)
+                                         python run_v3_lists.py --stage signature   (which genes drive cluster 5)
 or from a notebook cell:                 from run_v3_lists import run_all; run_all()
 Options (all optional): --lists v3,v3noTSS,original_sum   --h5ad <atlas.h5ad>   --clustered <vcm_clustered.h5ad>
                         --bed-dir <folder with the .bed files>   --out-root <folder for the Results_* folders>
@@ -33,6 +34,8 @@ from vcm_pseudobulk_pipeline import (
     run_disease_gene_enrichment,
     plot_top_ppre_module_by_celltype,
     compute_depth_corrected_score,
+    run_ppre_gene_level_de,
+    identify_cluster_signature_genes,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -115,7 +118,40 @@ def run_one(name, bed_path, h5ad, clustered, out_root, min_cells=None):
     gc.collect()
 
 
-def run_all(lists=("v3", "v3noTSS", "original_sum"), h5ad=DEFAULT_H5AD, clustered=None, bed_dir=None, out_root=None, min_cells=None):
+def run_signature_one(name, bed_path, h5ad, clustered, out_root, min_cells=None, target="5", reference="0"):
+    """Which genes of this list drive the cluster effect: per-gene DE (target vs reference cluster, donor-level pseudobulk)
+    and the signature genes of the target cluster (>= 1.5x the median over all cardiomyocyte pseudobulks)."""
+    outdir = Path(out_root) / f"Results_{name}"
+    outdir.mkdir(parents=True, exist_ok=True)
+    if (outdir / "DONE_signature.txt").exists():
+        print(f"[{name}] signature step already done, skipping")
+        return
+    print(f"\n=== {name} (cluster {target} vs {reference}): {bed_path.name} ===")
+    extra = {"min_cells_per_pseudobulk": min_cells} if min_cells else {}
+    cfg = Config(h5ad_path=Path(h5ad), ppre_bed_path=Path(bed_path), outdir=outdir, **extra)
+    log = [f"signature stage, list {name}, cluster {target} vs {reference}"]
+    vcm = sc.read_h5ad(clustered)
+    raw_counts = extract_raw_counts(vcm)
+    ppre_genes = load_top_ppre_genes(cfg)
+
+    def de():
+        with PdfPages(outdir / f"ppre_gene_level_de_cluster{target}_vs_{reference}.pdf") as pdf:
+            return run_ppre_gene_level_de(raw_counts, ppre_genes, cfg, cluster_key="leiden_final",
+                                          target_cluster=target, reference_cluster=reference, pdf=pdf)
+
+    _step(log, f"per-gene DE cluster {target} vs {reference}", de)
+    _step(log, f"cluster {target} signature genes",
+          lambda: identify_cluster_signature_genes(raw_counts, ppre_genes, cfg, cluster_key="leiden_final", target_cluster=target))
+    (outdir / "run_log_signature.txt").write_text("\n".join(log), encoding="utf-8")
+    n_failed = sum(1 for l in log if l.startswith("FAIL"))
+    (outdir / "DONE_signature.txt").write_text(f"finished, {n_failed} failed step(s)\n", encoding="utf-8")
+    print("\n".join(l.split("\n")[0] for l in log))
+    del vcm, raw_counts
+    gc.collect()
+
+
+def run_all(lists=("v3", "v3noTSS", "original_sum"), h5ad=DEFAULT_H5AD, clustered=None, bed_dir=None, out_root=None, min_cells=None,
+            stage="main", target="5", reference="0"):
     bed_dir = Path(bed_dir) if bed_dir else HERE / "v3_gene_lists"
     out_root = Path(out_root) if out_root else HERE
     clustered = Path(clustered) if clustered else HERE / "Results" / "vcm_clustered.h5ad"
@@ -123,7 +159,10 @@ def run_all(lists=("v3", "v3noTSS", "original_sum"), h5ad=DEFAULT_H5AD, clustere
         raise FileNotFoundError(f"{clustered} not found: run the clustering once first (main notebook)")
     for name in lists:
         try:
-            run_one(name, bed_dir / BED_FILES[name], h5ad, clustered, out_root, min_cells)
+            if stage == "signature":
+                run_signature_one(name, bed_dir / BED_FILES[name], h5ad, clustered, out_root, min_cells, target, reference)
+            else:
+                run_one(name, bed_dir / BED_FILES[name], h5ad, clustered, out_root, min_cells)
         except Exception:
             print("!! list " + name + " could not be run:\n" + traceback.format_exc())
     print("\nAll lists finished. Results folders:", ", ".join(f"Results_{n}" for n in lists))
@@ -137,5 +176,8 @@ if __name__ == "__main__":
     ap.add_argument("--bed-dir", default=None)
     ap.add_argument("--out-root", default=None)
     ap.add_argument("--min-cells", type=int, default=None, help="testing only: override min_cells_per_pseudobulk")
+    ap.add_argument("--stage", choices=["main", "signature"], default="main",
+                    help="main = pseudobulk/overlap/module/depth; signature = per-gene DE + signature genes of one cluster")
+    ap.add_argument("--target", default="5"); ap.add_argument("--reference", default="0")
     a = ap.parse_args()
-    run_all(tuple(a.lists.split(",")), a.h5ad, a.clustered, a.bed_dir, a.out_root, a.min_cells)
+    run_all(tuple(a.lists.split(",")), a.h5ad, a.clustered, a.bed_dir, a.out_root, a.min_cells, a.stage, a.target, a.reference)
