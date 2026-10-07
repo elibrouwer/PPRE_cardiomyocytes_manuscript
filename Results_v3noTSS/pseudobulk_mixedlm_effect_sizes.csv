@@ -1,0 +1,11 @@
+,coef,p,approx_pct_CPM_change
+Intercept,2.9164842828811453,0.0,655.0039974075547
+"C(leiden_final, Treatment(reference='0'))[T.1]",-0.00815347255143173,0.2973905354621881,-0.5635616508046226
+"C(leiden_final, Treatment(reference='0'))[T.2]",0.008529045263673263,0.27274505677742467,0.5929393349733525
+"C(leiden_final, Treatment(reference='0'))[T.3]",0.06422770539215049,1.147875842387159e-16,4.552510591368919
+"C(leiden_final, Treatment(reference='0'))[T.4]",0.05299591731250632,4.851091532566537e-12,3.741700077163701
+"C(leiden_final, Treatment(reference='0'))[T.5]",0.15479936602364852,2.7940181374135982e-40,11.326678670317492
+"C(disease, Treatment(reference='normal'))[T.non-compaction cardiomyopathy]",0.01251052647297441,0.8850863118589641,0.8709343705424422
+"C(disease, Treatment(reference='normal'))[T.dilated cardiomyopathy]",0.02211067034307615,0.3451362073497485,1.5443993439716364
+"C(disease, Treatment(reference='normal'))[T.arrhythmogenic right ventricular cardiomyopathy]",0.058126228680264215,0.12104502035393724,4.1112685909666435
+Group Var,3.242896170986573,8.845211437434746e-07,

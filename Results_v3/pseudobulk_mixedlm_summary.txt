@@ -1,0 +1,22 @@
+                                                 Mixed Linear Model Regression Results
+========================================================================================================================================
+Model:                                    MixedLM                        Dependent Variable:                        PPRE_mean_expression
+No. Observations:                         365                            Method:                                    REML                
+No. Groups:                               72                             Scale:                                     0.0023              
+Min. group size:                          1                              Log-Likelihood:                            468.9510            
+Max. group size:                          6                              Converged:                                 Yes                 
+Mean group size:                          5.1                                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------
+                                                                                             Coef.  Std.Err.    z    P>|z| [0.025 0.975]
+----------------------------------------------------------------------------------------------------------------------------------------
+Intercept                                                                                     2.825    0.020 138.806 0.000  2.785  2.865
+C(leiden_final, Treatment(reference='0'))[T.1]                                               -0.013    0.008  -1.625 0.104 -0.029  0.003
+C(leiden_final, Treatment(reference='0'))[T.2]                                                0.010    0.008   1.164 0.245 -0.007  0.026
+C(leiden_final, Treatment(reference='0'))[T.3]                                                0.064    0.008   7.855 0.000  0.048  0.080
+C(leiden_final, Treatment(reference='0'))[T.4]                                                0.047    0.008   5.864 0.000  0.031  0.063
+C(leiden_final, Treatment(reference='0'))[T.5]                                                0.170    0.012  13.877 0.000  0.146  0.194
+C(disease, Treatment(reference='normal'))[T.non-compaction cardiomyopathy]                    0.040    0.086   0.471 0.638 -0.128  0.209
+C(disease, Treatment(reference='normal'))[T.dilated cardiomyopathy]                           0.028    0.023   1.219 0.223 -0.017  0.074
+C(disease, Treatment(reference='normal'))[T.arrhythmogenic right ventricular cardiomyopathy]  0.065    0.037   1.738 0.082 -0.008  0.138
+Group Var                                                                                     0.007    0.028                            
+========================================================================================================================================
