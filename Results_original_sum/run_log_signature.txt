@@ -1,0 +1,3 @@
+signature stage, list original_sum, cluster 5 vs 0
+OK    per-gene DE cluster 5 vs 0 (11s)
+OK    cluster 5 signature genes (6s)
