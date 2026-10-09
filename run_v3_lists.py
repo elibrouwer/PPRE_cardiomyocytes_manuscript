@@ -43,6 +43,7 @@ BED_FILES = {
     "v3": "PPRE_v3_ranked.bed",
     "v3noTSS": "PPRE_v3noTSS_ranked.bed",
     "original_sum": "PPRE_original_sum_ranked.bed",
+    "sitecount": "PPRE_sitecount_ranked.bed",   # final score: number of PPRE sites, percentile within promoter length x GC groups (run with --lists sitecount)
 }
 DEFAULT_H5AD = Path("C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad")
 
