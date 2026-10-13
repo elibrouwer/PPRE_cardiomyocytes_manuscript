@@ -1,5 +1,7 @@
 # snRNA-seq figures: one runner
 
+**In JupyterLab (MyDRE): open `run_snrnaseq_figures.ipynb` and run the cells from top to bottom.** It is a thin front end for the script (same code, same output); nothing is computed in the notebook itself.
+
 `run_snrnaseq_figures.py` creates every snRNA-seq figure and every number quoted in the manuscript, for the final PPRE score, in one go.
 
 ```
@@ -22,4 +24,4 @@ Pre-set rule (not tuned): the sub-state analysed is the cluster with the largest
 Notes
 - The candidate list is already restricted to genes expressed in GTEx cardiomyocytes, so "highest in cardiomyocytes" and the share detected in cardiomyocytes are partly by construction; the random-gene-set control is the check that matters.
 - Options: `--random-draws 0` skips the control, `--robustness-nn 20` runs a single re-clustering, `--genotype RBM20`.
-- Tested end-to-end on synthetic data (13 of 15 figure steps; the marker-gene steps need the real marker genes, and the random control needs a candidate pool larger than the list). Not yet run on the real atlas.
+- Tested end-to-end on synthetic data, as a script and as the notebook (13 of 15 figure steps; the marker-gene steps need the real marker genes, and the random control needs a candidate pool larger than the list). Not yet run on the real atlas.
