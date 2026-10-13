@@ -311,7 +311,7 @@ def finalize_clusters(vcm: AnnData, cfg: Config, cluster_key: str = "leiden_fina
 # =============================================================================
 def load_top_ppre_genes(cfg: Config) -> list[str]:
     bed = pd.read_csv(cfg.ppre_bed_path, sep="\t", comment="#", header=0)
-    top = bed.sort_values("score", ascending=False).head(cfg.n_top_ppre_genes)
+    top = bed.sort_values("score", ascending=False, kind="mergesort").head(cfg.n_top_ppre_genes)   # stable: scores tie (percentiles), ties keep the file order (more PPRE sites first)
     return top["ensembl_genes"].tolist()
 
 
