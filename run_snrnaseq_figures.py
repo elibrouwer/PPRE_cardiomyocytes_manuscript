@@ -182,7 +182,7 @@ class Runner:
         try:
             fo = P.load_full_atlas_obs(self.cfg, columns=("cell_type", "donor_id", "disease"))
             t = pd.crosstab(fo["donor_id"], fo["cell_type"], normalize="index") * 100; t.to_csv(self.tabdir / "cell_type_share_per_donor_pct.csv")
-            cm = [c for c in t.columns if str(c).strip().upper() in ("CM", "CMS", "CARDIOMYOCYTE", "CARDIOMYOCYTES")]
+            cm = [c for c in t.columns if str(c).strip().upper() in ("CM", "CMS", "CARDIOMYOCYTE", "CARDIOMYOCYTES", "CARDIAC MUSCLE CELL")]
             if cm:
                 s_ = t[cm[0]]; d["share of nuclei that are cardiomyocytes per donor (%)"] = f"mean {s_.mean():.1f}, SD {s_.std():.1f}, range {s_.min():.1f} to {s_.max():.1f} (all donors, {len(s_)})"
             else:
@@ -211,7 +211,7 @@ class Runner:
     # ---------------------------------------------------------------- run
     def run(self):
         a, cfg = self.a, self.cfg
-        self.log.append(f"started {datetime.datetime.now():%Y-%m-%d %H:%M}; python {platform.python_version()}, scanpy {sc.__version__}")
+        self.log.append(f"started {datetime.datetime.now():%Y-%m-%d %H:%M}; python {platform.python_version()}, scanpy {__import__('importlib.metadata').metadata.version('scanpy')}")
         self.log.append(f"gene list {a.bed} (md5 {self.fingerprint(a.bed)}); atlas {a.h5ad} ({self.fingerprint(a.h5ad)})")
         ppre = self.step("0. top-2,000 gene list", lambda: P.load_top_ppre_genes(cfg))
         if ppre is None: return self.finish()
