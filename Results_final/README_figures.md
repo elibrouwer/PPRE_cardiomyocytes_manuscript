@@ -19,4 +19,4 @@ Created by `run_snrnaseq_figures.py` from the final PPRE score. Figure numbers i
 | figures/F13_substate_signature_heatmap.pdf | Signature genes of the target cluster across all donors | Fig. X |
 | figures/F14_substate_signature_vs_disease.pdf | Signature score by disease and by cluster | Fig. X |
 | figures/F15_substate_rbm20_enrichment.pdf | Share of each donor's CMs in the target cluster, RBM20 vs other donors | Fig. X |
-| figures/F16_random_geneset_control.pdf | Largest cluster effect of the top-2,000 list against 200 expression-matched random gene sets of the same size | Fig. S[X] | (not created yet or failed, see run_log.txt)
+| figures/F16_random_geneset_control.pdf | Largest cluster effect of the top-2,000 list against 200 expression-matched random gene sets of the same size | Fig. S[X] |
