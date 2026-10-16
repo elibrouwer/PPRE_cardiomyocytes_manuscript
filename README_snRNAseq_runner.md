@@ -1,6 +1,6 @@
 # snRNA-seq figures: one runner
 
-**In JupyterLab (MyDRE): open `run_snrnaseq_figures.ipynb` and run the cells from top to bottom.** It is a thin front end for the script (same code, same output); nothing is computed in the notebook itself.
+**In JupyterLab (MyDRE): open `run_snrnaseq_figures.ipynb` and run the cells from top to bottom.** All the runner code is visible in the notebook; it is generated from `run_snrnaseq_figures.py` by `python make_notebook.py`, so notebook and script always contain the same code (the analysis functions are in `vcm_pseudobulk_pipeline.py`).
 
 `run_snrnaseq_figures.py` creates every snRNA-seq figure and every number quoted in the manuscript, for the final PPRE score, in one go.
 
@@ -17,7 +17,7 @@ Output folder `Results_final/`:
 - `numbers_for_manuscript.md` - every number for the Results text
 - `figures/F01 ... F16 *.pdf`, `tables/*.csv`, `run_log.txt` (OK/FAIL per step, input fingerprints)
 
-**Auto-push.** After every stage the output folder (figures, tables, logs; never `.h5ad` files or files over 90 MB) is committed and pushed to GitHub, so a stopped server loses nothing. `Results_final/RUN_FINISHED.txt` appears on GitHub when everything is done; then the server can be stopped. Run the push check cell (or `Runner(settings).push_test()`) once before the long run; `--no-push` turns pushing off. A failing push never stops the run.
+**Auto-push.** After every stage the output folder (figures, tables, logs; never `.h5ad` files or files over 90 MB) is committed and pushed to GitHub, so a stopped server loses nothing. `Results_final/RUN_FINISHED.txt` appears on GitHub when everything is done; then the server can be stopped. Run the push check cell (or `Runner(settings).push_test()`) once before the long run; `--no-push` turns pushing off. A push is tried up to 5 times with growing waits (30 s, 60 s, ...); if all tries fail, the run continues and the next stage pushes the waiting commit together with its own results.
 
 Order: gene list, clustering, atlas figures, depth correction, cluster characterisation, donor-level and cluster-level pseudobulk statistics, controls (five re-clusterings with other n_neighbors; 200 expression-matched random gene sets), then the sub-state analyses.
 

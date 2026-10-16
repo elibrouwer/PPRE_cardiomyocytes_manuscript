@@ -18,7 +18,7 @@ Pre-set rule for step 6 (fixed before the run): the target cluster is the cluste
 If no cluster qualifies, step 6 is skipped and the report says so; nothing is searched for.
 
 Pushing: after every stage the results are committed and pushed to GitHub (git add / commit / pull --rebase / push of the output folder), so partial
-results are already online if the server is stopped; the file RUN_FINISHED.txt appears when everything is done. A failing push never stops the run. --no-push turns it off.
+results are already online if the server is stopped; the file RUN_FINISHED.txt appears when everything is done. A push is tried up to 5 times with growing waits; a failing push never stops the run (the commit stays local and the next stage pushes it). --no-push turns it off.
 
 Output folder (default Results_final/):
   README_figures.md          which file shows what, and where it belongs in the manuscript
@@ -53,6 +53,8 @@ DEFAULT_H5AD = Path("C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5a
 DEFAULT_BED = HERE / "v3_gene_lists" / "PPRE_sitecount_ranked.bed"
 DEFAULT_CLUSTERED = HERE / "Results" / "vcm_clustered.h5ad"
 KEY = "leiden_final"
+PUSH_ATTEMPTS = 5      # tries per push
+PUSH_WAIT = 30         # seconds; the wait before try k+1 is PUSH_WAIT * k
 
 # file -> (what it shows, place in the manuscript)
 FIGURES = {
@@ -339,12 +341,21 @@ class Runner:
             r = git("commit", "-m", f"snRNA-seq runner: {message}")
             if r.returncode and "nothing to commit" not in (r.stdout + r.stderr):
                 raise RuntimeError("git commit: " + (r.stderr.strip() or r.stdout.strip())[-300:])
-            r = git("pull", "--rebase", "--autostash")
-            if r.returncode:
-                git("rebase", "--abort"); raise RuntimeError("git pull --rebase: " + r.stderr.strip()[-300:])
-            r = git("push")
-            if r.returncode: raise RuntimeError("git push: " + r.stderr.strip()[-300:])
-            msg = f"pushed to GitHub: {message}"; self.log.append(msg); print(msg); return True, msg
+            # pushing often fails at the first try (network, login, remote moved), so pull and push are retried with growing waits;
+            # if every attempt fails the commit stays local and the next stage pushes it together with its own results
+            n_try = int(getattr(self.a, "push_attempts", PUSH_ATTEMPTS)); wait = float(getattr(self.a, "push_wait", PUSH_WAIT)); last = ""
+            for k in range(1, n_try + 1):
+                r = git("pull", "--rebase", "--autostash")
+                if r.returncode:
+                    git("rebase", "--abort"); last = "git pull --rebase: " + r.stderr.strip()[-300:]
+                else:
+                    r = git("push")
+                    if r.returncode == 0:
+                        msg = f"pushed to GitHub: {message}" + (f" (attempt {k})" if k > 1 else ""); self.log.append(msg); print(msg); return True, msg
+                    last = "git push: " + r.stderr.strip()[-300:]
+                print(f"push attempt {k} of {n_try} failed: {last[:160]}")
+                if k < n_try: time.sleep(wait * k)
+            raise RuntimeError(f"all {n_try} attempts failed; the commit stays local and is pushed with the next stage. Last error: {last}")
         except Exception as e:
             msg = f"PUSH FAILED ({message}): {e}"; self.log.append(msg); print("!! " + msg); return False, msg
 
@@ -372,6 +383,7 @@ if __name__ == "__main__":
     ap.add_argument("--clustered", default=str(DEFAULT_CLUSTERED), help="existing vcm_clustered.h5ad (reused if present, else the clustering is run here)")
     ap.add_argument("--out", default=str(HERE / "Results_final"))
     ap.add_argument("--genotype", default="RBM20")
+    ap.add_argument("--push-attempts", type=int, default=PUSH_ATTEMPTS, help="tries per push (the wait between tries grows)")
     ap.add_argument("--no-push", dest="push", action="store_false", help="do not commit and push the results to GitHub")
     ap.add_argument("--random-draws", type=int, default=200, help="random gene sets for the control (0 = skip)")
     ap.add_argument("--robustness-nn", default="10,15,20,30,50", help="n_neighbors of the re-clustering runs")
