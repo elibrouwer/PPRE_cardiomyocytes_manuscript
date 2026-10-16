@@ -1,25 +1,25 @@
-[RUNNING, last update 2026-10-16 15:19]
-started 2026-10-16 14:01; python 3.11.14, scanpy 1.11.5
+[RUNNING, last update 2026-10-16 15:21]
+started 2026-10-16 14:02; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked.bed (md5 d8e7a9dc8767a66620f2ef3b37e2aa97); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
 top 2000 genes, md5 of the sorted list 9af5d8ce8b2a90a4f73b0549902dbe16
-OK    1. load clustered cardiomyocytes (49s)
+OK    1. load clustered cardiomyocytes (32s)
 clustering reused from C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\Results\vcm_clustered.h5ad
 OK    1b. raw counts with cluster labels (12s)
-OK    F01_celltype_composition.pdf: composition (53s)
-OK    F02_marker_gene_umaps.pdf: marker UMAPs (536s)
-OK    F03_marker_module_score.pdf: marker module score (394s)
-OK    F04_cppre_cm_overlap.pdf: cPPRE-RG / CM overlap (170s)
-OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (2s)
+OK    F01_celltype_composition.pdf: composition (52s)
+OK    F02_marker_gene_umaps.pdf: marker UMAPs (532s)
+OK    F03_marker_module_score.pdf: marker module score (393s)
+OK    F04_cppre_cm_overlap.pdf: cPPRE-RG / CM overlap (180s)
+OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (1s)
 FAIL  F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type
 Traceback (most recent call last):
-  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_16124\880850302.py", line 13, in step
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_17972\880850302.py", line 13, in step
     r = fn(); self.log.append(f"OK    {name} ({time.time() - t:.0f}s)"); print(self.log[-1]); return r
         ^^^^
-  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_16124\880850302.py", line 19, in run
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_17972\880850302.py", line 19, in run
     with PdfPages(self.figdir / fname) as pdf: return fn(pdf)
                                                       ^^^^^^^
-  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_16124\880850302.py", line 173, in <lambda>
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_17972\880850302.py", line 173, in <lambda>
     self.figure("F06_top2000_module_by_celltype.pdf", "top-2,000 module by cell type", lambda pdf: P.plot_top_ppre_module_by_celltype(cfg, ppre, pdf))
                                                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\vcm_pseudobulk_pipeline.py", line 616, in plot_top_ppre_module_by_celltype
@@ -46,8 +46,15 @@ Traceback (most recent call last):
                                  ^^^^^^^^^^^^^^^^^^^
 numpy._core._exceptions._ArrayMemoryError: Unable to allocate 10.1 GiB for an array with shape (1355688749,) and data type int64
 
-OK    F07_depth_correction.pdf: depth-corrected score (118s)
-OK    F08_ncounts_confound.pdf: n_counts confound (263s)
-PUSH FAILED (atlas figures F01-F08): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git pull --rebase: fatal: unable to access 'https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript.git/': Failed to connect to github.com port 443: Timed out
-OK    F09_cluster_characterisation.pdf: cluster characterisation (2411s)
-elapsed 77.2 min
+OK    F07_depth_correction.pdf: depth-corrected score (116s)
+OK    F08_ncounts_confound.pdf: n_counts confound (239s)
+pushed to GitHub: atlas figures F01-F08
+OK    F09_cluster_characterisation.pdf: cluster characterisation (2464s)
+PUSH FAILED (cluster characterisation): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git pull --rebase: fatal: unable to access 'https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript.git/': Failed to connect to github.com port 443: Timed out
+OK    F10_pseudobulk_results.pdf: pseudobulk statistics (17s)
+OK    F12_substate_gene_de.pdf: per-gene DE (15s)
+OK    signature genes (7s)
+OK    F13_substate_signature_heatmap.pdf: signature heatmap (18s)
+OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (7s)
+OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (1s)
+elapsed 79.4 min
