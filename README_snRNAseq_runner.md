@@ -17,6 +17,8 @@ Output folder `Results_final/`:
 - `numbers_for_manuscript.md` - every number for the Results text
 - `figures/F01 ... F16 *.pdf`, `tables/*.csv`, `run_log.txt` (OK/FAIL per step, input fingerprints)
 
+**Auto-push.** After every stage the output folder (figures, tables, logs; never `.h5ad` files or files over 90 MB) is committed and pushed to GitHub, so a stopped server loses nothing. `Results_final/RUN_FINISHED.txt` appears on GitHub when everything is done; then the server can be stopped. Run the push check cell (or `Runner(settings).push_test()`) once before the long run; `--no-push` turns pushing off. A failing push never stops the run.
+
 Order: gene list, clustering, atlas figures, depth correction, cluster characterisation, donor-level and cluster-level pseudobulk statistics, controls (five re-clusterings with other n_neighbors; 200 expression-matched random gene sets), then the sub-state analyses.
 
 Pre-set rule (not tuned): the sub-state analysed is the cluster with the largest positive mixed-model effect among clusters with BH-adjusted p < 0.05; if none qualifies, the sub-state steps are skipped and the report says so. The random-gene-set control uses the same selection (largest cluster effect), so it is not biased by choosing the best cluster.

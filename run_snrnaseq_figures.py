@@ -17,6 +17,9 @@ Pre-set rule for step 6 (fixed before the run): the target cluster is the cluste
 (approx. % CPM change versus the reference cluster) among clusters with Benjamini-Hochberg adjusted p < 0.05 over the cluster contrasts.
 If no cluster qualifies, step 6 is skipped and the report says so; nothing is searched for.
 
+Pushing: after every stage the results are committed and pushed to GitHub (git add / commit / pull --rebase / push of the output folder), so partial
+results are already online if the server is stopped; the file RUN_FINISHED.txt appears when everything is done. A failing push never stops the run. --no-push turns it off.
+
 Output folder (default Results_final/):
   README_figures.md          which file shows what, and where it belongs in the manuscript
   numbers_for_manuscript.md  every number quoted in the snRNA-seq Results, with the file it came from
@@ -28,9 +31,11 @@ import argparse
 import datetime
 import gc
 import hashlib
+import os
 import platform
 import re
 import shutil
+import subprocess
 import time
 import traceback
 from pathlib import Path
@@ -209,12 +214,12 @@ class Runner:
         self.num["sub-state details"] = d
 
     # ---------------------------------------------------------------- run
-    def run(self):
+    def _run(self):
         a, cfg = self.a, self.cfg
         self.log.append(f"started {datetime.datetime.now():%Y-%m-%d %H:%M}; python {platform.python_version()}, scanpy {__import__('importlib.metadata').metadata.version('scanpy')}")
         self.log.append(f"gene list {a.bed} (md5 {self.fingerprint(a.bed)}); atlas {a.h5ad} ({self.fingerprint(a.h5ad)})")
         ppre = self.step("0. top-2,000 gene list", lambda: P.load_top_ppre_genes(cfg))
-        if ppre is None: return self.finish()
+        if ppre is None: return
         self.log.append(f"top {len(ppre)} genes, md5 of the sorted list {hashlib.md5(','.join(sorted(ppre)).encode()).hexdigest()}")
         self.num["gene list"] = {"genes in top list": len(ppre), "file": str(a.bed)}
 
@@ -228,9 +233,9 @@ class Runner:
                 v = P.finalize_clusters(v, cfg, cluster_key=KEY); P.report_cluster_donor_mixing(v, KEY, cfg.outdir, use_rep="X_pca")
                 v.write_h5ad(self.tabdir / "vcm_clustered.h5ad"); return v
             vcm = self.step("1. cluster the ventricular cardiomyocytes", cluster)
-        if vcm is None: return self.finish()
+        if vcm is None: return
         raw = self.step("1b. raw counts with cluster labels", lambda: P.extract_raw_counts(vcm))
-        if raw is None: return self.finish()
+        if raw is None: return
         self.num["cohort"] = {"clustered nuclei": int(vcm.n_obs), "donors": int(raw.obs["donor_id"].nunique()), "clusters": sorted(map(str, vcm.obs[KEY].unique()), key=lambda x: int(x) if x.isdigit() else x)}
 
         # 2. whole-atlas figures
@@ -251,8 +256,12 @@ class Runner:
             fo = P.load_full_atlas_obs(cfg); return P.run_ncounts_confound_diagnostics(vcm, raw, fo, cfg, cluster_key=KEY, pdf=pdf)
         self.figure("F08_ncounts_confound.pdf", "n_counts confound", conf)
 
+        self.publish("atlas figures F01-F08")
+
         # 4. clusters
         self.figure("F09_cluster_characterisation.pdf", "cluster characterisation", lambda pdf: P.characterize_clusters(vcm, cfg, cluster_key=KEY, pdf=pdf))
+
+        self.publish("cluster characterisation")
 
         # 5. pseudobulk
         res = self.figure("F10_pseudobulk_results.pdf", "pseudobulk statistics", lambda pdf: P.run_pseudobulk_analysis(raw, ppre, cfg, cluster_key=KEY, pdf=pdf))
@@ -261,10 +270,6 @@ class Runner:
             target, table = self.pick_target(res["effect_sizes"], ref)
             self.num["sub-state selection (pre-set rule)"] = {"reference cluster": ref, "selected cluster": target or "none qualified (p_adj < 0.05 and positive effect)"}
             self.cohort_numbers(res)
-            self.robustness_runs(vcm, raw, ppre, res, target, [int(x) for x in a.robustness_nn.split(",")])
-            if a.random_draws > 0:
-                plot = self.step("random gene-set control (selection-aware)", lambda: self.random_control(raw, ppre, res, a.random_draws))
-                if plot is not None: self.figure("F16_random_geneset_control.pdf", "random gene-set control", plot)
             if target is not None:
                 row = table[table["cluster"] == target].iloc[0]; self.num["sub-state selection (pre-set rule)"].update({"approx % CPM change": round(float(row["approx_pct_CPM_change"]), 1), "p_adj": float(row["p_adj"])})
                 # 6. sub-state
@@ -282,12 +287,28 @@ class Runner:
                     from scipy import stats
                     w, o = gt.loc[gt["has_genotype"], "frac_in_target_cluster"], gt.loc[~gt["has_genotype"], "frac_in_target_cluster"]
                     self.num["genotype enrichment"] = {f"{a.genotype} donors": int(len(w)), "other donors": int(len(o)), "Mann-Whitney p": (round(float(stats.mannwhitneyu(w, o, alternative='two-sided')[1]), 4) if len(w) >= 3 and len(o) >= 3 else "too few donors")}
-        return self.finish()
+            self.publish("pseudobulk statistics and sub-state analyses")
+            self.robustness_runs(vcm, raw, ppre, res, target, [int(x) for x in a.robustness_nn.split(",")])
+            self.publish("re-clustering robustness")
+            if a.random_draws > 0:
+                plot = self.step("random gene-set control (selection-aware)", lambda: self.random_control(raw, ppre, res, a.random_draws))
+                if plot is not None: self.figure("F16_random_geneset_control.pdf", "random gene-set control", plot)
+                self.publish("random gene-set control")
+        return
 
-    # ---------------------------------------------------------------- reports
-    def finish(self):
-        (self.out / "run_log.txt").write_text("\n".join(self.log) + f"\nfinished in {(time.time() - self.t0) / 60:.1f} min\n", encoding="utf-8")
-        lines = ["# snRNA-seq results for the final PPRE score (generated; do not edit by hand)", "",
+    # ---------------------------------------------------------------- reports and publishing
+    def run(self):
+        try:
+            self._run()
+        except Exception:
+            self.log.append("FAIL  unexpected error\n" + traceback.format_exc()); print("!! unexpected error (see run_log.txt)")
+        finally:
+            self.finish()
+
+    def write_reports(self, final=False):
+        status = "FINISHED" if final else f"RUNNING, last update {datetime.datetime.now():%Y-%m-%d %H:%M}"
+        (self.out / "run_log.txt").write_text(f"[{status}]\n" + "\n".join(self.log) + f"\nelapsed {(time.time() - self.t0) / 60:.1f} min\n", encoding="utf-8")
+        lines = ["# snRNA-seq results for the final PPRE score (generated; do not edit by hand)", "", f"Status: {status}", "",
                  "Every number below was written by `run_snrnaseq_figures.py`; tables are in `tables/`. Effect sizes of the cluster model: `tables/pseudobulk_mixedlm_effect_sizes.csv`.", ""]
         for sec, d in self.num.items():
             lines.append(f"## {sec}")
@@ -298,9 +319,48 @@ class Runner:
         rd = ["# Figures of the snRNA-seq analysis", "", "Created by `run_snrnaseq_figures.py` from the final PPRE score. Figure numbers in the last column are placeholders to be set in the manuscript.", "",
               "| File | Shows | Manuscript |", "|---|---|---|"]
         for f, (what, where) in FIGURES.items():
-            rd.append(f"| figures/{f} | {what} | {where} |" + ("" if (self.figdir / f).exists() else " (not created, see run_log.txt)"))
+            rd.append(f"| figures/{f} | {what} | {where} |" + ("" if (self.figdir / f).exists() else " (not created yet or failed, see run_log.txt)"))
         (self.out / "README_figures.md").write_text("\n".join(rd), encoding="utf-8")
+
+    def publish(self, message):
+        """Commit and push the output folder (figures, tables, logs; never .h5ad or files over 90 MB). Never raises; returns (ok, text)."""
+        if not getattr(self.a, "push", True): return True, "push disabled"
+        try:
+            self.write_reports(final=False)
+            repo = HERE.resolve(); outp = self.out.resolve()
+            try: outp.relative_to(repo)
+            except ValueError:
+                msg = "output folder is outside the repository; nothing pushed"; self.log.append(msg); print("!! " + msg); return False, msg
+            files = [str(f.relative_to(repo)) for f in outp.rglob("*") if f.is_file() and f.suffix.lower() in (".pdf", ".csv", ".md", ".txt") and f.stat().st_size < 90_000_000]
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=900)
+            r = git("add", "--", *files)
+            if r.returncode: raise RuntimeError("git add: " + r.stderr.strip()[-300:])
+            r = git("commit", "-m", f"snRNA-seq runner: {message}")
+            if r.returncode and "nothing to commit" not in (r.stdout + r.stderr):
+                raise RuntimeError("git commit: " + (r.stderr.strip() or r.stdout.strip())[-300:])
+            r = git("pull", "--rebase", "--autostash")
+            if r.returncode:
+                git("rebase", "--abort"); raise RuntimeError("git pull --rebase: " + r.stderr.strip()[-300:])
+            r = git("push")
+            if r.returncode: raise RuntimeError("git push: " + r.stderr.strip()[-300:])
+            msg = f"pushed to GitHub: {message}"; self.log.append(msg); print(msg); return True, msg
+        except Exception as e:
+            msg = f"PUSH FAILED ({message}): {e}"; self.log.append(msg); print("!! " + msg); return False, msg
+
+    def push_test(self):
+        """Run this once before the long run: pushes a tiny test file and says whether it worked."""
+        (self.out / "PUSH_TEST.txt").write_text(f"push test {datetime.datetime.now():%Y-%m-%d %H:%M}\n", encoding="utf-8")
+        ok, msg = self.publish("push test")
+        print("PUSH WORKS - you can start the full run." if ok else "PUSH DID NOT WORK - fix this first (see the message above); the run itself would still work, but results would not reach GitHub.")
+        return ok
+
+    def finish(self):
         failed = [l.split("\n")[0] for l in self.log if l.startswith("FAIL")]
+        (self.out / "RUN_FINISHED.txt").write_text(f"finished {datetime.datetime.now():%Y-%m-%d %H:%M}; failed steps: {len(failed)}\n" + "\n".join(failed) + "\n", encoding="utf-8")
+        self.write_reports(final=True)
+        self.publish("run finished")
+        self.write_reports(final=True)
         print(f"\nDone. {len(failed)} failed step(s). Output: {self.out}"); [print("  ", x) for x in failed]
         gc.collect()
 
@@ -312,6 +372,7 @@ if __name__ == "__main__":
     ap.add_argument("--clustered", default=str(DEFAULT_CLUSTERED), help="existing vcm_clustered.h5ad (reused if present, else the clustering is run here)")
     ap.add_argument("--out", default=str(HERE / "Results_final"))
     ap.add_argument("--genotype", default="RBM20")
+    ap.add_argument("--no-push", dest="push", action="store_false", help="do not commit and push the results to GitHub")
     ap.add_argument("--random-draws", type=int, default=200, help="random gene sets for the control (0 = skip)")
     ap.add_argument("--robustness-nn", default="10,15,20,30,50", help="n_neighbors of the re-clustering runs")
     ap.add_argument("--min-cells", type=int, default=None, help="testing only: override min_cells_per_pseudobulk")
