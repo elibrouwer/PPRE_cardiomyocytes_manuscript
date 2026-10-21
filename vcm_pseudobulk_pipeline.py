@@ -613,7 +613,15 @@ def plot_top_ppre_module_by_celltype(cfg: Config, ppre_genes: list[str], pdf: Pd
     full_atlas.obs["disease"] = full_atlas_obs.loc[full_atlas.obs_names, "disease"].values
 
     present = [g for g in ppre_genes if g in full_atlas.var_names]
-    sc.tl.score_genes(full_atlas, gene_list=present, score_name="ppre_module_score")
+    # scored in chunks of cells: scoring all ~880k nuclei at once needs a >10 GB copy of the sparse matrix and ran out of memory on MyDRE
+    # (the control genes are then chosen per chunk from the same genes; the score is the usual mean of the list minus the mean of its controls)
+    scores = np.empty(full_atlas.n_obs, dtype=np.float32)
+    for start in range(0, full_atlas.n_obs, 100_000):
+        sub = full_atlas[start:start + 100_000].copy()
+        sc.tl.score_genes(sub, gene_list=present, score_name="ppre_module_score")
+        scores[start:start + 100_000] = sub.obs["ppre_module_score"].values
+        del sub
+    full_atlas.obs["ppre_module_score"] = scores
 
     plt.figure(figsize=(9, 5))
     order = (full_atlas.obs.groupby("cell_type", observed=True)["ppre_module_score"]

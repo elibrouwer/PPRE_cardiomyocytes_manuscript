@@ -94,6 +94,7 @@ class Runner:
             self.log.append(f"FAIL  {name}\n{traceback.format_exc()}"); print(f"!! {name} failed, continuing (see run_log.txt)"); return None
 
     def figure(self, fname, name, fn):
+        if getattr(self.a, "only", None) and fname[:3] not in self.a.only.split(","): return None
         def run():
             with PdfPages(self.figdir / fname) as pdf: return fn(pdf)
         return self.step(f"{fname}: {name}", run)
@@ -265,6 +266,8 @@ class Runner:
 
         self.publish("cluster characterisation")
 
+        if getattr(a, "only", None): return      # --only: just the selected atlas figures
+
         # 5. pseudobulk
         res = self.figure("F10_pseudobulk_results.pdf", "pseudobulk statistics", lambda pdf: P.run_pseudobulk_analysis(raw, ppre, cfg, cluster_key=KEY, pdf=pdf))
         if res is not None:
@@ -324,11 +327,11 @@ class Runner:
             rd.append(f"| figures/{f} | {what} | {where} |" + ("" if (self.figdir / f).exists() else " (not created yet or failed, see run_log.txt)"))
         (self.out / "README_figures.md").write_text("\n".join(rd), encoding="utf-8")
 
-    def publish(self, message):
+    def publish(self, message, final=False):
         """Commit and push the output folder (figures, tables, logs; never .h5ad or files over 90 MB). Never raises; returns (ok, text)."""
         if not getattr(self.a, "push", True): return True, "push disabled"
         try:
-            self.write_reports(final=False)
+            self.write_reports(final=final)
             repo = HERE.resolve(); outp = self.out.resolve()
             try: outp.relative_to(repo)
             except ValueError:
@@ -345,14 +348,21 @@ class Runner:
             # if every attempt fails the commit stays local and the next stage pushes it together with its own results
             n_try = int(getattr(self.a, "push_attempts", PUSH_ATTEMPTS)); wait = float(getattr(self.a, "push_wait", PUSH_WAIT)); last = ""
             for k in range(1, n_try + 1):
-                r = git("pull", "--rebase", "--autostash")
-                if r.returncode:
-                    git("rebase", "--abort"); last = "git pull --rebase: " + r.stderr.strip()[-300:]
-                else:
-                    r = git("push")
-                    if r.returncode == 0:
-                        msg = f"pushed to GitHub: {message}" + (f" (attempt {k})" if k > 1 else ""); self.log.append(msg); print(msg); return True, msg
-                    last = "git push: " + r.stderr.strip()[-300:]
+                for d_ in ("rebase-merge", "rebase-apply"):                     # a pull that was interrupted earlier leaves a half-finished rebase that blocks every later try
+                    if (repo / ".git" / d_).exists(): git("rebase", "--abort")
+                r = git("push")
+                if r.returncode == 0:
+                    msg = f"pushed to GitHub: {message}" + (f" (attempt {k})" if k > 1 else ""); self.log.append(msg); print(msg); return True, msg
+                last = "git push: " + r.stderr.strip()[-300:]
+                if "rejected" in r.stderr or "non-fast-forward" in r.stderr or "fetch first" in r.stderr:   # the remote moved: bring it in, then push again
+                    r2 = git("pull", "--rebase", "--autostash")
+                    if r2.returncode == 0:
+                        r = git("push")
+                        if r.returncode == 0:
+                            msg = f"pushed to GitHub: {message}" + (f" (attempt {k})" if k > 1 else ""); self.log.append(msg); print(msg); return True, msg
+                        last = "git push: " + r.stderr.strip()[-300:]
+                    else:
+                        git("rebase", "--abort"); last = "git pull --rebase: " + r2.stderr.strip()[-300:]
                 print(f"push attempt {k} of {n_try} failed: {last[:160]}")
                 if k < n_try: time.sleep(wait * k)
             raise RuntimeError(f"all {n_try} attempts failed; the commit stays local and is pushed with the next stage. Last error: {last}")
@@ -370,8 +380,7 @@ class Runner:
         failed = [l.split("\n")[0] for l in self.log if l.startswith("FAIL")]
         (self.out / "RUN_FINISHED.txt").write_text(f"finished {datetime.datetime.now():%Y-%m-%d %H:%M}; failed steps: {len(failed)}\n" + "\n".join(failed) + "\n", encoding="utf-8")
         self.write_reports(final=True)
-        self.publish("run finished")
-        self.write_reports(final=True)
+        self.publish("run finished", final=True)
         print(f"\nDone. {len(failed)} failed step(s). Output: {self.out}"); [print("  ", x) for x in failed]
         gc.collect()
 
@@ -384,6 +393,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default=str(HERE / "Results_final"))
     ap.add_argument("--genotype", default="RBM20")
     ap.add_argument("--push-attempts", type=int, default=PUSH_ATTEMPTS, help="tries per push (the wait between tries grows)")
+    ap.add_argument("--only", default=None, help="re-run only some atlas figures, e.g. F06 or F06,F02 (F01-F09)")
     ap.add_argument("--no-push", dest="push", action="store_false", help="do not commit and push the results to GitHub")
     ap.add_argument("--random-draws", type=int, default=200, help="random gene sets for the control (0 = skip)")
     ap.add_argument("--robustness-nn", default="10,15,20,30,50", help="n_neighbors of the re-clustering runs")
