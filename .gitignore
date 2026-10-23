@@ -13,7 +13,7 @@ __pycache__/
 
 # local data and results (large files are on Zenodo, see README.md)
 data_external/
-results/
+results/ChIPseeker_output/
 *.h5ad
 *.rds
 

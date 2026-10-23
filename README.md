@@ -75,8 +75,10 @@ Every notebook was knitted on the real data (R 4.5.2, Windows) and compared with
 
 ## Outputs
 
-All results are written to `results/` (not tracked by git): tables, figures and the gene lists. The final cPPRE-RGs list
-(`Objective2_snRNAseq/gene_lists/PPRE_sitecount_ranked.bed`) and the gene score table with intervals are also in the Zenodo archive.
+`results/` contains the small result tables and figures of every notebook (the numbers quoted in the manuscript), and `results/html/`
+the knitted notebooks (open them in a browser). Large intermediates (the FIMO tables, the per-motif ChIPseeker annotation and the hit ranges, about
+1 GB) are not tracked by git; they are in the Zenodo archive (DOI to be added) and are recreated by running the notebooks.
+The final cPPRE-RGs list is `Objective2_snRNAseq/gene_lists/PPRE_sitecount_ranked.bed` and the gene score table is `data/tables/PPRE_gene_scores_sitecount.csv`.
 
 ## Citation and license
 
