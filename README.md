@@ -71,7 +71,7 @@ Every notebook was knitted on the real data (R 4.5.2, Windows) and compared with
 ## Open points
 
 * The experimental source of the 25 CIS-BP motifs (Supplementary Table S1) is not documented.
-* The snRNA-seq results have to be regenerated for the list made by notebook 05 (`Objective2_snRNAseq/gene_lists/README.md`).
+* The snRNA-seq results have to be regenerated on MyDRE with the list made by notebook 05; `Objective2_snRNAseq/gene_lists/PPRE_sitecount_ranked.bed` is now that list, so `run_snrnaseq_figures.py` can be run without arguments (see `Objective2_snRNAseq/README_snRNAseq_runner.md`).
 
 ## Outputs
 
