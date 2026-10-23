@@ -1,0 +1,96 @@
+---
+title: "Numbers quoted in the manuscript (42 motifs)"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+---
+
+This notebook collects the numbers that are quoted in the Results of the manuscript from the output of notebooks 03-07 and 10, so the text
+can be checked against one table. Nothing is calculated here that is not in those notebooks; a table that is missing (notebook not run) is skipped.
+
+```{r setup, include=FALSE}
+#load in libraries
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(pacman)
+p_load(dplyr, knitr, here)
+source(here("paths.R"))
+read_result <- function(file){
+  path <- file.path(results_dir, file)
+  if (file.exists(path)) read.csv(path, check.names = FALSE) else { message("not found: ", file); NULL }
+}
+show <- function(table, caption) if (!is.null(table)) print(kable(table, digits = 3, caption = caption))
+keep_rows <- function(table, ...) if (is.null(table)) NULL else filter(table, ...)
+```
+
+# Motif scan (notebook 03)
+
+```{r motif-scan}
+motifs <- read_result("motif_summary_chipseeker_42.csv")
+if (!is.null(motifs)){
+  print(paste0("Motifs: ", nrow(motifs)))
+  print(paste0("Hits (p <= 1e-4), all motifs: ", format(sum(motifs$N_amount), big.mark = ",")))
+  print(paste0("Genes with a hit in the promoter, per motif: median ", median(motifs$N_amount_genes), ", range ", min(motifs$N_amount_genes), "-", max(motifs$N_amount_genes)))
+}
+show(read_result("H3K27ac_overlap_percent_42.csv"), "Overlap of the hits with differential H3K27ac regions (%)")
+```
+
+# PPRE score (notebook 04)
+
+```{r score}
+score <- read_result("PPRE_gene_scores_sitecount.csv")
+if (!is.null(score)){
+  print(paste0("Genes with a score: ", format(nrow(score), big.mark = ",")))
+  print(paste0("Genes with at least one PPRE site: ", format(sum(score$n_sites > 0), big.mark = ",")))
+  print(paste0("PPRE sites in total: ", format(sum(score$n_sites), big.mark = ",")))
+  print(paste0("Sites per gene: median ", median(score$n_sites), ", range ", min(score$n_sites), "-", max(score$n_sites)))
+  print(paste0("Width of the 95% interval of the percentile: median ", round(median(score$pct_hi - score$pct_lo), 1)))
+  print(paste0("Genes with percentile >= 95: ", sum(score$PPRE_score_percentile >= 95)))
+}
+```
+
+# Gene lists and over-representation (notebook 05)
+
+```{r gene-lists}
+genes_cm <- read_result("PPRE_score_sitecount_CM_expressed_protein_coding.csv")
+if (!is.null(genes_cm)){
+  print(paste0("Protein-coding genes with a PPRE, expressed in cardiomyocytes: ", format(nrow(genes_cm), big.mark = ",")))
+  print(paste0("Of these with percentile >= 95: ", sum(genes_cm$PPRE_score_percentile >= 95)))
+}
+genes_pc <- read_result("PPRE_genes_protein_coding_42.csv")
+if (!is.null(genes_pc)) print(paste0("Protein-coding genes with a PPRE in the promoter: ", format(nrow(genes_pc), big.mark = ",")))
+ora <- read_result("ORA_GOBP_CM_expressed_default_universe.csv")
+if (!is.null(ora)) show(head(ora[, intersect(c("Description", "GeneRatio", "p.adjust", "Count"), colnames(ora))], 10), "Top terms of the over-representation analysis (cardiomyocyte-expressed genes)")
+```
+
+# Motif properties and repeats (notebook 06)
+
+```{r repeats}
+show(head(read_result("hits_in_repeats_gc_matched_42.csv"), 10), "Hits in repeats against a GC-matched expectation (first 10 motifs)")
+show(read_result(file.path("Statistics_plots", "boxplot_statistics_42.csv")), "Kruskal-Wallis tests of the number of hits")
+```
+
+# Evaluation of the score (notebook 07)
+
+```{r evaluation}
+show(keep_rows(read_result("evaluation_hepatocytes.csv"), score == "PPRE score (percentile)"), "Agonist response in hepatocytes")
+show(read_result("evaluation_published_genes.csv"), "Genes with published PPREs")
+show(read_result("evaluation_chip_binding.csv"), "Genes with a PPARG / RXRA ChIP-seq peak in the promoter")
+show(read_result("evaluation_ceiling.csv"), "Ceiling: label reproducibility and ChIP-seq binding as predictor")
+```
+
+# Specificity of the motifs (notebook 10)
+
+```{r specificity}
+show(read_result("specificity_summary.csv"), "Real motifs against permuted and reversed controls")
+```
+
+# Session info
+
+```{r session-info}
+sessionInfo()
+```

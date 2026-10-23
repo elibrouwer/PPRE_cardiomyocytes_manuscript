@@ -1,0 +1,214 @@
+---
+title: "PPRE score for the 42-motif list"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+---
+
+This file calculates the PPRE score of every gene from the FIMO hits of the 42 PPAR/RXR motifs.
+For each gene the number of PPRE sites in its promoter is counted (FIMO hits with p <= 1e-5 within
+3 kb upstream and 1 kb downstream of a transcription start site, hits within 10 bp of each other
+count as one site). Because the number of sites depends on the size and the GC content of the
+promoter, every gene is compared with genes of similar promoter: the genes are divided into ten groups
+by promoter length and three groups by promoter GC content (30 groups) and the PPRE score is the
+percentile of the gene within its group. For every gene a 95% interval of this percentile is calculated
+with a Poisson bootstrap over the sites.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(pacman)
+p_load(data.table, dplyr, GenomicRanges, TxDb.Hsapiens.UCSC.hg38.knownGene, org.Hs.eg.db, BSgenome.Hsapiens.UCSC.hg38, ggplot2, here)
+source(here("paths.R"))
+```
+
+# Data Input
+
+```{r load-data}
+# The FIMO output files (one folder per batch of four motifs) and all settings come from paths.R
+fimo_file_paths <- list.files(fimo_dir, pattern = "fimo.tsv", recursive = TRUE, full.names = TRUE)
+print(paste0("FIMO files found: ", length(fimo_file_paths)))
+txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene
+standard_chromosomes <- paste0("chr", c(1:22, "X", "Y"))
+```
+
+# Promoter windows per gene
+
+Every transcript of the UCSC knownGene annotation (hg38) gets a window from 3 kb upstream to 1 kb downstream of its
+TSS (strand aware). The promoter of a gene is the union of the windows of all its transcripts.
+
+```{r promoter-windows}
+transcripts_gr <- transcripts(txdb, columns = c("tx_id", "gene_id"))
+transcripts_gr <- transcripts_gr[lengths(transcripts_gr$gene_id) == 1]            # transcripts that belong to one gene
+transcripts_gr$gene_id <- as.character(unlist(transcripts_gr$gene_id))
+transcripts_gr <- keepStandardChromosomes(transcripts_gr, pruning.mode = "coarse")
+transcripts_gr <- transcripts_gr[as.character(seqnames(transcripts_gr)) %in% standard_chromosomes]
+
+# promoters() counts the TSS as the first downstream position, so downstream + 1 gives -3000 to +1000
+promoter_windows <- trim(suppressWarnings(promoters(transcripts_gr, upstream = promoter_up, downstream = promoter_down + 1)))
+print(paste0("Promoter windows: ", length(promoter_windows), " for ", length(unique(promoter_windows$gene_id)), " genes"))
+```
+
+# Gene table
+
+Only protein-coding genes with an Ensembl gene ID are scored. The promoter length is the number of bases in the
+union of the windows, the GC content is calculated on the same bases.
+
+```{r gene-table}
+promoter_by_gene <- reduce(split(promoter_windows, promoter_windows$gene_id))      # union of the windows per gene
+promoter_length <- sum(width(promoter_by_gene))
+promoter_sequences <- getSeq(BSgenome.Hsapiens.UCSC.hg38, unlist(promoter_by_gene))
+gc_bases <- as.numeric(letterFrequency(promoter_sequences, "GC"))
+gc_per_gene <- tapply(gc_bases, rep(names(promoter_by_gene), lengths(promoter_by_gene)), sum)
+n_tss <- tapply(start(resize(transcripts_gr, 1, "start")), transcripts_gr$gene_id, function(x) length(unique(x)))
+
+gene_annotation <- AnnotationDbi::select(org.Hs.eg.db, keys = names(promoter_length), keytype = "ENTREZID",
+                                         columns = c("ENSEMBL", "SYMBOL", "GENETYPE"))
+gene_annotation <- gene_annotation %>%
+  filter(GENETYPE == "protein-coding", !is.na(ENSEMBL)) %>%
+  distinct(ENTREZID, .keep_all = TRUE)                                              # one Ensembl ID per gene
+
+gene_table <- data.frame(ENTREZID = gene_annotation$ENTREZID, ENSEMBL = gene_annotation$ENSEMBL, SYMBOL = gene_annotation$SYMBOL,
+                         promoter_length = as.integer(promoter_length[gene_annotation$ENTREZID]),
+                         promoter_gc = as.numeric(gc_per_gene[gene_annotation$ENTREZID] / promoter_length[gene_annotation$ENTREZID]),
+                         n_tss = as.integer(n_tss[gene_annotation$ENTREZID]))
+print(paste0("Genes in the table: ", nrow(gene_table)))
+```
+
+# FIMO hits
+
+All shards are read, only the hits with p <= 1e-5 are kept. The centre of a hit decides to which promoter
+window it belongs.
+
+```{r read-fimo}
+read_fimo_hits <- function(fimo_file, p_cutoff){
+  hits <- fread(fimo_file, sep = "\t", header = TRUE, fill = TRUE, colClasses = "character",
+                select = c("motif_id", "sequence_name", "start", "stop", "p-value"))
+  hits <- hits[!is.na(start) & start != "" & !startsWith(motif_id, "#")]           # fimo.tsv ends with comment lines
+  hits[, `:=`(start = as.integer(start), stop = as.integer(stop), pvalue = as.numeric(`p-value`))]
+  hits <- hits[pvalue <= p_cutoff]
+  hits[, chromosome := paste0("chr", sequence_name)]
+  hits <- hits[chromosome %in% standard_chromosomes]
+  hits[, centre := (start - 1L + stop) %/% 2L]                                     # same centre definition for every motif
+  return(hits[, .(motif_id, chromosome, centre, pvalue)])
+}
+
+fimo_hits <- list()
+for (i in 1:length(fimo_file_paths)){
+  print(paste0("Fimo file: ", i, " / ", length(fimo_file_paths)))
+  fimo_hits[[i]] <- read_fimo_hits(fimo_file_paths[i], score_thresh * (1 + 1e-6))
+}
+fimo_hits <- rbindlist(fimo_hits)
+print(paste0("Hits with p <= ", score_thresh, ": ", format(nrow(fimo_hits), big.mark = ","), " for ", length(unique(fimo_hits$motif_id)), " motifs"))
+```
+
+# PPRE sites per promoter
+
+Hits within 10 bp of each other (also hits of different motifs) are merged into one site, so a spot that is
+recognised by several motifs is counted once. A site belongs to a gene when the hit centre lies in one of the
+promoter windows of the gene.
+
+```{r sites}
+hit_points <- GRanges(fimo_hits$chromosome, IRanges(fimo_hits$centre, fimo_hits$centre))
+sites <- reduce(hit_points, min.gapwidth = merge_distance, ignore.strand = TRUE)       # sites: hits closer than 10 bp are merged
+site_of_hit <- subjectHits(findOverlaps(hit_points, sites))
+print(paste0("Hits: ", format(length(hit_points), big.mark = ","), " -> sites: ", format(length(sites), big.mark = ",")))
+
+hit_in_window <- findOverlaps(hit_points, promoter_windows, ignore.strand = TRUE)
+site_gene <- unique(data.table(ENTREZID = promoter_windows$gene_id[subjectHits(hit_in_window)],
+                               site = site_of_hit[queryHits(hit_in_window)]))
+sites_per_gene <- site_gene[, .(n_sites = .N), by = ENTREZID]
+
+gene_table <- gene_table %>% left_join(sites_per_gene, by = "ENTREZID") %>% mutate(n_sites = ifelse(is.na(n_sites), 0L, n_sites))
+print(paste0("Genes without a PPRE site: ", sum(gene_table$n_sites == 0)))
+```
+
+# PPRE score
+
+The genes are divided in ten groups of equal size by promoter length and three groups by promoter GC content.
+The score is the percentile of the number of sites within the group (average rank for ties).
+
+```{r score}
+# equal sized groups on the quantiles (the lowest value belongs to the first group)
+make_groups <- function(x, n_groups){
+  cut(x, breaks = unique(quantile(x, probs = seq(0, 1, length.out = n_groups + 1))), include.lowest = TRUE, labels = FALSE)
+}
+gene_table$length_decile <- make_groups(gene_table$promoter_length, 10)
+gene_table$gc_tertile <- make_groups(gene_table$promoter_gc, 3)
+gene_table$group <- paste(gene_table$length_decile, gene_table$gc_tertile, sep = "_")
+
+gene_table$PPRE_score_percentile <- ave(gene_table$n_sites, gene_table$group, FUN = function(x) rank(x, ties.method = "average") / length(x) * 100)
+print(paste0("Groups: ", length(unique(gene_table$group)), ", smallest group: ", min(table(gene_table$group)), " genes, largest: ", max(table(gene_table$group))))
+```
+
+# Interval of the score per gene
+
+The sites of a gene are resampled with Poisson weights (mean 1), the new number of sites is compared with the
+distribution of the group (the original numbers), and this is repeated 200 times. The 2.5% and 97.5% percentiles
+of the 200 percentiles are the interval.
+
+```{r bootstrap}
+set.seed(20261008)
+n_bootstrap <- 200
+site_gene$gene_index <- match(site_gene$ENTREZID, gene_table$ENTREZID)
+site_gene <- site_gene[!is.na(gene_index)]
+group_distribution <- split(gene_table$n_sites, gene_table$group)
+group_distribution <- lapply(group_distribution, sort)
+gene_group <- gene_table$group
+
+bootstrap_percentiles <- matrix(NA_real_, nrow = n_bootstrap, ncol = nrow(gene_table))
+for (b in 1:n_bootstrap){
+  weights <- rpois(nrow(site_gene), 1)
+  new_sites <- numeric(nrow(gene_table))
+  summed <- rowsum(weights, site_gene$gene_index)
+  new_sites[as.integer(rownames(summed))] <- summed[, 1]
+  for (g in names(group_distribution)){
+    in_group <- which(gene_group == g)
+    lower <- findInterval(new_sites[in_group], group_distribution[[g]], left.open = TRUE)   # number of genes with fewer sites
+    upper <- findInterval(new_sites[in_group], group_distribution[[g]])                     # number of genes with fewer or equal sites
+    bootstrap_percentiles[b, in_group] <- (lower + upper) / 2 / length(group_distribution[[g]]) * 100
+  }
+}
+gene_table$pct_lo <- apply(bootstrap_percentiles, 2, quantile, probs = 0.025)
+gene_table$pct_hi <- apply(bootstrap_percentiles, 2, quantile, probs = 0.975)
+print(paste0("Median width of the 95% interval: ", round(median(gene_table$pct_hi - gene_table$pct_lo), 1), " percentile points"))
+```
+
+# Save results
+
+```{r save-results}
+score_table <- gene_table %>%
+  dplyr::select(ENTREZID, ENSEMBL, SYMBOL, n_sites, promoter_length, promoter_gc, n_tss, length_decile, gc_tertile, PPRE_score_percentile, pct_lo, pct_hi) %>%
+  arrange(desc(PPRE_score_percentile), desc(n_sites))
+write.csv(score_table, file.path(results_dir, "PPRE_gene_scores_sitecount.csv"), row.names = FALSE)
+print(head(score_table, 10))
+
+# the promoter windows of every gene (union of the windows of its transcripts) are used again for the evaluation of the score
+saveRDS(promoter_by_gene[gene_table$ENTREZID], file.path(results_dir, "promoter_windows_by_gene.rds"))
+```
+
+# Score against promoter size
+
+The score should not depend on the size or the GC content of the promoter. For comparison the number of sites itself is shown.
+
+```{r score-vs-size}
+size_check <- data.frame(
+  measure = c("number of sites", "PPRE score"),
+  promoter_length = c(cor(gene_table$n_sites, gene_table$promoter_length, method = "spearman"), cor(gene_table$PPRE_score_percentile, gene_table$promoter_length, method = "spearman")),
+  promoter_gc = c(cor(gene_table$n_sites, gene_table$promoter_gc, method = "spearman"), cor(gene_table$PPRE_score_percentile, gene_table$promoter_gc, method = "spearman")),
+  n_tss = c(cor(gene_table$n_sites, gene_table$n_tss, method = "spearman"), cor(gene_table$PPRE_score_percentile, gene_table$n_tss, method = "spearman")))
+print(size_check)
+
+ggplot(gene_table, aes(promoter_length, n_sites)) + geom_point(alpha = 0.15, size = 0.6, colour = "#4A90E2") + scale_x_log10() + theme_bw() +
+  labs(x = "Promoter length (bp)", y = "PPRE sites per promoter") + theme(panel.grid = element_blank())
+```
+
+# Session info
+
+```{r session-info}
+sessionInfo()
+```

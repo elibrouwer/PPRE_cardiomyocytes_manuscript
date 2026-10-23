@@ -1,0 +1,272 @@
+---
+title: "Motif properties, statistics and repeat elements (42 motifs)"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+---
+
+This file is used to test whether the properties of the motifs (database, family, motif width) influence the number of FIMO hits
+(Figure 1E-G), and whether the hits of the motifs lie in repeat elements more often than expected (the genome is scanned without
+repeat masking). It uses the summary table of `03_chipseeker_fimo_analysis_human42.Rmd` and the saved hit ranges.
+
+```{r setup, include=FALSE}
+#load in libraries
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(pacman)
+p_load(dplyr, ggplot2, ggpubr, patchwork, rstatix, data.table, GenomicRanges, BSgenome.Hsapiens.UCSC.hg38, here)
+source(here("paths.R"))
+```
+
+# Data Input
+
+```{r load-data}
+motif_table <- read.csv(motif_table)                                              # receptor, family and database of the 42 motifs
+motif_summary <- read.csv(file.path(results_dir, "motif_summary_chipseeker_42.csv"))   # written by 03_chipseeker_fimo_analysis_human42.Rmd
+
+scatter_df <- motif_summary %>%
+  dplyr::rename(motif = Motif_name) %>%
+  left_join(motif_table %>% dplyr::select(motif, receptor, type, database), by = "motif")
+scatter_df$Motif_db <- factor(scatter_df$database, levels = c("HOCOMOCO", "JASPAR", "CIS-BP"))
+scatter_df$Motif_type_simple <- factor(ifelse(scatter_df$type == "heterodimer", "PPAR::RXR", scatter_df$type), levels = c("PPAR", "RXR", "PPAR::RXR"))
+scatter_df$Motif_type <- factor(ifelse(grepl("::", scatter_df$receptor), "PPAR::RXR", scatter_df$receptor),
+                                levels = c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG", "PPAR::RXR"))
+print(table(scatter_df$Motif_type_simple))
+```
+
+# Normality
+
+Since the sample size is 42, we need to check the normality of the continuous variables. We do this by the Shapiro-Wilk test and a Q-Q plot.
+The data are not normal, so rank-based tests are used (Wilcoxon for two groups, Kruskal-Wallis for more groups).
+
+```{r statistic-normality}
+print("The Shapiro-Wilk test result of the motif width is")
+shapiro.test(scatter_df$Mean_width)
+
+print("The Shapiro-Wilk test result of the number of FIMO hits is")
+shapiro.test(scatter_df$N_amount)
+
+print("The Shapiro-Wilk test result of log10 of the number of FIMO hits is")
+shapiro.test(log10(scatter_df$N_amount))
+
+ggplot(scatter_df, aes(sample = N_amount)) + stat_qq() + stat_qq_line(color = "red") + labs(title = "Q-Q plot of the number of FIMO hits") + theme_classic()
+```
+
+# Statistics Boxplots
+
+```{r statistic-boxplots}
+database_colors <- c("HOCOMOCO" = "#6F6F6F", "JASPAR" = "#B5B5B5", "CIS-BP" = "#E4A11B")
+family_colors <- c("PPAR" = "#4F86D9", "RXR" = "#D96C6C", "PPAR::RXR" = "#9A86CC")
+type_colors <- c("PPARA" = "#73A2E6", "PPARD" = "#8CB4EE", "PPARG" = "#B7D0F5", "RXRA" = "#E58C8C", "RXRB" = "#EDAAAA", "RXRG" = "#F4C9C9", "PPAR::RXR" = "#9A86CC")
+plot_theme <- theme_classic() + theme(panel.border = element_blank(), panel.grid = element_blank(), axis.line = element_line(colour = "black"),
+                                      legend.title = element_blank(), legend.position = "none")
+
+# one boxplot with the Kruskal-Wallis p-value
+make_boxplot <- function(data, x, y, palette, xlab, ylab){
+  ggboxplot(data, x = x, y = y, fill = x, color = x, palette = palette, add = "jitter", width = 0.5, add.params = list(size = 2, alpha = 0.8)) +
+    stat_compare_means(method = "kruskal.test", label.y = max(data[[y]], na.rm = TRUE) * 1.08) + labs(x = xlab, y = ylab) + plot_theme
+}
+
+hits_by_database <- make_boxplot(scatter_df, "Motif_db", "N_amount", database_colors, "Motif database", "Number of FIMO hits (p <= 1e-4)")
+width_by_database <- make_boxplot(scatter_df, "Motif_db", "Mean_width", database_colors, "Motif database", "Motif width (bp)")
+hits_by_family <- make_boxplot(scatter_df, "Motif_type_simple", "N_amount", family_colors, "Motif family", "Number of FIMO hits (p <= 1e-4)")
+width_by_family <- make_boxplot(scatter_df, "Motif_type_simple", "Mean_width", family_colors, "Motif family", "Motif width (bp)")
+hits_by_type <- make_boxplot(scatter_df, "Motif_type", "N_amount", type_colors, "Motif type", "Number of FIMO hits (p <= 1e-4)")
+width_by_type <- make_boxplot(scatter_df, "Motif_type", "Mean_width", type_colors, "Motif type", "Motif width (bp)")
+
+stat_dir <- file.path(results_dir, "Statistics_plots")
+dir.create(stat_dir, showWarnings = FALSE, recursive = TRUE)
+ggsave(file.path(stat_dir, "even_boxplot_panel.pdf"), hits_by_database + width_by_database + hits_by_family + width_by_family + plot_layout(ncol = 4), width = 16, height = 4)
+ggsave(file.path(stat_dir, "even_boxplot_panel_3.pdf"), hits_by_type + width_by_type + plot_layout(ncol = 2), width = 16, height = 4)
+hits_by_database + width_by_database + hits_by_family + width_by_family + plot_layout(ncol = 4)
+```
+
+# Number of hits against motif width
+
+```{r scatter-width-hits}
+# rank correlation, because the data are not normal
+scatter_plot <- ggplot(scatter_df, aes(x = Mean_width, y = N_amount, colour = Motif_type)) + geom_point(size = 3) +
+  geom_smooth(aes(group = 1), method = "lm", se = FALSE, colour = "black") +
+  stat_cor(aes(group = 1), method = "spearman", label.x.npc = "left", label.y.npc = "top", label.sep = ", ", colour = "black") +
+  scale_colour_manual(values = type_colors) + scale_y_log10() +
+  labs(x = "Motif width (bp)", y = "Number of FIMO hits (p <= 1e-4)") + plot_theme + theme(legend.position = "right")
+scatter_plot
+ggsave(file.path(stat_dir, "FIMO_scat_plts.pdf"), scatter_plot, width = 8, height = 3, useDingbats = FALSE)
+
+# regression: do database, family and width explain the number of hits? (negative binomial, as the counts are over-dispersed)
+p_load(MASS)
+nb_model <- glm.nb(N_amount ~ Mean_width + Motif_type_simple + Motif_db, data = scatter_df)
+summary(nb_model)
+```
+
+# Hits in repeat elements
+
+The genome is scanned without repeat masking. The repeat elements are the UCSC RepeatMasker annotation (hg38), merged into one mask.
+For every motif the share of hits that overlaps a repeat is compared with the share of the scanned genome that is repeat (exact binomial test,
+Benjamini-Hochberg over the 42 motifs) and, to take the GC content into account, with the repeat share of 500 bp windows of the same GC content.
+
+```{r repeat-mask}
+standard_chromosomes <- paste0("chr", c(1:22, "X", "Y"))
+if (!file.exists(rmsk_file)){          # download the RepeatMasker table of UCSC once and save the first three columns as bed
+  dir.create(dirname(rmsk_file), showWarnings = FALSE, recursive = TRUE)
+  download.file("https://hgdownload.soe.ucsc.edu/goldenPath/hg38/database/rmsk.txt.gz", file.path(dirname(rmsk_file), "rmsk.txt.gz"), mode = "wb")
+  rmsk_raw <- fread(file.path(dirname(rmsk_file), "rmsk.txt.gz"), header = FALSE, select = c(6, 7, 8))   # genoName, genoStart, genoEnd
+  fwrite(rmsk_raw, rmsk_file, sep = "\t", col.names = FALSE)
+}
+repeat_table <- fread(rmsk_file, header = FALSE, select = 1:3)
+setnames(repeat_table, c("chr", "start", "end"))
+repeat_table <- repeat_table[chr %in% standard_chromosomes]
+repeat_gr <- reduce(GRanges(repeat_table$chr, IRanges(repeat_table$start + 1L, repeat_table$end)), ignore.strand = TRUE)
+print(paste0("Merged repeat intervals: ", length(repeat_gr)))
+
+# expected share: repeat bases / non-N bases of the scanned chromosomes
+genome <- BSgenome.Hsapiens.UCSC.hg38
+non_n <- GRanges()
+for (chromosome in standard_chromosomes){
+  sequence <- genome[[chromosome]]
+  n_ranges <- as(masks(Biostrings::maskMotif(sequence, "N"))[[1]], "IRanges")
+  non_n <- c(non_n, GRanges(chromosome, gaps(n_ranges, start = 1, end = length(sequence))))
+}
+non_n <- reduce(non_n)
+expected_share <- sum(width(intersect(repeat_gr, non_n, ignore.strand = TRUE))) / sum(width(non_n))
+print(sprintf("Expected repeat share of the scanned genome: %.2f%%", expected_share * 100))
+```
+
+```{r hits-in-repeats}
+range_files <- list.files(hit_ranges_dir, pattern = "\\.rds$", full.names = TRUE)
+repeat_rows <- list()
+for (i in 1:length(range_files)){
+  motif <- sub("\\.rds$", "", basename(range_files[i]))
+  gr <- readRDS(range_files[i])
+  in_repeat <- overlapsAny(gr, repeat_gr, ignore.strand = TRUE)
+  repeat_rows[[i]] <- data.frame(motif = motif, n_hits = length(gr), n_in_repeat = sum(in_repeat), pct_in_repeat = mean(in_repeat) * 100)
+  print(sprintf("%-24s %9d hits, %5.1f%% in repeats", motif, length(gr), mean(in_repeat) * 100))
+}
+repeat_df <- do.call(rbind, repeat_rows) %>% left_join(motif_table %>% dplyr::select(motif, receptor, type, database), by = "motif")
+repeat_df$expected_pct <- expected_share * 100
+repeat_df$fold <- (repeat_df$pct_in_repeat / 100) / expected_share
+repeat_df$p_binomial <- mapply(function(k, n) binom.test(k, n, expected_share)$p.value, repeat_df$n_in_repeat, repeat_df$n_hits)
+repeat_df$p_BH <- p.adjust(repeat_df$p_binomial, "BH")
+write.csv(repeat_df, file.path(results_dir, "hits_in_repeats_vs_expected_42.csv"), row.names = FALSE)
+
+# the exact test is not informative with about 10^6 hits per motif, so the motifs are also compared with the expected share together
+wilcox.test(repeat_df$pct_in_repeat, mu = expected_share * 100)
+print(sprintf("Hits in repeats per motif: mean %.1f%% (range %.1f-%.1f), expected %.1f%%", mean(repeat_df$pct_in_repeat), min(repeat_df$pct_in_repeat), max(repeat_df$pct_in_repeat), expected_share * 100))
+```
+
+```{r repeat-plot}
+repeat_df$Motif_type_simple <- factor(ifelse(repeat_df$type == "heterodimer", "PPAR::RXR", repeat_df$type), levels = c("PPAR", "RXR", "PPAR::RXR"))
+repeat_df$motif_f <- factor(repeat_df$motif, levels = repeat_df$motif[order(repeat_df$pct_in_repeat)])
+repeat_plot <- ggplot(repeat_df, aes(motif_f, pct_in_repeat, fill = Motif_type_simple)) + geom_col() + geom_hline(yintercept = expected_share * 100, linetype = "dashed") +
+  scale_fill_manual(values = family_colors) + coord_flip() + theme_classic() + labs(x = NULL, y = "Hits in repeats (%)", fill = NULL,
+  caption = sprintf("Dashed line: repeat share of the scanned genome (%.1f%%)", expected_share * 100))
+repeat_plot
+ggsave(file.path(stat_dir, "repeat_share_vs_expected.pdf"), repeat_plot, width = 6, height = 8)
+```
+
+```{r repeat-gc-matched}
+# GC-matched expectation: the genome is divided in 500 bp windows, the repeat share per window GC content (2% bins) is calculated, and the
+# expected share of a motif is the mean over its hits of the repeat share of the GC bin of the window with the hit
+window_size <- 500L
+window_tables <- list()
+for (chromosome in standard_chromosomes){
+  sequence <- genome[[chromosome]]; chromosome_length <- length(sequence)
+  starts <- seq(1L, chromosome_length - window_size + 1L, by = window_size)
+  window_views <- Views(sequence, IRanges(starts, width = window_size))
+  base_counts <- letterFrequency(window_views, c("G", "C", "N"), as.prob = FALSE)
+  n_bases <- base_counts[, 3]; usable <- n_bases <= 0.1 * window_size
+  window_gc <- (base_counts[, 1] + base_counts[, 2]) / pmax(window_size - n_bases, 1)
+  repeat_coverage <- coverage(repeat_gr[seqnames(repeat_gr) == chromosome], width = chromosome_length)[[chromosome]]
+  repeat_bases <- as.numeric(sum(Views(repeat_coverage, IRanges(starts, width = window_size))))
+  window_tables[[chromosome]] <- data.table(chr = chromosome, window = seq_along(starts), gc_bin = round(window_gc / 0.02) * 0.02,
+                                            repeat_bp = repeat_bases, bp = window_size - n_bases, usable = usable)
+}
+window_table <- rbindlist(window_tables)
+share_by_gc <- window_table[usable == TRUE, .(share = sum(repeat_bp) / sum(bp), n = .N), by = gc_bin][order(gc_bin)]
+share_lookup <- setNames(share_by_gc$share, as.character(share_by_gc$gc_bin))
+
+gc_rows <- list()
+for (i in 1:length(range_files)){
+  motif <- sub("\\.rds$", "", basename(range_files[i]))
+  gr <- readRDS(range_files[i]); gr <- gr[as.character(seqnames(gr)) %in% standard_chromosomes]
+  hit_window <- ((start(gr) + end(gr)) %/% 2L - 1L) %/% window_size + 1L
+  hit_key <- data.table(chr = as.character(seqnames(gr)), window = hit_window, hit_index = seq_along(gr))
+  hit_info <- merge(hit_key, window_table[, .(chr, window, gc_bin, usable)], by = c("chr", "window"))
+  hit_info <- hit_info[usable == TRUE & !is.na(gc_bin)]
+  expected_gc <- mean(share_lookup[as.character(hit_info$gc_bin)], na.rm = TRUE)
+  observed <- mean(overlapsAny(gr[hit_info$hit_index], repeat_gr, ignore.strand = TRUE))
+  gc_rows[[i]] <- data.frame(motif = motif, observed_pct = observed * 100, expected_gc_matched_pct = expected_gc * 100, fold_gc_matched = observed / expected_gc)
+}
+gc_matched_df <- do.call(rbind, gc_rows)
+gc_matched_df <- repeat_df %>% dplyr::select(motif, type, receptor, database, fold) %>% dplyr::rename(fold_genome = fold) %>% left_join(gc_matched_df, by = "motif")
+write.csv(gc_matched_df, file.path(results_dir, "hits_in_repeats_gc_matched_42.csv"), row.names = FALSE)
+print(sprintf("Fold against the genome: mean %.2f; fold against the GC-matched expectation: mean %.2f (range %.2f-%.2f)",
+              mean(gc_matched_df$fold_genome), mean(gc_matched_df$fold_gc_matched), min(gc_matched_df$fold_gc_matched), max(gc_matched_df$fold_gc_matched)))
+```
+
+```{r repeat-boxplots}
+# hits in repeats by motif database, family and type (same style as the boxplots above)
+repeat_df$Motif_db <- factor(repeat_df$database, levels = c("HOCOMOCO", "JASPAR", "CIS-BP"))
+repeat_df$Motif_type <- factor(ifelse(grepl("::", repeat_df$receptor), "PPAR::RXR", repeat_df$receptor),
+                               levels = c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG", "PPAR::RXR"))
+repeats_n_database <- make_boxplot(repeat_df, "Motif_db", "n_in_repeat", database_colors, "Motif database", "FIMO hits in repeats (n)")
+repeats_pct_database <- make_boxplot(repeat_df, "Motif_db", "pct_in_repeat", database_colors, "Motif database", "Hits in repeats (%)")
+repeats_n_family <- make_boxplot(repeat_df, "Motif_type_simple", "n_in_repeat", family_colors, "Motif family", "FIMO hits in repeats (n)")
+repeats_pct_family <- make_boxplot(repeat_df, "Motif_type_simple", "pct_in_repeat", family_colors, "Motif family", "Hits in repeats (%)")
+repeats_n_type <- make_boxplot(repeat_df, "Motif_type", "n_in_repeat", type_colors, "Motif type", "FIMO hits in repeats (n)")
+repeats_pct_type <- make_boxplot(repeat_df, "Motif_type", "pct_in_repeat", type_colors, "Motif type", "Hits in repeats (%)")
+ggsave(file.path(stat_dir, "repeat_boxplot_panel.pdf"), repeats_n_database + repeats_pct_database + repeats_n_family + repeats_pct_family + plot_layout(ncol = 4), width = 16, height = 4)
+ggsave(file.path(stat_dir, "repeat_boxplot_panel_motif_type.pdf"), repeats_n_type + repeats_pct_type + plot_layout(ncol = 2), width = 16, height = 4)
+repeats_n_database + repeats_pct_database + repeats_n_family + repeats_pct_family + plot_layout(ncol = 4)
+```
+
+# Statistics table of the boxplots
+
+Kruskal-Wallis test for every grouping and measurement (epsilon squared as effect size, Benjamini-Hochberg over all tests),
+Dunn tests with Holm correction for the significant ones. The measurements are the number of hits, the motif width and the hits in repeats.
+
+```{r statistics-table}
+scatter_df <- scatter_df %>% left_join(repeat_df %>% dplyr::select(motif, n_in_repeat, pct_in_repeat), by = "motif")
+measures <- c(Hits = "N_amount", Width = "Mean_width", Hits_in_repeats_n = "n_in_repeat", Hits_in_repeats_pct = "pct_in_repeat")
+groupings <- c("Motif_type_simple", "Motif_db", "Motif_type")
+kruskal_rows <- list()
+for (grouping in groupings){
+  for (measure_name in names(measures)){
+    test_df <- data.frame(y = scatter_df[[measures[[measure_name]]]], g = droplevels(scatter_df[[grouping]]))
+    kw <- kruskal.test(y ~ g, test_df)
+    n_groups <- nlevels(test_df$g); n_total <- nrow(test_df)
+    kruskal_rows[[length(kruskal_rows) + 1]] <- data.frame(grouping = grouping, measure = measure_name, n_groups = n_groups,
+                                                           H = unname(kw$statistic), p = kw$p.value,
+                                                           epsilon2 = unname((kw$statistic - n_groups + 1) / (n_total - n_groups)))
+  }
+}
+kruskal_table <- do.call(rbind, kruskal_rows)
+kruskal_table$p_BH <- p.adjust(kruskal_table$p, "BH")
+kruskal_table$significant_BH <- kruskal_table$p_BH < 0.05
+write.csv(kruskal_table, file.path(stat_dir, "boxplot_statistics_42.csv"), row.names = FALSE)
+print(kruskal_table, digits = 3)
+
+# Dunn tests with Holm correction for the significant comparisons
+posthoc_list <- list()
+for (i in which(kruskal_table$significant_BH)){
+  test_df <- data.frame(y = scatter_df[[measures[[kruskal_table$measure[i]]]]], g = droplevels(scatter_df[[kruskal_table$grouping[i]]]))
+  dunn <- as.data.frame(dunn_test(test_df, y ~ g, p.adjust.method = "holm"))
+  dunn$grouping <- kruskal_table$grouping[i]; dunn$measure <- kruskal_table$measure[i]
+  posthoc_list[[length(posthoc_list) + 1]] <- dunn
+}
+if (length(posthoc_list) > 0){
+  posthoc_table <- do.call(rbind, posthoc_list)
+  write.csv(posthoc_table, file.path(stat_dir, "boxplot_posthoc_dunn_holm_42.csv"), row.names = FALSE)
+  print(posthoc_table, digits = 3)
+}
+```
+
+# Session info
+
+```{r session-info}
+sessionInfo()
+```

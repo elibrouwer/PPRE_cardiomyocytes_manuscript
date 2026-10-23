@@ -1,0 +1,344 @@
+---
+title: "FIMO Motif Analysis with ChIPseeker (42 motifs)"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+---
+
+This file is used to analyse the FIMO files of the 42 human-source PPAR/RXR motifs, for objective 1. In this file the
+FIMO hits are annotated with ChIPseeker, the overlap between the motifs is calculated (Jaccard heatmap, Figure 1D) and the hits are
+overlapped with the differential H3K27ac regions of two cardiomyopathy datasets (HCM and PLN).
+
+The 42 motifs give about 45 million hits (p <= 1e-4). That does not fit in one GRanges object, so the FIMO files are
+processed one motif at a time: the ranges of every motif are saved (`hit_ranges_rds`) and used again for the overlap
+heatmap. ChIPseeker annotates every hit independent of the other hits, so only the hits close to a TSS are given to
+ChIPseeker; this gives the same "Promoter" rows as annotating all hits.
+
+```{r setup, include=FALSE}
+#load in libraries
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(pacman)
+p_load(data.table, tidyr, ChIPseeker, dplyr, org.Hs.eg.db, TxDb.Hsapiens.UCSC.hg38.knownGene, gt, writexl, readxl, pheatmap, grid, stringr,
+       GenomicRanges, GenomeInfoDb, rtracklayer, BSgenome.Hsapiens.UCSC.hg38, ggplot2, here)
+source(here("paths.R"))
+```
+
+# Data Input
+
+```{r load-data}
+# All paths are set in paths.R. The FIMO output has one folder per batch of four motifs, each with a fimo.tsv file.
+fimo_file_paths <- list.files(fimo_dir, pattern = "fimo.tsv", recursive = TRUE, full.names = TRUE)
+dir.create(hit_ranges_dir, showWarnings = FALSE, recursive = TRUE)
+
+# For a test run on one or two batches fill in the batch folders (for example c("41_42")), NULL runs all batches.
+# The environment variable PPRE_RUN_BATCHES (for example "41_42") does the same.
+run_batches <- NULL
+if (nzchar(Sys.getenv("PPRE_RUN_BATCHES"))) run_batches <- strsplit(Sys.getenv("PPRE_RUN_BATCHES"), ",")[[1]]
+if (!is.null(run_batches)) fimo_file_paths <- fimo_file_paths[basename(dirname(fimo_file_paths)) %in% run_batches]
+print(paste0("Fimo files: ", length(fimo_file_paths)))
+
+txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene
+motif_table <- read.csv(motif_table)          # receptor, family (PPAR, RXR, heterodimer) and database of the 42 motifs
+```
+
+# Motif groups
+
+The motif type is used for the colours and the order of the heatmap: the heterodimer models are full-site motifs, the
+other models are half-site motifs of one receptor.
+
+```{r motif-groups}
+motif_groups <- data.frame(Motif = motif_table$motif, stringsAsFactors = FALSE)
+motif_groups$Motif_type <- ifelse(motif_table$type == "heterodimer", paste0("Full-", motif_table$receptor), paste0("Half-", motif_table$receptor))
+motif_groups$Motif_db <- motif_table$database
+rownames(motif_groups) <- motif_groups$Motif
+table(motif_groups$Motif_type)
+```
+
+# Annotate Motifs with ChIPseeker
+
+The motifs are loaded in in a GRanges object, one motif at a time.
+
+```{r annotate-fimo, verbose = FALSE, message = FALSE}
+# Only hits within 3.1 kb upstream and 1.1 kb downstream of a TSS (a small margin around the ChIPseeker window)
+# are given to ChIPseeker
+promoter_zone <- reduce(suppressWarnings(trim(promoters(txdb, upstream = 3100, downstream = 1100))), ignore.strand = TRUE)
+promoter_zone <- keepStandardChromosomes(promoter_zone, pruning.mode = "coarse")
+
+# Function to process and annotate one FIMO file (reads the file, annotates every motif in it)
+fimo_analyzer <- function(fimo_file_path, txdb){
+  fimo_file <- fread(fimo_file_path, sep = "\t", header = TRUE, fill = TRUE, colClasses = "character",
+                     select = c("motif_id", "sequence_name", "start", "stop", "strand", "score", "p-value", "q-value", "matched_sequence"))
+  # fimo.tsv ends with comment lines that fread does not skip
+  fimo_file <- fimo_file[!is.na(start) & start != "" & !startsWith(motif_id, "#")]
+  fimo_file[, `:=`(start = as.integer(start), stop = as.integer(stop), score = as.numeric(score),
+                   pvalue = as.numeric(`p-value`), qvalue = as.numeric(`q-value`))]
+  summary_list <- list()
+
+  for (motif in unique(fimo_file$motif_id)){
+    fimo_motif <- fimo_file[motif_id == motif]
+    gr_current <- GRanges(seqnames = fimo_motif$sequence_name, ranges = IRanges(start = fimo_motif$start, end = fimo_motif$stop),
+                          strand = fimo_motif$strand, score = fimo_motif$score, pvalue = fimo_motif$pvalue,
+                          qvalue = fimo_motif$qvalue, motif_id = fimo_motif$motif_id, motif_seq = fimo_motif$matched_sequence)
+    suppressWarnings(seqlevelsStyle(gr_current) <- "UCSC")
+    gr_current <- keepStandardChromosomes(gr_current, pruning.mode = "coarse")
+    saveRDS(granges(gr_current, use.mcols = FALSE), file.path(hit_ranges_dir, paste0(motif, ".rds")))   # ranges only, used for the overlap heatmap
+
+    #ChIPseeker, specify the search window 3kb up and 1kb down, sameStrand = TRUE
+    near_tss <- gr_current[overlapsAny(gr_current, promoter_zone, ignore.strand = TRUE)]
+    peaks <- annotatePeak(near_tss, tssRegion = c(-3000, 1000), TxDb = txdb, annoDb = "org.Hs.eg.db", sameStrand = TRUE, verbose = FALSE)
+    peaks_df <- as.data.frame(peaks)
+    nearby_peaks <- peaks_df[grepl("Promoter", peaks_df$annotation), ] #only keep the genes that are in the promoter
+    write.table(nearby_peaks, file.path(chipseeker_dir, paste0(motif, ".txt")), sep = " ")
+
+    #Generate Fimo and chipseeker summary results, per motif
+    summary_list[[motif]] <- data.frame(
+      N_amount = length(gr_current),                    # hits on the standard chromosomes
+      Min_pvalue = min(gr_current$pvalue),
+      Mean_width = mean(width(gr_current)),
+      Motif_name = motif,
+      Sequence = gr_current$motif_seq[1],
+      N_amount_genes = nrow(nearby_peaks),
+      Mean_dist_tss = mean(nearby_peaks$distanceToTSS))
+    print(paste0(motif, ": ", format(length(gr_current), big.mark = ","), " hits, ", format(nrow(nearby_peaks), big.mark = ","), " promoter hits"))
+  }
+  return(summary_list)
+}
+
+# Run annotation
+motif_summary_list <- list()
+for (i in 1:length(fimo_file_paths)){
+  print(paste0("Fimo file: ", i, " / ", length(fimo_file_paths)))
+  motif_summary_list <- c(motif_summary_list, fimo_analyzer(fimo_file_paths[i], txdb))
+  gc(verbose = FALSE)
+}
+print("The ranges of every motif are saved in hit_ranges_dir, the promoter annotation in chipseeker_dir")
+```
+
+# Summary Table of FIMO and ChIPseeker results
+
+```{r summary-table}
+motif_summary_df <- do.call(rbind, motif_summary_list)
+rownames(motif_summary_df) <- motif_summary_df$Motif_name
+
+#Combined table with both chipseeker and FIMO results summary
+FIMO_chipseeker_results <- motif_summary_df %>%
+  left_join(motif_groups, by = c("Motif_name" = "Motif")) %>%
+  mutate(Motif_gene = str_remove(Motif_type, "^(Half-|Full-)")) %>%
+  dplyr::select(Motif_gene, Motif_name, N_amount, N_amount_genes, Mean_dist_tss, Mean_width) %>%
+  gt(rowname_col = "Motif_name") %>%
+  cols_label(
+    Motif_gene = "Motif gene",
+    N_amount = "Peaks",
+    Mean_width = "Mean Width",
+    N_amount_genes = "Amount of genes",
+    Mean_dist_tss = "Average to TSS"
+  ) %>%
+  grand_summary_rows(
+    columns = c(N_amount, Mean_width, N_amount_genes, Mean_dist_tss),
+    fns = list(
+      "Mean (SD)" = ~ sprintf("%.1f (%.1f)", mean(., na.rm = TRUE), sd(., na.rm = TRUE))
+      )
+  ) %>%
+  fmt_number(columns = c("N_amount", "Mean_width", "N_amount_genes", "Mean_dist_tss"), decimals = 0)
+FIMO_chipseeker_results
+
+write.csv(motif_summary_df, file.path(results_dir, "motif_summary_chipseeker_42.csv"), row.names = FALSE)
+print(paste0("Motifs: ", nrow(motif_summary_df), ", hits: ", format(sum(motif_summary_df$N_amount), big.mark = ","),
+             ", promoter hits: ", format(sum(motif_summary_df$N_amount_genes), big.mark = ",")))
+```
+
+```{r write-table-xlsx}
+display_df_num <-
+  motif_summary_df %>%
+  left_join(motif_groups, by = c("Motif_name" = "Motif")) %>%
+  mutate(Motif_gene = str_remove(Motif_type, "^(Half-|Full-)")) %>%
+  transmute(
+    `Motif name`      = Motif_name,
+    `Motif gene`      = Motif_gene,
+    `Peaks`           = as.numeric(N_amount),
+    `Amount of genes` = as.numeric(N_amount_genes),
+    `Average to TSS`  = as.numeric(Mean_dist_tss),
+    `Mean Width`      = as.numeric(Mean_width)
+  )
+
+# Compute mean(SD) on numeric columns
+ms <- function(x) sprintf("%.1f (%.1f)", mean(x, na.rm = TRUE), sd(x, na.rm = TRUE))
+sum_row <- tibble(
+  `Motif name`      = "Mean (SD)",
+  `Motif gene`      = "—",
+  `Peaks`           = ms(display_df_num$`Peaks`),
+  `Amount of genes` = ms(display_df_num$`Amount of genes`),
+  `Average to TSS`  = ms(display_df_num$`Average to TSS`),
+  `Mean Width`      = ms(display_df_num$`Mean Width`)
+)
+
+fmt_int <- function(x) formatC(x, format = "d", big.mark = ",")
+fmt_1   <- function(x) formatC(x, format = "f", digits = 1)
+
+display_df_chr <- display_df_num %>%
+  mutate(
+    `Peaks`           = fmt_int(`Peaks`),
+    `Amount of genes` = fmt_int(`Amount of genes`),
+    `Average to TSS`  = paste0(ifelse(`Average to TSS` < 0, "−", ""), fmt_1(abs(`Average to TSS`))),
+    `Mean Width`      = fmt_1(`Mean Width`)
+  )
+
+display_df_sum <- bind_rows(display_df_chr, sum_row)
+write_xlsx(list("PPRE table" = display_df_sum), path = file.path(results_dir, "motif_results_42.xlsx"))
+```
+
+# Motif Overlap
+
+For every pair of motifs the overlap is calculated in two ways: the percentage of the hits of the first motif that
+overlaps a hit of the second motif (at least 5 nucleotides, not symmetric) and the Jaccard index on base pairs
+(symmetric). Both matrices are saved (Supplementary Table S2); the Jaccard matrix is shown as a heatmap.
+
+```{r overlap-matrices}
+#this function calculates the overlap
+get_overlap_percent <- function(gr1, gr2, minoverlap) {
+  hits <- findOverlaps(gr1, gr2, minoverlap = minoverlap)
+  unique_queries <- length(unique(queryHits(hits)))
+  # % of gr1 that overlaps gr2
+  percent <- (unique_queries / length(gr1)) * 100
+  return(percent)
+}
+
+# Base-pair Jaccard function
+get_jaccard_percent <- function(gr1_reduced, gr2_reduced) {
+  # Shared genomic sequence
+  intersection_bp <- sum(width(intersect(gr1_reduced, gr2_reduced)))
+  # Total genomic sequence covered by either motif
+  union_bp <- sum(width(reduce(c(gr1_reduced, gr2_reduced))))
+  if (union_bp == 0) return(NA_real_)
+  return(intersection_bp / union_bp * 100)
+}
+
+range_files <- list.files(hit_ranges_dir, pattern = "\\.rds$", full.names = TRUE)
+granges_list <- lapply(range_files, readRDS)
+motif_names <- sub("\\.rds$", "", basename(range_files))
+names(granges_list) <- motif_names
+n <- length(granges_list)
+granges_reduced <- lapply(granges_list, reduce)        # merge overlapping ranges within each motif first
+
+overlap_matrix <- matrix(100, nrow = n, ncol = n, dimnames = list(motif_names, motif_names))   #when the pair of the motif combinations is the same, a value of 100 is given
+jaccard_matrix <- matrix(100, nrow = n, ncol = n, dimnames = list(motif_names, motif_names))
+for (i in 1:n) {
+  print(paste0("Motif: ", i, " / ", n))
+  for (j in 1:n) {
+    if (i != j) overlap_matrix[i, j] <- get_overlap_percent(granges_list[[i]], granges_list[[j]], minoverlap = 5)
+    if (j > i) {
+      jaccard_matrix[i, j] <- get_jaccard_percent(granges_reduced[[i]], granges_reduced[[j]])
+      jaccard_matrix[j, i] <- jaccard_matrix[i, j]               # Jaccard is symmetric
+    }
+  }
+}
+write.csv(round(overlap_matrix, 2), file.path(results_dir, "motif_overlap_percent_42.csv"))
+write.csv(round(jaccard_matrix, 2), file.path(results_dir, "motif_jaccard_percent_42.csv"))
+
+off_diagonal <- !diag(n)
+print(sprintf("Overlap (percent of hits): mean %.1f, median %.1f, maximum %.1f", mean(overlap_matrix[off_diagonal]), median(overlap_matrix[off_diagonal]), max(overlap_matrix[off_diagonal])))
+print(sprintf("Jaccard (base pairs): mean %.1f, median %.1f, maximum %.1f", mean(jaccard_matrix[upper.tri(jaccard_matrix)]), median(jaccard_matrix[upper.tri(jaccard_matrix)]), max(jaccard_matrix[upper.tri(jaccard_matrix)])))
+```
+
+```{r motif-jaccard-heatmap}
+# Order of the motifs: motif type, database, name
+motif_type_order <- c("Full-PPARA::RXRA", "Full-PPARG::RXRA", "Half-PPARA", "Half-PPARD", "Half-PPARG", "Half-RXRA", "Half-RXRB", "Half-RXRG")
+motif_groups_heatmap <- motif_groups[rownames(jaccard_matrix), ]
+motif_groups_heatmap$Motif_type <- factor(motif_groups_heatmap$Motif_type, levels = motif_type_order)
+motif_groups_heatmap$Motif_db <- factor(motif_groups_heatmap$Motif_db, levels = c("HOCOMOCO", "JASPAR", "CIS-BP"))
+ordered_motifs <- motif_groups_heatmap %>% arrange(Motif_type, Motif_db, Motif) %>% pull(Motif)
+
+# Reorder matrix and annotations, keep only the lower triangle (every pair once)
+mat <- round(jaccard_matrix[ordered_motifs, ordered_motifs], 1)
+mat[upper.tri(mat, diag = FALSE)] <- NA
+annotation_df <- motif_groups_heatmap[ordered_motifs, c("Motif_db", "Motif_type"), drop = FALSE]
+colnames(annotation_df) <- c("Motif database", "Motif type")
+
+annotation_colors <- list(
+  `Motif database` = c("HOCOMOCO" = "#4C78A8", "JASPAR" = "#6CC24A", "CIS-BP" = "#E4A11B"),
+  `Motif type` = c("Full-PPARA::RXRA" = "#F28E7F", "Full-PPARG::RXRA" = "#C94C62",
+                   "Half-PPARA" = "#D6B82C", "Half-PPARD" = "#8FAF3C", "Half-PPARG" = "#D98F39",
+                   "Half-RXRA" = "#3DB7C4", "Half-RXRB" = "#377EB8", "Half-RXRG" = "#59C3A5"))
+heatmap_colors <- colorRampPalette(c("#3B6FB6", "#A7CFE3", "#F7F7D4", "#F6B26B", "#D73027"))(100)
+
+heatmap_plot <- pheatmap(mat, cluster_rows = FALSE, cluster_cols = FALSE,
+                         annotation_row = annotation_df, annotation_col = annotation_df, annotation_colors = annotation_colors,
+                         color = heatmap_colors, breaks = seq(0, 100, length.out = 101), na_col = "white", border_color = NA,
+                         fontsize = 8, fontsize_row = 7, fontsize_col = 7, angle_col = 90,
+                         main = "Pairwise motif-hit Jaccard overlap (%)", silent = TRUE)
+
+pdf(file = file.path(results_dir, "motif_jaccard_overlap_triangular.pdf"), width = 12, height = 10, useDingbats = FALSE)
+grid.newpage()
+grid.draw(heatmap_plot$gtable)
+dev.off()
+
+grid.newpage()
+grid.draw(heatmap_plot$gtable)
+```
+
+# Genome coverage of the PPRE hits
+
+```{r genome-coverage}
+all_hits <- do.call(c, unname(lapply(granges_list, function(gr){ strand(gr) <- "*"; gr })))
+merged_regions <- reduce(all_hits)
+standard_lengths <- seqlengths(BSgenome.Hsapiens.UCSC.hg38)[paste0("chr", c(1:22, "X", "Y"))]
+print(sprintf("Hits %s | merged regions %s | covered bp %s | coverage %.2f%% of the genome | median region width %d bp",
+              format(length(all_hits), big.mark = ","), format(length(merged_regions), big.mark = ","),
+              format(sum(as.numeric(width(merged_regions))), big.mark = ","),
+              sum(as.numeric(width(merged_regions))) / sum(as.numeric(standard_lengths)) * 100, median(width(merged_regions))))
+rm(all_hits, merged_regions)
+```
+
+# Overlap with differential H3K27ac regions
+
+Two published sets of differentially acetylated regions in cardiomyopathy: HCM (MYBPC3 variants) and ACM/DCM
+(PLN variant). The regions are in hg19 and are lifted to hg38.
+
+```{r overlap-regions}
+HCM <- read_xlsx(file.path(h3k27ac_dir, "HCM_differentially_regions.xlsx"), sheet = "Supplementary Table 2A")
+PLN <- read_xlsx(file.path(h3k27ac_dir, "PLN_differentially_regions.xlsx"), skip = 1)
+column_index <- function(d, pattern) grep(pattern, names(d))[1]                  # the column names carry footnote symbols
+PLN <- PLN[!is.na(PLN[[column_index(PLN, "^Region start")]]), ]
+gr_hcm <- GRanges(HCM[["Chromosome number"]], IRanges(as.integer(HCM[["Region start"]]), as.integer(HCM[["Region end"]])))
+gr_pln <- GRanges(PLN[[column_index(PLN, "^Chromosome")]], IRanges(as.integer(PLN[[column_index(PLN, "^Region start")]]), as.integer(PLN[[column_index(PLN, "^Region end")]])))
+chain <- import.chain(file.path(h3k27ac_dir, "hg19ToHg38.over.chain"))
+gr_hcm <- unlist(liftOver(gr_hcm, chain))
+gr_pln <- unlist(liftOver(gr_pln, chain))
+print(paste0("H3K27ac regions after liftOver: HCM ", length(gr_hcm), ", PLN ", length(gr_pln)))
+
+overlap_list <- list()
+for (i in 1:n){
+  overlap_hcm <- findOverlaps(gr_hcm, granges_list[[i]], ignore.strand = TRUE, minoverlap = 1)
+  overlap_pln <- findOverlaps(gr_pln, granges_list[[i]], ignore.strand = TRUE, minoverlap = 1)
+  overlap_list[[i]] <- data.frame(motif_id = motif_names[i], total_hits = length(granges_list[[i]]),
+                                  overlap_hcm = length(queryHits(overlap_hcm)), overlap_pln = length(queryHits(overlap_pln)),
+                                  regions_hcm_hit = length(unique(queryHits(overlap_hcm))), regions_pln_hit = length(unique(queryHits(overlap_pln))),
+                                  regions_hcm_total = length(gr_hcm), regions_pln_total = length(gr_pln))
+}
+overlap_df <- do.call(rbind, overlap_list)
+overlap_df <- overlap_df %>% mutate(pct_hcm = regions_hcm_hit / regions_hcm_total * 100, pct_pln = regions_pln_hit / regions_pln_total * 100)
+write.csv(overlap_df, file.path(results_dir, "H3K27ac_overlap_percent_42.csv"), row.names = FALSE)
+print(sprintf("Regions with at least one hit of a motif: HCM %.1f%% (SD %.1f), PLN %.1f%% (SD %.1f)",
+              mean(overlap_df$pct_hcm), sd(overlap_df$pct_hcm), mean(overlap_df$pct_pln), sd(overlap_df$pct_pln)))
+
+overlap_long <- overlap_df %>% pivot_longer(c(total_hits, overlap_hcm, overlap_pln))
+ggplot(overlap_long, aes(motif_id, value, fill = name)) + geom_bar(stat = "identity", position = "stack") + theme_bw() +
+  scale_y_continuous(expand = c(0, 0)) +
+  scale_fill_manual(values = c(total_hits = "#4A90E2", overlap_pln = "#50E3C2", overlap_hcm = "#D0021B"),
+                    labels = c(total_hits = "Total Hits", overlap_pln = "Overlap PLN", overlap_hcm = "Overlap HCM")) +
+  theme(panel.border = element_blank(), panel.grid = element_blank(), axis.line = element_line(colour = "black"),
+        axis.text.x = element_text(angle = 45, hjust = 1), legend.title = element_blank()) +
+  labs(x = "Motif ID", y = "Amount of FIMO peaks")
+ggsave(file.path(results_dir, "H3K27ac_overlap_stackplot_42.pdf"), width = 12, height = 4)
+```
+
+# Session info
+
+```{r session-info}
+sessionInfo()
+```

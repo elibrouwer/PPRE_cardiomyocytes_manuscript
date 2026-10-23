@@ -1,9 +1,0 @@
-,coef,p,approx_pct_CPM_change,cluster,p_adj
-"C(leiden_final, Treatment(reference='0'))[T.1]",0.0009200304293097183,0.9051383593994552,0.06379198825028354,1,0.9051383593994552
-"C(leiden_final, Treatment(reference='0'))[T.2]",0.004426997498763381,0.5639402912867875,0.30732736867364885,2,0.7519203883823833
-"C(leiden_final, Treatment(reference='0'))[T.3]",0.06337127730750565,1.153635966830001e-16,4.490463428414637,3,4.614543867320004e-16
-"C(leiden_final, Treatment(reference='0'))[T.4]",0.05643680215850089,8.800032941736729e-14,3.9894234406833817,4,2.3466754511297943e-13
-"C(leiden_final, Treatment(reference='0'))[T.5]",0.1386113234258698,1.770950381886553e-33,10.084497941910332,5,1.4167603055092424e-32
-"C(disease, Treatment(reference='normal'))[T.non-compaction cardiomyopathy]",-0.028808347173526067,0.7228488568865216,-1.977037605894627,non-compaction cardiomyopathy,0.8261129792988818
-"C(disease, Treatment(reference='normal'))[T.dilated cardiomyopathy]",0.030556636751888785,0.16439852971784807,2.1406140042558697,dilated cardiomyopathy,0.32879705943569615
-"C(disease, Treatment(reference='normal'))[T.arrhythmogenic right ventricular cardiomyopathy]",0.03528871203748014,0.31577650677584157,2.4761877794486464,arrhythmogenic right ventricular cardiomyopathy,0.5052424108413465
