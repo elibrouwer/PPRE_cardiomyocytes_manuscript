@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-10-24 10:05]
+[RUNNING, last update 2026-10-24 10:45]
 started 2026-10-24 09:36; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked.bed (md5 d8e7a9dc8767a66620f2ef3b37e2aa97); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -14,4 +14,6 @@ OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (2s)
 OK    F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type (313s)
 OK    F07_depth_correction.pdf: depth-corrected score (39s)
 OK    F08_ncounts_confound.pdf: n_counts confound (126s)
-elapsed 29.4 min
+pushed to GitHub: atlas figures F01-F08 (attempt 3)
+OK    F09_cluster_characterisation.pdf: cluster characterisation (2241s)
+elapsed 69.1 min
