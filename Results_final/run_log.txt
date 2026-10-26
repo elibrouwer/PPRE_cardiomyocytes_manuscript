@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-10-26 12:09]
+[RUNNING, last update 2026-10-26 12:10]
 started 2026-10-26 10:38; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked.bed (md5 d8e7a9dc8767a66620f2ef3b37e2aa97); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -68,4 +68,7 @@ Traceback (most recent call last):
                            ^^^^^^^^^^^
 SystemError: CPUDispatcher(<function nn_descent at 0x00000138C4B79620>) returned a result with an exception set
 
-elapsed 91.2 min
+pushed to GitHub: re-clustering robustness
+OK    random gene-set control (selection-aware) (62s)
+OK    F16_random_geneset_control.pdf: random gene-set control (0s)
+elapsed 92.3 min
