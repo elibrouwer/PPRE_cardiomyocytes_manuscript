@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-10-26 13:57]
+[FINISHED]
 started 2026-10-26 12:31; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitecount_ranked_R.bed (md5 936639cc213a41583f1ae2fd29700b8e); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -75,4 +75,5 @@ Traceback (most recent call last):
     raise ValueError(
 ValueError: The truth value of a Series is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all().
 
+pushed to GitHub: random gene-set control
 elapsed 85.8 min

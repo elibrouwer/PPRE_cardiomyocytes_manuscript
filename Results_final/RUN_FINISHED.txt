@@ -1,2 +1,3 @@
-finished 2026-10-26 12:18; failed steps: 1
-FAIL  0. top-2,000 gene list
+finished 2026-10-26 13:57; failed steps: 2
+FAIL  F12_substate_gene_de.pdf: per-gene DE
+FAIL  random gene-set control (selection-aware)
