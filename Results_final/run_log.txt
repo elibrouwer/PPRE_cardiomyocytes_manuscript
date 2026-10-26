@@ -1,3 +1,32 @@
-[RUNNING, last update 2026-10-26 12:12]
+[FINISHED]
+started 2026-10-26 12:14; python 3.11.14, scanpy 1.11.5
+gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked_R.bed (md5 missing); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
+FAIL  0. top-2,000 gene list
+Traceback (most recent call last):
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_13736\161087671.py", line 13, in step
+    r = fn(); self.log.append(f"OK    {name} ({time.time() - t:.0f}s)"); print(self.log[-1]); return r
+        ^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_13736\161087671.py", line 145, in <lambda>
+    ppre = self.step("0. top-2,000 gene list", lambda: P.load_top_ppre_genes(cfg))
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\vcm_pseudobulk_pipeline.py", line 313, in load_top_ppre_genes
+    bed = pd.read_csv(cfg.ppre_bed_path, sep="\t", comment="#", header=0)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\pandas\io\parsers\readers.py", line 1026, in read_csv
+    return _read(filepath_or_buffer, kwds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\pandas\io\parsers\readers.py", line 620, in _read
+    parser = TextFileReader(filepath_or_buffer, **kwds)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\pandas\io\parsers\readers.py", line 1620, in __init__
+    self._engine = self._make_engine(f, self.engine)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\pandas\io\parsers\readers.py", line 1880, in _make_engine
+    self.handles = get_handle(
+                   ^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\pandas\io\common.py", line 873, in get_handle
+    handle = open(
+             ^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Eli.Brouwer\\PPRE_cardiomyocytes_manuscript\\v3_gene_lists\\PPRE_sitecount_ranked_R.bed'
 
 elapsed 0.0 min
