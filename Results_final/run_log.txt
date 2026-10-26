@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-10-26 13:32]
+[RUNNING, last update 2026-10-26 13:38]
 started 2026-10-26 12:31; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitecount_ranked_R.bed (md5 936639cc213a41583f1ae2fd29700b8e); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -16,4 +16,35 @@ OK    F07_depth_correction.pdf: depth-corrected score (34s)
 OK    F08_ncounts_confound.pdf: n_counts confound (154s)
 pushed to GitHub: atlas figures F01-F08 (attempt 5)
 OK    F09_cluster_characterisation.pdf: cluster characterisation (1971s)
-elapsed 61.6 min
+pushed to GitHub: cluster characterisation (attempt 4)
+OK    F10_pseudobulk_results.pdf: pseudobulk statistics (14s)
+FAIL  F12_substate_gene_de.pdf: per-gene DE
+Traceback (most recent call last):
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_4396\161087671.py", line 13, in step
+    r = fn(); self.log.append(f"OK    {name} ({time.time() - t:.0f}s)"); print(self.log[-1]); return r
+        ^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_4396\161087671.py", line 20, in run
+    with PdfPages(self.figdir / fname) as pdf: return fn(pdf)
+                                                      ^^^^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_4396\161087671.py", line 202, in <lambda>
+    de = self.figure("F12_substate_gene_de.pdf", "per-gene DE", lambda pdf: P.run_ppre_gene_level_de(raw, ppre, cfg, KEY, target, ref, pdf=pdf))
+                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\vcm_pseudobulk_pipeline.py", line 1522, in run_ppre_gene_level_de
+    de_df["padj"] = multipletests(de_df["p_raw"], method="fdr_bh")[1]
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\statsmodels\stats\multitest.py", line 152, in multipletests
+    sortind = np.argsort(pvals)
+              ^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\numpy\_core\fromnumeric.py", line 1242, in argsort
+    return _wrapfunc(
+           ^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\numpy\_core\fromnumeric.py", line 57, in _wrapfunc
+    return bound(*args, **kwds)
+           ^^^^^^^^^^^^^^^^^^^^
+ValueError: The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()
+
+OK    signature genes (6s)
+OK    F13_substate_signature_heatmap.pdf: signature heatmap (17s)
+OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (6s)
+OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (0s)
+elapsed 66.9 min
