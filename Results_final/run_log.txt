@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-10-26 13:56]
+[RUNNING, last update 2026-10-26 13:57]
 started 2026-10-26 12:31; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitecount_ranked_R.bed (md5 936639cc213a41583f1ae2fd29700b8e); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -53,4 +53,26 @@ OK    re-clustering n_neighbors=15 (124s)
 OK    re-clustering n_neighbors=20 (153s)
 OK    re-clustering n_neighbors=30 (233s)
 OK    re-clustering n_neighbors=50 (410s)
-elapsed 84.7 min
+pushed to GitHub: re-clustering robustness (attempt 2)
+FAIL  random gene-set control (selection-aware)
+Traceback (most recent call last):
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_4396\161087671.py", line 13, in step
+    r = fn(); self.log.append(f"OK    {name} ({time.time() - t:.0f}s)"); print(self.log[-1]); return r
+        ^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_4396\161087671.py", line 220, in <lambda>
+    plot = self.step("random gene-set control (selection-aware)", lambda: self.random_control(raw, ppre, res, a.random_draws))
+                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_4396\161087671.py", line 57, in random_control
+    obs_per_dec = dec[obs_set].value_counts().to_dict(); rest_by_dec = {d: [g for g in rest if dec[g] == d] for d in obs_per_dec}
+                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_4396\161087671.py", line 57, in <dictcomp>
+    obs_per_dec = dec[obs_set].value_counts().to_dict(); rest_by_dec = {d: [g for g in rest if dec[g] == d] for d in obs_per_dec}
+                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_4396\161087671.py", line 57, in <listcomp>
+    obs_per_dec = dec[obs_set].value_counts().to_dict(); rest_by_dec = {d: [g for g in rest if dec[g] == d] for d in obs_per_dec}
+                                                                                               ^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\pandas\core\generic.py", line 1580, in __nonzero__
+    raise ValueError(
+ValueError: The truth value of a Series is ambiguous. Use a.empty, a.bool(), a.item(), a.any() or a.all().
+
+elapsed 85.8 min
