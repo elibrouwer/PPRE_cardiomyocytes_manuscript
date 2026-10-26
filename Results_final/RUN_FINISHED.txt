@@ -1,2 +1,2 @@
-finished 2026-10-26 12:08; failed steps: 1
-FAIL  F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type
+finished 2026-10-26 12:11; failed steps: 1
+FAIL  re-clustering n_neighbors=50
