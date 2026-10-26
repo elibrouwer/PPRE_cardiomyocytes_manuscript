@@ -1,26 +1,77 @@
-[RUNNING, last update 2026-10-26 11:55]
-started 2026-10-26 10:38; python 3.11.14, scanpy 1.11.5
+[RUNNING, last update 2026-10-26 12:04]
+started 2026-10-26 10:41; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked.bed (md5 d8e7a9dc8767a66620f2ef3b37e2aa97); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
 top 2000 genes, md5 of the sorted list 9af5d8ce8b2a90a4f73b0549902dbe16
-OK    1. load clustered cardiomyocytes (178s)
+OK    1. load clustered cardiomyocytes (12s)
 clustering reused from C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\Results\vcm_clustered.h5ad
 OK    1b. raw counts with cluster labels (11s)
-OK    F01_celltype_composition.pdf: composition (60s)
-OK    F02_marker_gene_umaps.pdf: marker UMAPs (529s)
-OK    F03_marker_module_score.pdf: marker module score (346s)
-OK    F04_cppre_cm_overlap.pdf: cPPRE-RG / CM overlap (158s)
-OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (1s)
-OK    F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type (352s)
-OK    F07_depth_correction.pdf: depth-corrected score (76s)
-OK    F08_ncounts_confound.pdf: n_counts confound (212s)
-pushed to GitHub: atlas figures F01-F08 (attempt 5)
-OK    F09_cluster_characterisation.pdf: cluster characterisation (2160s)
-pushed to GitHub: cluster characterisation (attempt 2)
-OK    F10_pseudobulk_results.pdf: pseudobulk statistics (15s)
-OK    F12_substate_gene_de.pdf: per-gene DE (11s)
-OK    signature genes (6s)
-OK    F13_substate_signature_heatmap.pdf: signature heatmap (17s)
-OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (6s)
-OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (0s)
-elapsed 76.6 min
+OK    F01_celltype_composition.pdf: composition (21s)
+OK    F02_marker_gene_umaps.pdf: marker UMAPs (530s)
+OK    F03_marker_module_score.pdf: marker module score (349s)
+OK    F04_cppre_cm_overlap.pdf: cPPRE-RG / CM overlap (147s)
+OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (2s)
+FAIL  F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type
+Traceback (most recent call last):
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_10428\161087671.py", line 13, in step
+    r = fn(); self.log.append(f"OK    {name} ({time.time() - t:.0f}s)"); print(self.log[-1]); return r
+        ^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_10428\161087671.py", line 20, in run
+    with PdfPages(self.figdir / fname) as pdf: return fn(pdf)
+                                                      ^^^^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_10428\161087671.py", line 174, in <lambda>
+    self.figure("F06_top2000_module_by_celltype.pdf", "top-2,000 module by cell type", lambda pdf: P.plot_top_ppre_module_by_celltype(cfg, ppre, pdf))
+                                                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\vcm_pseudobulk_pipeline.py", line 610, in plot_top_ppre_module_by_celltype
+    full_atlas = load_full_atlas_for_genes(cfg, ppre_genes)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\vcm_pseudobulk_pipeline.py", line 347, in load_full_atlas_for_genes
+    sub = adata[:, present].to_memory()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\legacy_api_wrap\__init__.py", line 88, in fn_compatible
+    return fn(*args_all, **kw)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_core\anndata.py", line 1453, in to_memory
+    attr = getattr(self, attr_name, None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_core\anndata.py", line 569, in X
+    X = _subset(X, (self._oidx, self._vidx))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\functools.py", line 909, in wrapper
+    return dispatch(args[0].__class__)(*args, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_core\sparse_dataset.py", line 743, in subset_sparsedataset
+    return d[subset_idx]
+           ~^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_core\sparse_dataset.py", line 478, in __getitem__
+    sub = self.to_memory()[row_sp_matrix_validated, col_sp_matrix_validated]
+          ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\scipy\sparse\_index.py", line 80, in __getitem__
+    res = self._get_sliceXarray(row, col)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\scipy\sparse\_csr.py", line 265, in _get_sliceXarray
+    return self._major_slice(row)._minor_index_fancy(col)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\scipy\sparse\_compressed.py", line 680, in _minor_index_fancy
+    res_indices = np.empty(nnz, dtype=idx_dtype)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 1.12 GiB for an array with shape (150812119,) and data type int64
+
+OK    F07_depth_correction.pdf: depth-corrected score (66s)
+OK    F08_ncounts_confound.pdf: n_counts confound (188s)
+pushed to GitHub: atlas figures F01-F08
+OK    F09_cluster_characterisation.pdf: cluster characterisation (2152s)
+pushed to GitHub: cluster characterisation
+OK    F10_pseudobulk_results.pdf: pseudobulk statistics (17s)
+OK    F12_substate_gene_de.pdf: per-gene DE (13s)
+OK    signature genes (7s)
+OK    F13_substate_signature_heatmap.pdf: signature heatmap (20s)
+OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (8s)
+OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (1s)
+pushed to GitHub: pseudobulk statistics and sub-state analyses
+OK    re-clustering n_neighbors=10 (186s)
+OK    re-clustering n_neighbors=15 (155s)
+OK    re-clustering n_neighbors=20 (207s)
+OK    re-clustering n_neighbors=30 (246s)
+OK    re-clustering n_neighbors=50 (446s)
+elapsed 82.6 min
