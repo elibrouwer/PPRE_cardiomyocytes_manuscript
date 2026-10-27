@@ -1,6 +1,6 @@
 # snRNA-seq results for the final PPRE score (generated; do not edit by hand)
 
-Status: RUNNING, last update 2026-10-27 17:12
+Status: RUNNING, last update 2026-10-27 17:33
 
 Every number below was written by `run_snrnaseq_figures.py`; tables are in `tables/`. Effect sizes of the cluster model: `tables/pseudobulk_mixedlm_effect_sizes.csv`.
 
@@ -55,3 +55,10 @@ Every number below was written by `run_snrnaseq_figures.py`; tables are in `tabl
 - RBM20 donors: 8
 - other donors: 71
 - Mann-Whitney p: 0.0381
+
+## re-clustering robustness
+- re-clustering runs completed: 5
+- n_neighbors tried: 10, 15, 20, 30, 50
+- runs in which the matched target cluster keeps a positive effect with p < 0.05: 4 of 5
+- median cell overlap of the matched cluster: 0.69
+- effect range of the matched cluster (% CPM change): -0.6 to 3.8
