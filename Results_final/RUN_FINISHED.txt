@@ -1,3 +1,2 @@
-finished 2026-10-26 13:57; failed steps: 2
-FAIL  F12_substate_gene_de.pdf: per-gene DE
-FAIL  random gene-set control (selection-aware)
+finished 2026-10-27 12:42; failed steps: 0
+

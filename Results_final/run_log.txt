@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-10-27 12:35]
+[FINISHED]
 started 2026-10-27 10:46; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitecount_ranked_R_dedup.bed (md5 d2d7569c23143a73295a53ed25d64bf3); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -39,4 +39,5 @@ OK    re-clustering n_neighbors=50 (450s)
 PUSH FAILED (re-clustering robustness): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git push: fatal: unable to access 'https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript.git/': Failed to connect to github.com port 443: Timed out
 OK    random gene-set control (selection-aware) (69s)
 OK    F16_random_geneset_control.pdf: random gene-set control (0s)
-elapsed 108.7 min
+PUSH FAILED (random gene-set control): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git push: fatal: unable to access 'https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript.git/': Failed to connect to github.com port 443: Timed out
+elapsed 115.5 min
