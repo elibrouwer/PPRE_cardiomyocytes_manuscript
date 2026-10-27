@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-10-27 11:14]
+[RUNNING, last update 2026-10-27 11:55]
 started 2026-10-27 10:46; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitecount_ranked_R_dedup.bed (md5 d2d7569c23143a73295a53ed25d64bf3); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -14,4 +14,6 @@ OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (2s)
 OK    F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type (310s)
 OK    F07_depth_correction.pdf: depth-corrected score (30s)
 OK    F08_ncounts_confound.pdf: n_counts confound (184s)
-elapsed 27.8 min
+PUSH FAILED (atlas figures F01-F08): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git push: fatal: unable to access 'https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript.git/': Failed to connect to github.com port 443: Timed out
+OK    F09_cluster_characterisation.pdf: cluster characterisation (2068s)
+elapsed 68.5 min
