@@ -1,26 +1,3 @@
-[RUNNING, last update 2026-10-27 15:47]
-started 2026-10-27 14:46; python 3.11.14, scanpy 1.11.5
-gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitesperkb_ranked.bed (md5 be6e88638c21984242ae7c0bcff321e4); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
-OK    0. top-2,000 gene list (0s)
-top 2000 genes, md5 of the sorted list bcfc511a0ac9062093e4abeae2bd8662
-OK    1. load clustered cardiomyocytes (13s)
-clustering reused from C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\Results\vcm_clustered.h5ad
-OK    1b. raw counts with cluster labels (11s)
-OK    F01_celltype_composition.pdf: composition (18s)
-OK    F02_marker_gene_umaps.pdf: marker UMAPs (398s)
-OK    F03_marker_module_score.pdf: marker module score (335s)
-OK    F04_cppre_cm_overlap.pdf: cPPRE-RG / CM overlap (121s)
-OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (1s)
-OK    F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type (303s)
-OK    F07_depth_correction.pdf: depth-corrected score (36s)
-OK    F08_ncounts_confound.pdf: n_counts confound (174s)
-pushed to GitHub: atlas figures F01-F08 (attempt 2)
-OK    F09_cluster_characterisation.pdf: cluster characterisation (2111s)
-pushed to GitHub: cluster characterisation
-OK    F10_pseudobulk_results.pdf: pseudobulk statistics (15s)
-OK    F12_substate_gene_de.pdf: per-gene DE (11s)
-OK    signature genes (6s)
-OK    F13_substate_signature_heatmap.pdf: signature heatmap (11s)
-OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (7s)
-OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (0s)
-elapsed 60.9 min
+[RUNNING, last update 2026-10-27 16:00]
+
+elapsed 0.0 min
