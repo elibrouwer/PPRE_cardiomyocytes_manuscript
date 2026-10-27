@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-10-27 11:55]
+[RUNNING, last update 2026-10-27 12:01]
 started 2026-10-27 10:46; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitecount_ranked_R_dedup.bed (md5 d2d7569c23143a73295a53ed25d64bf3); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -16,4 +16,18 @@ OK    F07_depth_correction.pdf: depth-corrected score (30s)
 OK    F08_ncounts_confound.pdf: n_counts confound (184s)
 PUSH FAILED (atlas figures F01-F08): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git push: fatal: unable to access 'https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript.git/': Failed to connect to github.com port 443: Timed out
 OK    F09_cluster_characterisation.pdf: cluster characterisation (2068s)
-elapsed 68.5 min
+PUSH FAILED (cluster characterisation): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git pull --rebase:  rebase-merge directory, and
+I wonder if you are in the middle of another rebase.  If that is the
+case, please try
+	git rebase (--continue | --abort | --skip)
+If that is not the case, please
+	rm -fr ".git/rebase-merge"
+and run me again.  I am stopping in case you still have something
+valuable there.
+OK    F10_pseudobulk_results.pdf: pseudobulk statistics (17s)
+OK    F12_substate_gene_de.pdf: per-gene DE (12s)
+OK    signature genes (6s)
+OK    F13_substate_signature_heatmap.pdf: signature heatmap (18s)
+OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (7s)
+OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (0s)
+elapsed 75.3 min
