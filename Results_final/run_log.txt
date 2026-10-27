@@ -1,3 +1,17 @@
-[RUNNING, last update 2026-10-27 10:46]
-
-elapsed 0.0 min
+[RUNNING, last update 2026-10-27 11:14]
+started 2026-10-27 10:46; python 3.11.14, scanpy 1.11.5
+gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitecount_ranked_R_dedup.bed (md5 d2d7569c23143a73295a53ed25d64bf3); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
+OK    0. top-2,000 gene list (0s)
+top 2000 genes, md5 of the sorted list 6e691ec8520fb379920d41b492499853
+OK    1. load clustered cardiomyocytes (148s)
+clustering reused from C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\Results\vcm_clustered.h5ad
+OK    1b. raw counts with cluster labels (11s)
+OK    F01_celltype_composition.pdf: composition (49s)
+OK    F02_marker_gene_umaps.pdf: marker UMAPs (475s)
+OK    F03_marker_module_score.pdf: marker module score (339s)
+OK    F04_cppre_cm_overlap.pdf: cPPRE-RG / CM overlap (122s)
+OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (2s)
+OK    F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type (310s)
+OK    F07_depth_correction.pdf: depth-corrected score (30s)
+OK    F08_ncounts_confound.pdf: n_counts confound (184s)
+elapsed 27.8 min
