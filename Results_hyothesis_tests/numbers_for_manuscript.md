@@ -1,6 +1,6 @@
 # snRNA-seq results for the final PPRE score (generated; do not edit by hand)
 
-Status: RUNNING, last update 2026-10-28 12:39
+Status: RUNNING, last update 2026-10-28 12:47
 
 Every number below was written by `run_snrnaseq_figures.py`; tables are in `tables/`. Effect sizes of the cluster model: `tables/pseudobulk_mixedlm_effect_sizes.csv`.
 
@@ -62,3 +62,10 @@ Every number below was written by `run_snrnaseq_figures.py`; tables are in `tabl
 - runs in which the matched target cluster keeps a positive effect with p < 0.05: 4 of 5
 - median cell overlap of the matched cluster: 0.69
 - effect range of the matched cluster (% CPM change): -0.6 to 3.8
+
+## random gene-set control
+- draws completed: 200
+- observed largest effect (% CPM change): 3.8
+- random sets: median / 95th percentile of the largest effect (% CPM change): 13.8 / 14.7
+- empirical p (selection-aware): 1.0
+- matching: mean expression decile, drawn from the other candidate genes
