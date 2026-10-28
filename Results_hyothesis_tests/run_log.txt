@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-10-28 12:20]
+[RUNNING, last update 2026-10-28 12:39]
 started 2026-10-28 11:07; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitesperkb_ranked.bed (md5 be6e88638c21984242ae7c0bcff321e4); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -23,4 +23,10 @@ OK    signature genes (6s)
 OK    F13_substate_signature_heatmap.pdf: signature heatmap (11s)
 OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (7s)
 OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (0s)
-elapsed 72.9 min
+pushed to GitHub: pseudobulk statistics and sub-state analyses
+OK    re-clustering n_neighbors=10 (161s)
+OK    re-clustering n_neighbors=15 (131s)
+OK    re-clustering n_neighbors=20 (166s)
+OK    re-clustering n_neighbors=30 (244s)
+OK    re-clustering n_neighbors=50 (413s)
+elapsed 91.5 min
