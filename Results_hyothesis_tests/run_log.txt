@@ -1,36 +1,3 @@
-[FINISHED]
-started 2026-10-28 11:07; python 3.11.14, scanpy 1.11.5
-gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitesperkb_ranked.bed (md5 be6e88638c21984242ae7c0bcff321e4); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
-OK    0. top-2,000 gene list (0s)
-top 2000 genes, md5 of the sorted list bcfc511a0ac9062093e4abeae2bd8662
-OK    1. load clustered cardiomyocytes (154s)
-clustering reused from C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\Results\vcm_clustered.h5ad
-OK    1b. raw counts with cluster labels (11s)
-OK    F01_celltype_composition.pdf: composition (52s)
-OK    F02_marker_gene_umaps.pdf: marker UMAPs (473s)
-OK    F03_marker_module_score.pdf: marker module score (315s)
-OK    F04_cppre_cm_overlap.pdf: cPPRE-RG / CM overlap (112s)
-OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (2s)
-OK    F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type (296s)
-OK    F07_depth_correction.pdf: depth-corrected score (34s)
-OK    F08_ncounts_confound.pdf: n_counts confound (161s)
-PUSH FAILED (atlas figures F01-F08): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git push: fatal: unable to access 'https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript.git/': Failed to connect to github.com port 443: Timed out
-OK    F09_cluster_characterisation.pdf: cluster characterisation (2037s)
-pushed to GitHub: cluster characterisation (attempt 4)
-OK    F10_pseudobulk_results.pdf: pseudobulk statistics (16s)
-OK    F12_substate_gene_de.pdf: per-gene DE (11s)
-OK    signature genes (6s)
-OK    F13_substate_signature_heatmap.pdf: signature heatmap (11s)
-OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (7s)
-OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (0s)
-pushed to GitHub: pseudobulk statistics and sub-state analyses
-OK    re-clustering n_neighbors=10 (161s)
-OK    re-clustering n_neighbors=15 (131s)
-OK    re-clustering n_neighbors=20 (166s)
-OK    re-clustering n_neighbors=30 (244s)
-OK    re-clustering n_neighbors=50 (413s)
-PUSH FAILED (re-clustering robustness): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git push: fatal: unable to access 'https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript.git/': Failed to connect to github.com port 443: Timed out
-OK    random gene-set control (selection-aware) (62s)
-OK    F16_random_geneset_control.pdf: random gene-set control (0s)
-pushed to GitHub: random gene-set control (attempt 2)
-elapsed 100.2 min
+[RUNNING, last update 2026-10-29 10:48]
+
+elapsed 0.0 min
