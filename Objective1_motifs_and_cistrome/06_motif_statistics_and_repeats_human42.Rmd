@@ -53,7 +53,10 @@ shapiro.test(scatter_df$N_amount)
 print("The Shapiro-Wilk test result of log10 of the number of FIMO hits is")
 shapiro.test(log10(scatter_df$N_amount))
 
-ggplot(scatter_df, aes(sample = N_amount)) + stat_qq() + stat_qq_line(color = "red") + labs(title = "Q-Q plot of the number of FIMO hits") + theme_classic()
+qq_plot <- ggplot(scatter_df, aes(sample = N_amount)) + stat_qq() + stat_qq_line(color = "red") + labs(title = "Q-Q plot of the number of FIMO hits") + theme_classic()
+qq_plot
+dir.create(file.path(results_dir, "Statistics_plots"), showWarnings = FALSE, recursive = TRUE)
+ggsave(file.path(results_dir, "Statistics_plots", "qq_plot_fimo_hits.pdf"), qq_plot, width = 4, height = 4)
 ```
 
 # Statistics Boxplots

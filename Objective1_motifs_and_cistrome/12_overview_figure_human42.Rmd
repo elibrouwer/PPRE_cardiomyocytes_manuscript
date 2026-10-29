@@ -1,0 +1,153 @@
+---
+title: "Overview figure of objective 1 (42 motifs)"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+---
+
+This file makes the panels of the overview figure of objective 1 (A to G) from the result files of notebooks 03 to 05, so that every
+panel can be recreated from this repository. Each panel is saved as its own PDF in `results/overview_panels/`; the panels are
+
+* **A** Venn diagram of the GTEx genes, the genes expressed in cardiomyocytes and the genes with a PPRE in the promoter,
+* **B** PPRE score against the expression of the gene in cardiomyocytes (GTEx snRNA-seq),
+* **C** distribution of the number of PPRE sites per promoter,
+* **D** distribution of the PPRE score (percentile within promoter length x GC group),
+* **E** number of sites against promoter length (the dependence the percentile removes),
+* **F** PPRE score of the reference genes,
+* **G** over-representation analysis (GO biological process) of the top 5,000 genes.
+
+The PPRE score is the site-count percentile of `04_ppre_score_human42.Rmd`. The earlier version of this figure used the
+TEPIC-style sum, maximum, median and average of the FIMO scores; those four scores are not calculated in this pipeline.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(pacman)
+p_load(dplyr, ggplot2, ggrepel, ggvenn, here)
+source(here("paths.R"))
+```
+
+# Data Input
+
+```{r load-data}
+score_table <- read.csv(file.path(results_dir, "PPRE_gene_scores_sitecount.csv"))                  # 04
+genes_with_ppre <- read.csv(file.path(results_dir, "PPRE_genes_protein_coding_42.csv"))            # 05
+cm_expression <- read.csv(file.path(results_dir, "Motifs_GTEX_cm_expressed_42.csv"))               # 05, expression_value per gene
+ora_file <- file.path(results_dir, "ORA_GOBP_CM_expressed_default_universe.csv")                   # 05
+gtex_non_zero <- read.csv(file.path(gtex_dir, "GTEx_non_zeros_ensembl.csv"))                       # genes expressed in cardiomyocytes
+gtex_all_genes <- read.csv(file.path(gtex_dir, "GTEx_8_genes.csv"))                                # all genes of the GTEx atlas
+
+known_genes <- c("CPT1A", "CPT1B", "HADHA", "HADHB", "ACADVL")
+receptor_genes <- c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG")
+score_table$group_gene <- ifelse(score_table$SYMBOL %in% known_genes, "Known PPRE-responsive",
+                          ifelse(score_table$SYMBOL %in% receptor_genes, "PPAR / RXR gene", "other"))
+reference_genes <- score_table[score_table$group_gene != "other", ]
+gene_colours <- c("Known PPRE-responsive" = "#D96C6C", "PPAR / RXR gene" = "#4F86D9")
+base_theme <- theme_classic(base_size = 9) + theme(legend.title = element_blank(), legend.position = "bottom")
+```
+
+# Panel A: gene sets
+
+```{r panel-a}
+venn_genelist <- list("GTEX genes" = unique(gtex_all_genes$gene_name),
+                      "Expressed
+cardiomyocyte genes" = sort(unique(na.omit(gtex_non_zero$HGNC_gene_name))),
+                      "All motif
+PPRE genes" = sort(unique(na.omit(genes_with_ppre$SYMBOL))))
+panel_a <- ggvenn(venn_genelist, show_percentage = FALSE, fill_color = c("white", "white", "white"),
+                  stroke_size = 1, set_name_size = 2.4, text_size = 2.6) +
+  coord_fixed(clip = "off") + theme(plot.margin = margin(16, 36, 24, 36))
+panel_a
+```
+
+# Panel B: PPRE score against expression
+
+```{r panel-b}
+expression_score <- cm_expression %>% dplyr::select(ensembl_gene_id, SYMBOL, expression_value) %>%
+  inner_join(score_table %>% dplyr::select(ENSEMBL, PPRE_score_percentile, group_gene), by = c("ensembl_gene_id" = "ENSEMBL"))
+labelled <- expression_score[expression_score$group_gene != "other", ]
+panel_b <- ggplot(expression_score, aes(expression_value, PPRE_score_percentile)) +
+  geom_point(size = 0.3, alpha = 0.4, colour = "grey30") +
+  geom_point(data = labelled, aes(colour = group_gene), size = 1.6) +
+  geom_text_repel(data = labelled, aes(label = SYMBOL, colour = group_gene), size = 2.4, show.legend = FALSE, max.overlaps = 30) +
+  scale_colour_manual(values = gene_colours) +
+  labs(x = "Expression in cardiomyocytes (GTEx snRNA-seq)", y = "PPRE score") + base_theme
+panel_b
+print(paste0("Genes in panel B: ", nrow(expression_score), "; Spearman correlation score vs expression: ",
+             round(cor(expression_score$expression_value, expression_score$PPRE_score_percentile, method = "spearman"), 2)))
+```
+
+# Panels C and D: score distributions
+
+```{r panel-c-d}
+histogram_with_reference <- function(variable, binwidth, x_label, x_limits = NULL){
+  ggplot(score_table, aes(.data[[variable]])) + geom_histogram(binwidth = binwidth, fill = "grey80", colour = "white") +
+    geom_vline(data = reference_genes, aes(xintercept = .data[[variable]], colour = group_gene), linewidth = 0.4) +
+    geom_text_repel(data = reference_genes, aes(x = .data[[variable]], y = Inf, label = SYMBOL, colour = group_gene), angle = 90,
+                    vjust = 1, size = 2.2, segment.size = 0.2, direction = "x", show.legend = FALSE) +
+    scale_colour_manual(values = gene_colours) + coord_cartesian(xlim = x_limits) +
+    labs(x = x_label, y = "Genes (n)") + base_theme
+}
+panel_c <- histogram_with_reference("n_sites", 2, "PPRE sites per promoter (n)", c(0, 80))
+panel_d <- histogram_with_reference("PPRE_score_percentile", 2, "PPRE score (percentile)", c(0, 100))
+panel_c; panel_d
+```
+
+# Panels E and F: size dependence and reference genes
+
+```{r panel-e-f}
+panel_e <- ggplot(score_table, aes(promoter_length / 1000, n_sites + 1)) + geom_point(colour = "grey70", size = 0.3, alpha = 0.4) +
+  geom_smooth(method = "gam", colour = "black", se = FALSE, linewidth = 0.5) +
+  geom_point(data = reference_genes, aes(colour = group_gene), size = 1.6) +
+  geom_text_repel(data = reference_genes, aes(label = SYMBOL, colour = group_gene), size = 2.2, show.legend = FALSE, max.overlaps = 30) +
+  scale_colour_manual(values = gene_colours) + scale_x_log10() + scale_y_log10() +
+  labs(x = "Promoter length (kb, log scale)", y = "PPRE sites per promoter + 1") + base_theme
+
+reference_ordered <- reference_genes[order(reference_genes$PPRE_score_percentile), ]
+reference_ordered$SYMBOL <- factor(reference_ordered$SYMBOL, levels = reference_ordered$SYMBOL)
+panel_f <- ggplot(reference_ordered, aes(PPRE_score_percentile, SYMBOL, colour = group_gene)) +
+  geom_vline(xintercept = 50, linetype = "dashed", colour = "grey50") + geom_point(size = 2) +
+  scale_colour_manual(values = gene_colours) + scale_x_continuous(limits = c(0, 100)) +
+  labs(x = "PPRE score (percentile)", y = NULL) + base_theme
+panel_e; panel_f
+```
+
+# Panel G: over-representation analysis
+
+```{r panel-g}
+ora <- read.csv(ora_file)
+ora <- ora[order(ora$p.adjust), ]
+ora <- head(ora, 10)
+ratio <- strsplit(ora$GeneRatio, "/")
+ora$gene_ratio <- vapply(ratio, function(x) as.numeric(x[1]) / as.numeric(x[2]), 0)
+ora$Description <- factor(ora$Description, levels = rev(ora$Description[order(ora$gene_ratio)]))
+panel_g <- ggplot(ora, aes(gene_ratio, Description, size = Count, colour = p.adjust)) + geom_point() +
+  scale_colour_gradient(low = "#C0392B", high = "#2C5AA0") + labs(x = "GeneRatio", y = NULL) +
+  theme_bw(base_size = 9) + theme(panel.grid.minor = element_blank())
+panel_g
+```
+
+# Save the panels
+
+Every panel is written as a separate PDF (panel width x height in inches) so that they can be placed in the figure by hand.
+
+```{r save-panels}
+panel_dir <- file.path(results_dir, "overview_panels")
+dir.create(panel_dir, showWarnings = FALSE, recursive = TRUE)
+panels <- list(A_gene_sets_venn = list(panel_a, 4, 3.4), B_score_vs_expression = list(panel_b, 5, 4),
+               C_sites_per_promoter = list(panel_c, 4.5, 3.6), D_PPRE_score_distribution = list(panel_d, 4.5, 3.6),
+               E_sites_vs_promoter_length = list(panel_e, 4.5, 3.8), F_reference_gene_scores = list(panel_f, 4, 3.6),
+               G_ORA_GOBP = list(panel_g, 6.5, 4))
+for (name in names(panels)) ggsave(file.path(panel_dir, paste0("panel_", name, ".pdf")), panels[[name]][[1]], width = panels[[name]][[2]], height = panels[[name]][[3]])
+list.files(panel_dir)
+```
+
+# Session info
+
+```{r session-info}
+sessionInfo()
+```

@@ -136,19 +136,23 @@ reference_genes <- score_table[score_table$group_gene != "other", ]
 gene_colours <- c("Known PPRE-responsive" = "#D96C6C", "PPAR / RXR gene" = "#4F86D9")
 
 # Distribution of the number of PPRE sites per promoter with the reference genes
-ggplot(score_table, aes(n_sites)) + geom_histogram(binwidth = 2, fill = "grey80", colour = "white") +
+sites_histogram <- ggplot(score_table, aes(n_sites)) + geom_histogram(binwidth = 2, fill = "grey80", colour = "white") +
   geom_vline(data = reference_genes, aes(xintercept = n_sites, colour = group_gene), linewidth = 0.5) +
   geom_text_repel(data = reference_genes, aes(x = n_sites, y = Inf, label = SYMBOL, colour = group_gene), angle = 90, vjust = 1, size = 2.6,
                   segment.size = 0.2, direction = "x", show.legend = FALSE) +
   scale_colour_manual(values = gene_colours) + coord_cartesian(xlim = c(0, 80)) +
   labs(x = "PPRE sites per promoter (n)", y = "Genes (n)") + theme_classic() + theme(legend.title = element_blank(), legend.position = "bottom")
+sites_histogram
+ggsave(file.path(results_dir, "PPRE_sites_per_promoter_histogram.pdf"), sites_histogram, width = 6, height = 4)
 
 # Percentile of the reference genes
 reference_ordered <- reference_genes[order(reference_genes$PPRE_score_percentile), ]
 reference_ordered$SYMBOL <- factor(reference_ordered$SYMBOL, levels = reference_ordered$SYMBOL)
-ggplot(reference_ordered, aes(PPRE_score_percentile, SYMBOL, colour = group_gene)) + geom_vline(xintercept = 50, linetype = "dashed", colour = "grey50") +
+reference_plot <- ggplot(reference_ordered, aes(PPRE_score_percentile, SYMBOL, colour = group_gene)) + geom_vline(xintercept = 50, linetype = "dashed", colour = "grey50") +
   geom_point(size = 3) + scale_colour_manual(values = gene_colours) + scale_x_continuous(limits = c(0, 100)) +
   labs(x = "PPRE score (percentile within promoter length x GC group)", y = NULL) + theme_classic() + theme(legend.title = element_blank(), legend.position = "bottom")
+reference_plot
+ggsave(file.path(results_dir, "PPRE_score_reference_genes.pdf"), reference_plot, width = 5, height = 4)
 ```
 
 ```{r sites-vs-promoter-length}

@@ -203,8 +203,10 @@ size_check <- data.frame(
   n_tss = c(cor(gene_table$n_sites, gene_table$n_tss, method = "spearman"), cor(gene_table$PPRE_score_percentile, gene_table$n_tss, method = "spearman")))
 print(size_check)
 
-ggplot(gene_table, aes(promoter_length, n_sites)) + geom_point(alpha = 0.15, size = 0.6, colour = "#4A90E2") + scale_x_log10() + theme_bw() +
+size_plot <- ggplot(gene_table, aes(promoter_length, n_sites)) + geom_point(alpha = 0.15, size = 0.6, colour = "#4A90E2") + scale_x_log10() + theme_bw() +
   labs(x = "Promoter length (bp)", y = "PPRE sites per promoter") + theme(panel.grid = element_blank())
+size_plot
+ggsave(file.path(results_dir, "PPRE_sites_vs_promoter_length_all_genes.pdf"), size_plot, width = 5, height = 4)
 ```
 
 # Session info

@@ -1,0 +1,15 @@
+"minimalConsensus","run","width","frac_hs_top3","consensus_IC","n_rc"
+4,"pre-oriented",37,0.853,5.27,0
+4,"default revcomp (display order)",35,0.929,4.72,9
+5,"pre-oriented",37,0.853,5.27,0
+5,"default revcomp (display order)",35,0.929,4.72,9
+6,"pre-oriented",45,0.574,3.6,0
+6,"default revcomp (display order)",43,0.643,3.08,9
+7,"pre-oriented",41,0.471,2.39,0
+7,"default revcomp (display order)",43,0.5,1.95,6
+8,"pre-oriented",44,0.441,2.64,0
+8,"default revcomp (display order)",46,0.468,2.08,6
+9,"pre-oriented",38,0.529,3.07,0
+9,"default revcomp (display order)",40,0.516,2.36,4
+10,"pre-oriented",25,0.588,3.08,0
+10,"default revcomp (display order)",27,0.562,2.1,4

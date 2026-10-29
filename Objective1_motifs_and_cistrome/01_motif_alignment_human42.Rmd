@@ -182,14 +182,15 @@ write.csv(cmp, file.path(output_directory, "manual_alignment_validation_vs_hand_
 # Unsupervised alignment (pre-oriented)
 
 `DNAmotifAlignment()` is run with `threshold = 0.5` (information-content cutoff for the columns that
-drive the alignment) and `minimalConsensus = 6`. The aligner may also reverse-complement motifs
+drive the alignment) and `minimalConsensus = 0` (no minimum; values 0 to 5 give identical alignments, 6 and above are worse). The aligner may also reverse-complement motifs
 (`revcomp = TRUE`), but its choice depends on the order in which the motifs are passed in: with the
 same 42 motifs and threshold 0.5 a run in display order flipped 8 motifs (half-sites in the 3 most
 common columns: 64%, consensus information content 3.1 bits), a run in sheet order flipped 1 (91%, 6.3 bits),
 and random orders gave 1 to 10 flips (3.9 to 4.3 bits). The motifs are therefore oriented first with the
-half-site rule below and the aligner is run with `revcomp = FALSE`. With this setup the result is
-identical for every threshold from 0.2 to 0.6 and worse at 0.8 and above
-(`results/motif_alignment_human42/alignment_threshold_and_order_test.txt`), so 0.5 is kept.
+half-site rule below and the aligner is run with `revcomp = FALSE`. With this setup and `minimalConsensus = 0`
+the alignment is identical for thresholds 0.3, 0.4 and 0.5 (canvas width 37, 85% of half-sites in the 3 most common
+columns, 5.3 bits) and worse at 0.2 and at 0.6 and above (`alignment_human42/alignment_threshold_test_mc0_vs_mc6.csv`),
+so 0.5 is kept.
 
 
 ```{r motif-alignment, fig.keep = 'none'}
@@ -201,7 +202,7 @@ for (i in seq_len(nrow(manual_alignment))) {
   }
 }
 all_pfms <- c(oriented_pfms, list(`PPRE motif` = ppre_motif))
-aligned_motifs <- DNAmotifAlignment(all_pfms, threshold = 0.5, minimalConsensus = 6,
+aligned_motifs <- DNAmotifAlignment(all_pfms, threshold = 0.5, minimalConsensus = 0,
                                     revcomp = rep(FALSE, length(all_pfms)))
 strip_rc <- function(x) sub("\\(RC\\)$", "", x)
 motif_names <- sapply(aligned_motifs, function(m) m@name)
