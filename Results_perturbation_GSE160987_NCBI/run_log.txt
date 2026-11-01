@@ -1,0 +1,13 @@
+started 2026-11-01 15:32
+gene list PPRE_sitecount_ranked_R_dedup.bed (md5 d2d7569c23143a73295a53ed25d64bf3)
+top 2000 genes (2000 unique)
+counts file C:/Users/brouw/AppData/Local/Temp/claude/C--Users-brouw-OneDrive---Universiteit-Utrecht-Master-Bioinformatics-Minor-internship-R-code/f7175609-6765-498e-8602-f582703f131b/scratchpad/dl_ncbi_gse160987/raw_counts.tsv.gz: 39376 rows x 105 columns; first columns ['GSM4887393', 'GSM4887394', 'GSM4887395', 'GSM4887396']; last ['GSM4887496', 'GSM4887497']
+format: NCBI re-processed (Entrez GeneIDs); blank or non-numeric cells set to 0: 0; duplicated gene identifiers: 0
+genes with an Ensembl ID of the candidate table: 19247
+positive controls, t with GW0742 (expected positive): {'FABP3': 0.79, 'SLC25A20': 3.53, 'PLIN2': 2.85, 'HMGCS2': 8.61, 'ACADVL': 3.52, 'CPT1A': 3.4, 'PDK4': 3.7, 'ANGPTL4': 3.33}
+Spearman correlation of gene-level t, GW0742 vs Control (monolayer) vs GSK0660 vs Control (monolayer): all genes 0.41; PPRE genes 0.37
+Spearman correlation of gene-level t, GW0742 vs Control (monolayer) vs WY14643 vs Control (monolayer): all genes 0.62; PPRE genes 0.59
+Spearman correlation of gene-level t, GW0742 vs Control (monolayer) vs rosiglitazone vs Control (monolayer): all genes 0.45; PPRE genes 0.42
+Spearman correlation of gene-level t, GSK0660 vs Control (monolayer) vs WY14643 vs Control (monolayer): all genes 0.72; PPRE genes 0.70
+Spearman correlation of gene-level t, GSK0660 vs Control (monolayer) vs rosiglitazone vs Control (monolayer): all genes 0.70; PPRE genes 0.72
+Spearman correlation of gene-level t, WY14643 vs Control (monolayer) vs rosiglitazone vs Control (monolayer): all genes 0.64; PPRE genes 0.63

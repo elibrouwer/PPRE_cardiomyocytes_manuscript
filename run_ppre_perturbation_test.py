@@ -51,14 +51,20 @@ CONTRASTS = {
 }
 
 
-def load_counts(path, bed, info, log):
-    """Gene x sample counts with Ensembl IDs as the index and the 105 sample columns in the order of the sample table."""
-    df = pd.read_csv(path, index_col=0, low_memory=False)
+def load_counts(path, bed, info, log, entrez_map=None):
+    """Gene x sample counts with Ensembl IDs as the index and the 105 samples in the order of the sample table. Two formats are read: the counts file of the
+    submitters (gene symbols as rows, sample titles as columns) and the counts re-processed by NCBI (Entrez GeneIDs as rows, GSM numbers as columns)."""
+    df = pd.read_csv(path, sep=None, engine="python", index_col=0) if str(path).endswith((".tsv", ".tsv.gz")) else pd.read_csv(path, index_col=0, low_memory=False)
     log.append(f"counts file {path}: {df.shape[0]} rows x {df.shape[1]} columns; first columns {list(df.columns[:4])}; last {list(df.columns[-2:])}")
-    if not set(info["title"]) <= set(df.columns): raise ValueError(f"{(~info['title'].isin(df.columns)).sum()} sample titles of the sample table are not column names of the counts file")
-    df = df[list(info["title"])].apply(pd.to_numeric, errors="coerce")           # columns in the order of the sample table, matched by sample title
+    ncbi = set(info["gsm"]) <= set(df.columns)
+    if not ncbi and not set(info["title"]) <= set(df.columns): raise ValueError("the sample columns of the counts file match neither the GSM numbers nor the sample titles of the sample table")
+    df = df[list(info["gsm"] if ncbi else info["title"])].apply(pd.to_numeric, errors="coerce")   # columns in the order of the sample table
     n_blank = int(df.isna().sum().sum()); df = df.fillna(0)
-    log.append(f"blank or non-numeric cells set to 0: {n_blank}; duplicated gene identifiers summed: {int(df.index.duplicated().sum())}")
+    log.append(f"format: {'NCBI re-processed (Entrez GeneIDs)' if ncbi else 'submitters (gene symbols)'}; blank or non-numeric cells set to 0: {n_blank}; duplicated gene identifiers: {int(df.index.duplicated().sum())}")
+    if ncbi:
+        e2g = pd.read_csv(entrez_map).drop_duplicates("entrez").set_index("entrez")["ensembl"]
+        df.index = df.index.astype(int).map(e2g).values; df = df[df.index.notna()]; df = df.groupby(level=0).sum(); df.columns = info["gsm"].values
+        log.append(f"genes with an Ensembl ID of the candidate table: {df.shape[0]}"); return df
     ids = pd.Series(df.index.astype(str), index=df.index)
     if ids.str.startswith("ENSG").mean() > 0.5: ids = ids.str.replace(r"\.\d+$", "", regex=True)
     else:
@@ -76,7 +82,7 @@ def run(a):
     top = bed.sort_values("score", ascending=False, kind="mergesort").head(2000)["ensembl_genes"].tolist()
     log.append(f"top {len(top)} genes ({len(set(top))} unique)")
     info = pd.read_csv(a.info)
-    counts = load_counts(a.counts, bed, info, log)
+    counts = load_counts(a.counts, bed, info, log, a.entrez_map)
     cpm = counts / counts.sum(axis=0) * 1e6; logc = np.log2(cpm + 1)
     sym = bed.drop_duplicates("ensembl_genes").set_index("ensembl_genes")["symbol"]
     rng = np.random.default_rng(SEED + 3); res, dists, gene_tables = [], {}, {}
@@ -149,7 +155,7 @@ def publish(out, a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bed", default=str(HERE / "PPRE_sitecount_ranked_R_dedup.bed")); ap.add_argument("--counts", default=str(HERE / "GSE160987_20201015_Dubois_counts.csv.gz"))
-    ap.add_argument("--info", default=str(HERE / "GSE160987_sample_info.csv")); ap.add_argument("--out", default=str(HERE / "Results_perturbation_GSE160987"))
+    ap.add_argument("--info", default=str(HERE / "GSE160987_sample_info.csv")); ap.add_argument("--entrez-map", default=str(HERE / "PPRE_entrez_ensembl.csv")); ap.add_argument("--out", default=str(HERE / "Results_perturbation_GSE160987"))
     ap.add_argument("--draws", type=int, default=10000); ap.add_argument("--push-attempts", type=int, default=5); ap.add_argument("--no-push", dest="push", action="store_false")
     a = ap.parse_args()
     try:
