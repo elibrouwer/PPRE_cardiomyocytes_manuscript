@@ -140,7 +140,8 @@ The 42 human-source motifs of `data/motifs/motif_inventory_human_only.csv`, coun
 inventory <- read.csv(motif_inventory, fileEncoding = "UTF-8-BOM")
 inventory$database_short <- factor(sub(" .*", "", inventory$database), levels = c("JASPAR", "HOCOMOCO", "CIS-BP"))
 inventory$receptor <- gsub("::", ":", inventory$name)
-receptor_order <- c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG", "PPARA:RXRA", "PPARG:RXRA")  # combinations without a motif are left out
+receptor_order <- c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG", "PPARA:RXRA", "PPARA:RXRB", "PPARA:RXRG",
+                    "PPARD:RXRA", "PPARD:RXRB", "PPARD:RXRG", "PPARG:RXRA", "PPARG:RXRB", "PPARG:RXRG")  # empty rows are kept: they show which heterodimers have no motif
 inventory$receptor <- factor(inventory$receptor, levels = rev(receptor_order))
 motif_counts <- inventory %>% count(receptor, database_short, .drop = FALSE)
 panel_h <- ggplot(motif_counts, aes(n, receptor, fill = database_short)) +
@@ -149,7 +150,7 @@ panel_h <- ggplot(motif_counts, aes(n, receptor, fill = database_short)) +
   scale_fill_manual(values = c(JASPAR = "#3A7DBF", HOCOMOCO = "#F0524D", "CIS-BP" = "#4DAF4A")) +
   scale_y_discrete(drop = FALSE) + guides(fill = guide_legend(reverse = FALSE)) +
   labs(title = paste0("JASPAR, HOCOMOCO and CIS-BP (", nrow(inventory), " motifs)"), x = "Number of motifs", y = NULL) +
-  theme_classic(base_size = 9) + theme(legend.title = element_blank(), legend.position = "top", legend.key.size = unit(0.35, "cm"), plot.title = element_text(size = 8))
+  theme_classic(base_size = 8) + theme(legend.title = element_blank(), legend.position = "top", legend.key.size = unit(0.3, "cm"), legend.margin = margin(0, 0, -4, 0), plot.title = element_text(size = 8))
 panel_h
 ```
 
@@ -163,7 +164,7 @@ dir.create(panel_dir, showWarnings = FALSE, recursive = TRUE)
 panels <- list(A_gene_sets_venn = list(panel_a, 4, 3.4), B_score_vs_expression = list(panel_b, 5, 4),
                C_sites_per_promoter = list(panel_c, 4.5, 3.6), D_PPRE_score_distribution = list(panel_d, 4.5, 3.6),
                E_sites_vs_promoter_length = list(panel_e, 4.5, 3.8), F_reference_gene_scores = list(panel_f, 4, 3.6),
-               G_ORA_GOBP = list(panel_g, 6.5, 4), H_motifs_per_receptor = list(panel_h, 4, 2.6))
+               G_ORA_GOBP = list(panel_g, 6.5, 4), H_motifs_per_receptor = list(panel_h, 4, 3.2))
 for (name in names(panels)) ggsave(file.path(panel_dir, paste0("panel_", name, ".pdf")), panels[[name]][[1]], width = panels[[name]][[2]], height = panels[[name]][[3]])
 list.files(panel_dir)
 ```
