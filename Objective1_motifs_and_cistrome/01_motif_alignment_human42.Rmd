@@ -329,9 +329,37 @@ ppre_reference_grob <- grid::grid.grabExpr({
   grid.text("RXR motif", x = unit(mean(rxr_box), "npc"), y = unit(0.91, "npc"), just = c("center", "bottom"),
             gp = gpar(fontface = "bold", fontsize = 13))
 })
-panel2_grob <- grid::grid.grabExpr(plotMotifLogo(manual_pfm, motifName = "Consensus from rule-based alignment (42 human-source motifs)",
+# Both consensus logos are drawn on the same canvas (same number of columns), so a column has the same width in both
+# panels. The rule-based consensus is shifted along the unsupervised one to the offset where the two agree best
+# (probability overlap weighted by the information content of the rule-based consensus).
+rownames(manual_pfm@mat) <- rownames(unsupervised_pfm@mat) <- c("A", "C", "G", "T")
+manual_ic <- 2 + colSums(manual_pfm@mat * log2(manual_pfm@mat))
+possible_offsets <- 0:(ncol(unsupervised_pfm@mat) - ncol(manual_pfm@mat))
+offset_fit <- vapply(possible_offsets, function(o)
+  sum(manual_ic * colSums(manual_pfm@mat * unsupervised_pfm@mat[, o + seq_len(ncol(manual_pfm@mat))])), 0)
+manual_offset <- possible_offsets[which.max(offset_fit)]
+canvas_columns <- ncol(unsupervised_pfm@mat)
+pad_to_canvas <- function(pfm, offset) {
+  # perfectly uniform columns get a tiny non-uniform signal (invisible) because plotMotifLogo drops uniform edge columns
+  padded <- matrix(c(0.25 + 1e-4, 0.25, 0.25, 0.25 - 1e-4), nrow = 4, ncol = canvas_columns, dimnames = list(c("A", "C", "G", "T"), NULL))
+  padded[, offset + seq_len(ncol(pfm@mat))] <- pfm@mat
+  uniform <- apply(padded, 2, function(x) all(abs(x - 0.25) < 1e-9))
+  padded[, uniform] <- c(0.25 + 1e-4, 0.25, 0.25, 0.25 - 1e-4)
+  colnames(padded) <- seq_len(canvas_columns)
+  new("pfm", mat = padded, name = pfm@name)
+}
+manual_pfm_padded <- pad_to_canvas(manual_pfm, manual_offset)
+unsupervised_pfm_padded <- pad_to_canvas(unsupervised_pfm, 0)
+# drop the leading and trailing columns that are empty in both panels (same columns removed from both, so the scale stays equal)
+shared_ic <- function(p) 2 + colSums(p@mat * log2(p@mat))
+informative <- which(shared_ic(manual_pfm_padded) > 0.01 | shared_ic(unsupervised_pfm_padded) > 0.01)
+shown_columns <- max(1, min(informative) - 1):min(canvas_columns, max(informative) + 1)
+trim_canvas <- function(p) { m <- p@mat[, shown_columns]; colnames(m) <- seq_along(shown_columns); new("pfm", mat = m, name = p@name) }
+manual_pfm_padded <- trim_canvas(manual_pfm_padded)
+unsupervised_pfm_padded <- trim_canvas(unsupervised_pfm_padded)
+panel2_grob <- grid::grid.grabExpr(plotMotifLogo(manual_pfm_padded, motifName = "Consensus from rule-based alignment (42 human-source motifs)",
                                                  ylab = "Information content", margins = c(4.1, 4.1, 2.1, 0.1)))
-panel3_grob <- grid::grid.grabExpr(plotMotifLogo(unsupervised_pfm, motifName = "Consensus from unsupervised alignment (42 human-source motifs)",
+panel3_grob <- grid::grid.grabExpr(plotMotifLogo(unsupervised_pfm_padded, motifName = "Consensus from unsupervised alignment (42 human-source motifs)",
                                                  ylab = "Information content", margins = c(4.1, 4.1, 2.1, 0.1)))
 pdf(file.path(output_directory, "PPRE_architecture_validation_human42_preoriented.pdf"), width = 10, height = 12)
 grid.arrange(ppre_reference_grob, panel2_grob, panel3_grob, ncol = 1, heights = c(1.3, 1, 1))
