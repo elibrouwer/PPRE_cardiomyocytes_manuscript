@@ -1,0 +1,7 @@
+started 2026-11-01 14:06; scanpy 1.11.5
+gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitecount_ranked_R_dedup.bed (md5 d2d7569c23143a73295a53ed25d64bf3)
+top 2000 genes (2000 unique), md5 of the sorted list 6e691ec8520fb379920d41b492499853
+donors kept (>= 100 nuclei): 76; per group: dilated cardiomyopathy 49; normal 18; arrhythmogenic right ventricular cardiomyopathy 8; non-compaction cardiomyopathy 1
+PPRE genes present in the data: 1999 of 2000; candidate pool 14750
+Test 4: 10000 random sets, this takes a few minutes
+GC-matched sensitivity done with expression decile x GC tertile
