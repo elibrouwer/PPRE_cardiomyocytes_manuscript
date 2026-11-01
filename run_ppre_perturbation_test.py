@@ -43,22 +43,29 @@ CONTRASTS = {
     "PPARa agonist: WY14643 vs Control (monolayer)": ("WY14643", "Control", "monolayer", "descriptive"),
     "PPARg agonist: rosiglitazone vs Control (monolayer)": ("Rosiglitazone", "Control", "monolayer", "descriptive"),
     "PPARd activation with fatty acids: LCFA + GW0742 vs LCFA (monolayer)": ("LCFA + GW0742", "LCFA", "monolayer", "descriptive"),
+    # post hoc diagnostics, added after the primary result showed the same direction for agonist and antagonist: they do not use the Control samples,
+    # so a difference that all treatments share relative to the Control samples cancels out
+    "POST HOC: GW0742 vs GSK0660 (monolayer; agonist minus antagonist)": ("GW0742", "GSK0660", "monolayer", "post hoc"),
+    "POST HOC: WY14643 vs GSK0660 (monolayer)": ("WY14643", "GSK0660", "monolayer", "post hoc"),
+    "POST HOC: rosiglitazone vs GSK0660 (monolayer)": ("Rosiglitazone", "GSK0660", "monolayer", "post hoc"),
 }
 
 
 def load_counts(path, bed, info, log):
     """Gene x sample counts with Ensembl IDs as the index and the 105 sample columns in the order of the sample table."""
-    df = pd.read_csv(path, index_col=0)
+    df = pd.read_csv(path, index_col=0, low_memory=False)
     log.append(f"counts file {path}: {df.shape[0]} rows x {df.shape[1]} columns; first columns {list(df.columns[:4])}; last {list(df.columns[-2:])}")
-    df = df.loc[:, [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]]
-    if df.shape[1] != len(info): raise ValueError(f"expected {len(info)} sample columns, found {df.shape[1]}")
+    if not set(info["title"]) <= set(df.columns): raise ValueError(f"{(~info['title'].isin(df.columns)).sum()} sample titles of the sample table are not column names of the counts file")
+    df = df[list(info["title"])].apply(pd.to_numeric, errors="coerce")           # columns in the order of the sample table, matched by sample title
+    n_blank = int(df.isna().sum().sum()); df = df.fillna(0)
+    log.append(f"blank or non-numeric cells set to 0: {n_blank}; duplicated gene identifiers summed: {int(df.index.duplicated().sum())}")
     ids = pd.Series(df.index.astype(str), index=df.index)
     if ids.str.startswith("ENSG").mean() > 0.5: ids = ids.str.replace(r"\.\d+$", "", regex=True)
     else:
         sym2ens = bed.drop_duplicates("symbol").set_index("symbol")["ensembl_genes"]
         ids = ids.map(sym2ens); log.append("gene identifiers are symbols; mapped to Ensembl through the gene list file")
     df.index = ids.values; df = df[df.index.notna()]; df = df.groupby(level=0).sum()
-    df.columns = info["gsm"].values   # the columns follow the sample numbers 1-105 of the series
+    df.columns = info["gsm"].values
     return df
 
 
@@ -97,6 +104,12 @@ def run(a):
             pc = gt[gt.symbol.isin(POSITIVE_CONTROLS)].set_index("symbol")["t"].round(2).to_dict()
             log.append(f"positive controls, t with GW0742 (expected positive): {pc}")
     if not res: raise RuntimeError("no contrast could be analysed")
+    # diagnostic: if the t values of treatment-vs-Control contrasts are correlated across genes, the Control samples contribute a shared component
+    names = [n for n in gene_tables if CONTRASTS[n][2] == "monolayer" and CONTRASTS[n][1] == "Control"]
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            m = gene_tables[names[i]].merge(gene_tables[names[j]], on="ensembl", suffixes=("_a", "_b"))
+            log.append(f"Spearman correlation of gene-level t, {names[i].split(':')[1].strip()} vs {names[j].split(':')[1].strip()}: all genes {m.t_a.corr(m.t_b, method='spearman'):.2f}; PPRE genes {m[m.in_ppre_top2000_a].t_a.corr(m[m.in_ppre_top2000_a].t_b, method='spearman'):.2f}")
 
     R = pd.DataFrame(res)[["status", "test", "statistic", "random_mean", "random_sd", "random_2.5%", "random_97.5%", "p_empirical", "n_random_sets"]]
     R["significant_at_0.025"] = np.where(R["status"] == "primary", R["p_empirical"] < ALPHA_FAMILY, np.nan)
