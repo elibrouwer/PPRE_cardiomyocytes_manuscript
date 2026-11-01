@@ -140,13 +140,11 @@ The 42 human-source motifs of `data/motifs/motif_inventory_human_only.csv`, coun
 inventory <- read.csv(motif_inventory, fileEncoding = "UTF-8-BOM")
 inventory$database_short <- factor(sub(" .*", "", inventory$database), levels = c("JASPAR", "HOCOMOCO", "CIS-BP"))
 inventory$receptor <- gsub("::", ":", inventory$name)
-receptor_order <- c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG",
-                    "PPARA:RXRA", "PPARA:RXRB", "PPARA:RXRG", "PPARD:RXRA", "PPARD:RXRB", "PPARD:RXRG",
-                    "PPARG:RXRA", "PPARG:RXRB", "PPARG:RXRG")
+receptor_order <- c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG", "PPARA:RXRA", "PPARG:RXRA")  # combinations without a motif are left out
 inventory$receptor <- factor(inventory$receptor, levels = rev(receptor_order))
 motif_counts <- inventory %>% count(receptor, database_short, .drop = FALSE)
 panel_h <- ggplot(motif_counts, aes(n, receptor, fill = database_short)) +
-  geom_col(position = position_dodge2(preserve = "single", reverse = TRUE), width = 0.8) +
+  geom_col(position = position_dodge2(preserve = "single", reverse = TRUE), width = 0.85) +
   scale_x_continuous(breaks = seq(0, 10, 2), expand = expansion(mult = c(0, 0.05))) +
   scale_fill_manual(values = c(JASPAR = "#3A7DBF", HOCOMOCO = "#F0524D", "CIS-BP" = "#4DAF4A")) +
   scale_y_discrete(drop = FALSE) + guides(fill = guide_legend(reverse = FALSE)) +
@@ -165,7 +163,7 @@ dir.create(panel_dir, showWarnings = FALSE, recursive = TRUE)
 panels <- list(A_gene_sets_venn = list(panel_a, 4, 3.4), B_score_vs_expression = list(panel_b, 5, 4),
                C_sites_per_promoter = list(panel_c, 4.5, 3.6), D_PPRE_score_distribution = list(panel_d, 4.5, 3.6),
                E_sites_vs_promoter_length = list(panel_e, 4.5, 3.8), F_reference_gene_scores = list(panel_f, 4, 3.6),
-               G_ORA_GOBP = list(panel_g, 6.5, 4), H_motifs_per_receptor = list(panel_h, 4.5, 4))
+               G_ORA_GOBP = list(panel_g, 6.5, 4), H_motifs_per_receptor = list(panel_h, 4, 2.6))
 for (name in names(panels)) ggsave(file.path(panel_dir, paste0("panel_", name, ".pdf")), panels[[name]][[1]], width = panels[[name]][[2]], height = panels[[name]][[3]])
 list.files(panel_dir)
 ```
