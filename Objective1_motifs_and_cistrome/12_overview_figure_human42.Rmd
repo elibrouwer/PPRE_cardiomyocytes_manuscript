@@ -64,8 +64,8 @@ venn_genelist <- list("GTEx genes" = unique(gtex_all_genes$gene_name),
                       "Genes with a PPRE
 in the promoter" = sort(unique(na.omit(genes_with_ppre$SYMBOL))))
 circle <- function(x0, y0, r = 1, n = 200) data.frame(x = x0 + r * cos(seq(0, 2 * pi, length.out = n)), y = y0 + r * sin(seq(0, 2 * pi, length.out = n)))
-set_colours <- c("GTEx genes" = "#7F7F7F", "Expressed cardiomyocyte genes" = "#009E73", "Genes with a PPRE
-in the promoter" = "#CC79A7")
+set_colours <- c("GTEx genes" = "black", "Expressed cardiomyocyte genes" = "black", "Genes with a PPRE
+in the promoter" = "black")   # black and white
 venn_circles <- rbind(cbind(set = "GTEx genes", circle(-0.55, 0.45)), cbind(set = "Expressed cardiomyocyte genes", circle(0.55, 0.45)),
                       cbind(set = "Genes with a PPRE\nin the promoter", circle(0, -0.5)))
 venn_circles$set <- factor(venn_circles$set, levels = names(set_colours))
@@ -81,13 +81,12 @@ region_table <- data.frame(
 region_table$n <- vapply(region_table$regions, function(r) region_count(venn_genelist, r), 0)
 region_table$label <- format(region_table$n, big.mark = ",", trim = TRUE)
 panel_a <- ggplot() +
-  geom_polygon(data = venn_circles, aes(x, y, group = set, fill = set), alpha = 0.18, colour = NA) +
-  geom_path(data = venn_circles, aes(x, y, group = set, colour = set), linewidth = 0.5) +
+  geom_path(data = venn_circles, aes(x, y, group = set, colour = set), linewidth = 0.6) +
   geom_text(data = subset(region_table, n > 0), aes(x, y, label = label), size = 2.6) +
-  annotate("text", x = c(-1.55, 1.55, 0), y = c(1.55, 1.55, -1.65), label = c("GTEx genes", "Expressed\ncardiomyocyte genes", "Genes with a PPRE\nin the promoter"),
+  annotate("text", x = c(-1.55, 1.55, 0), y = c(1.55, 1.55, -1.85), label = c("GTEx genes", "Expressed\ncardiomyocyte genes", "Genes with a PPRE\nin the promoter"),
            size = 2.5, fontface = "bold", lineheight = 0.9) +
-  scale_fill_manual(values = set_colours) + scale_colour_manual(values = set_colours) +
-  coord_fixed(clip = "off", xlim = c(-2.05, 2.05), ylim = c(-1.75, 1.75)) + theme_void() + theme(legend.position = "none", plot.margin = margin(4, 4, 4, 4))
+  scale_colour_manual(values = set_colours) +
+  coord_fixed(clip = "off", xlim = c(-2.05, 2.05), ylim = c(-2.1, 1.75)) + theme_void() + theme(legend.position = "none", plot.margin = margin(4, 4, 4, 4))
 panel_a_region_counts <- region_table[, c("n", "label")]
 panel_a
 ```
@@ -140,6 +139,7 @@ panel_e <- ggplot(score_table, aes(promoter_length / 1000, n_sites + 1)) + geom_
   geom_text_repel(data = reference_genes, aes(label = SYMBOL, colour = group_gene), size = label_size, min.segment.length = 0, segment.size = 0.2,
                   box.padding = 0.35, max.overlaps = Inf, seed = 1, show.legend = FALSE) +
   scale_colour_manual(values = gene_colours, breaks = names(gene_colours)) + scale_x_log10(labels = scales::label_number(drop0trailing = TRUE)) + scale_y_log10(labels = scales::label_number(drop0trailing = TRUE)) +
+  coord_cartesian(xlim = c(3.3, 200)) +      # promoters are at least 4 kb (except a few outliers); the empty strip left of 3 kb is not shown
   annotation_logticks(sides = "bl", size = 0.2, short = unit(0.6, "mm"), mid = unit(0.9, "mm"), long = unit(1.2, "mm")) +
   labs(x = "Promoter length (kb)", y = "PPRE sites per promoter + 1") + base_theme +
   guides(colour = guide_legend(override.aes = list(size = 1.6)))
