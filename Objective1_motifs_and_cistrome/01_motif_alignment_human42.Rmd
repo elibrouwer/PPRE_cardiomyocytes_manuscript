@@ -374,40 +374,42 @@ scale and the y-axis, and the PPAR and RXR half-sites (AGGTCA) are boxed, so tha
 in both panels. Column 1 is the first column of the trimmed canvas.
 
 ```{r consensus-figure-clean, fig.width=7, fig.height=4.6}
-# half-sites of the rule-based consensus (columns 2-7 and 9-14 of the 15-column consensus), moved to the trimmed canvas
+# half-sites of the rule-based consensus (columns 2-7 and 9-14 of its 15 columns), moved to the plotted columns
 informative_cols <- which(shared_ic(manual_pfm_padded) > 0.05)
-clean_columns <- max(1, min(informative_cols) - 1):min(ncol(manual_pfm_padded@mat), max(informative_cols) + 1)
-clean_pfm <- function(p, title) {
-  m <- p@mat[, clean_columns]; colnames(m) <- seq_along(clean_columns); new("pfm", mat = m, name = title)
+compact_columns <- max(1, min(informative_cols) - 1):min(ncol(manual_pfm_padded@mat), max(informative_cols) + 1)
+make_consensus_figure <- function(columns, file) {
+  clean_pfm <- function(p, title) {
+    m <- p@mat[, columns]; colnames(m) <- seq_along(columns); new("pfm", mat = m, name = title)
+  }
+  manual_clean <- clean_pfm(manual_pfm_padded, "Manual alignment")
+  unsupervised_clean <- clean_pfm(unsupervised_pfm_padded, "Unsupervised alignment (MotifStack)")
+  manual_start <- manual_offset - (min(shown_columns) - 1) - (min(columns) - 1)
+  half_sites <- list(PPAR = manual_start + c(2, 7), RXR = manual_start + c(9, 14))
+  column_width <- (0.995 - 0.105) / ncol(manual_clean@mat)       # logo columns span 0.105-0.995 of the panel width
+  logo_panel <- function(pfm, panel_letter, x_label) {
+    grid::grid.grabExpr({
+      plotMotifLogo(pfm, motifName = "", ylab = "Information content", xlab = x_label, margins = c(3.6, 4.1, 1.8, 0.1), newpage = FALSE)
+      for (site in names(half_sites)) {
+        box <- 0.105 + (half_sites[[site]] - c(1, 0)) * column_width
+        grid.rect(x = unit(mean(box), "npc"), y = unit(0.49, "npc"), width = unit(diff(box), "npc"), height = unit(0.70, "npc"),
+                  gp = gpar(col = "red", fill = NA, lwd = 1.6))
+        if (panel_letter == "A")
+          grid.text(paste(site, "half-site"), x = unit(mean(box), "npc"), y = unit(0.985, "npc"), just = c("center", "top"),
+                    gp = gpar(fontface = "bold", fontsize = 9))
+      }
+      grid.text(paste(panel_letter, " ", pfm@name), x = unit(0.005, "npc"), y = unit(0.985, "npc"), just = c("left", "top"),
+                gp = gpar(fontface = "bold", fontsize = 9.5))
+    })
+  }
+  draw <- function() grid.arrange(logo_panel(manual_clean, "A", NA), logo_panel(unsupervised_clean, "B", "Position"), ncol = 1)
+  pdf(file.path(output_directory, file), width = 7, height = 4.6)
+  draw()
+  dev.off()
+  draw()
 }
-manual_clean <- clean_pfm(manual_pfm_padded, "Manual alignment")
-unsupervised_clean <- clean_pfm(unsupervised_pfm_padded, "Unsupervised alignment (MotifStack)")
-# canvas column of the first manual column in the trimmed canvas (shown_columns trimming, then clean_columns trimming)
-manual_start <- manual_offset - (min(shown_columns) - 1) - (min(clean_columns) - 1)
-half_sites <- list(PPAR = manual_start + c(2, 7), RXR = manual_start + c(9, 14))
-n_cols <- ncol(manual_clean@mat)
-plot_left <- 0.105; plot_right <- 0.995          # fraction of the panel width covered by the logo columns
-column_width <- (plot_right - plot_left) / n_cols
-logo_panel <- function(pfm, panel_letter, x_label) {
-  grid::grid.grabExpr({
-    plotMotifLogo(pfm, motifName = "", ylab = "Information content", xlab = x_label, margins = c(3.6, 4.1, 1.8, 0.1), newpage = FALSE)
-    for (site in names(half_sites)) {
-      box <- plot_left + (half_sites[[site]] - c(1, 0)) * column_width
-      grid.rect(x = unit(mean(box), "npc"), y = unit(0.49, "npc"), width = unit(diff(box), "npc"), height = unit(0.70, "npc"),
-                gp = gpar(col = "red", fill = NA, lwd = 1.6))
-      if (panel_letter == "A")
-        grid.text(paste(site, "half-site"), x = unit(mean(box), "npc"), y = unit(0.985, "npc"), just = c("center", "top"),
-                  gp = gpar(fontface = "bold", fontsize = 9))
-    }
-    grid.text(paste(panel_letter, " ", pfm@name), x = unit(0.005, "npc"), y = unit(0.985, "npc"), just = c("left", "top"),
-              gp = gpar(fontface = "bold", fontsize = 9.5))
-  })
-}
-clean_figure <- function() grid.arrange(logo_panel(manual_clean, "A", NA), logo_panel(unsupervised_clean, "B", "Position"), ncol = 1)
-pdf(file.path(output_directory, "consensus_manual_vs_unsupervised_human42.pdf"), width = 7, height = 4.6)
-clean_figure()
-dev.off()
-clean_figure()
+# compact version (informative columns only) and a version with the full tails of both consensus sequences
+make_consensus_figure(seq_len(ncol(manual_pfm_padded@mat)), "consensus_manual_vs_unsupervised_human42_full_tails.pdf")
+make_consensus_figure(compact_columns, "consensus_manual_vs_unsupervised_human42.pdf")
 ```
 
 # Export MEME files for FIMO
