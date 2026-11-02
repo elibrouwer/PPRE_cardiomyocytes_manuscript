@@ -67,7 +67,7 @@ The motifs are loaded in in a GRanges object, one motif at a time.
 # Only hits within 3.1 kb upstream and 1.1 kb downstream of a TSS (a small margin around the ChIPseeker window)
 # are given to ChIPseeker
 promoter_zone <- reduce(suppressWarnings(trim(promoters(txdb, upstream = 3100, downstream = 1100))), ignore.strand = TRUE)
-promoter_zone <- keepStandardChromosomes(promoter_zone, pruning.mode = "coarse")
+txdb_seqlevels <- seqlevels(txdb)
 
 # Function to process and annotate one FIMO file (reads the file, annotates every motif in it)
 fimo_analyzer <- function(fimo_file_path, txdb){
@@ -84,13 +84,14 @@ fimo_analyzer <- function(fimo_file_path, txdb){
     gr_current <- GRanges(seqnames = fimo_motif$sequence_name, ranges = IRanges(start = fimo_motif$start, end = fimo_motif$stop),
                           strand = fimo_motif$strand, score = fimo_motif$score, pvalue = fimo_motif$pvalue,
                           qvalue = fimo_motif$qvalue, motif_id = fimo_motif$motif_id, motif_seq = fimo_motif$matched_sequence)
-    suppressWarnings(seqlevelsStyle(gr_current) <- "UCSC")
-    gr_current <- keepStandardChromosomes(gr_current, pruning.mode = "coarse")
+    # all 194 sequences of the scan are renamed to the UCSC names (no sequence is dropped)
+    seqlevels(gr_current) <- ensembl_to_ucsc(seqlevels(gr_current), seqnames(BSgenome.Hsapiens.UCSC.hg38))
     saveRDS(granges(gr_current, use.mcols = FALSE), file.path(hit_ranges_dir, paste0(motif, ".rds")))   # ranges only, used for the overlap heatmap
 
-    #ChIPseeker, specify the search window 3kb up and 1kb down, sameStrand = TRUE
+    #ChIPseeker, specify the search window 3kb up and 1kb down, default strand settings (sameStrand = FALSE)
     near_tss <- gr_current[overlapsAny(gr_current, promoter_zone, ignore.strand = TRUE)]
-    peaks <- annotatePeak(near_tss, tssRegion = c(-3000, 1000), TxDb = txdb, annoDb = "org.Hs.eg.db", sameStrand = TRUE, verbose = FALSE)
+    near_tss <- keepSeqlevels(near_tss, intersect(seqlevelsInUse(near_tss), txdb_seqlevels), pruning.mode = "coarse")   # scaffolds without a gene model have no promoter hits
+    peaks <- annotatePeak(near_tss, tssRegion = c(-3000, 1000), TxDb = txdb, annoDb = "org.Hs.eg.db", sameStrand = FALSE, verbose = FALSE)
     peaks_df <- as.data.frame(peaks)
     nearby_peaks <- peaks_df[grepl("Promoter", peaks_df$annotation), ] #only keep the genes that are in the promoter
     write.table(nearby_peaks, file.path(chipseeker_dir, paste0(motif, ".txt")), sep = " ")
@@ -245,40 +246,58 @@ print(sprintf("Overlap (percent of hits): mean %.1f, median %.1f, maximum %.1f",
 print(sprintf("Jaccard (base pairs): mean %.1f, median %.1f, maximum %.1f", mean(jaccard_matrix[upper.tri(jaccard_matrix)]), median(jaccard_matrix[upper.tri(jaccard_matrix)]), max(jaccard_matrix[upper.tri(jaccard_matrix)])))
 ```
 
-```{r motif-jaccard-heatmap}
-# Order of the motifs: motif type, database, name
-motif_type_order <- c("Full-PPARA::RXRA", "Full-PPARG::RXRA", "Half-PPARA", "Half-PPARD", "Half-PPARG", "Half-RXRA", "Half-RXRB", "Half-RXRG")
-motif_groups_heatmap <- motif_groups[rownames(jaccard_matrix), ]
-motif_groups_heatmap$Motif_type <- factor(motif_groups_heatmap$Motif_type, levels = motif_type_order)
-motif_groups_heatmap$Motif_db <- factor(motif_groups_heatmap$Motif_db, levels = c("HOCOMOCO", "JASPAR", "CIS-BP"))
-ordered_motifs <- motif_groups_heatmap %>% arrange(Motif_type, Motif_db, Motif) %>% pull(Motif)
+Lower triangle of the pairwise Jaccard overlap (base pairs) between the hits of the 42 motifs. Motifs are grouped by receptor
+(black triangles = comparisons within one receptor), then by database; the colour strip on the left is the database. The
+motif labels run along the diagonal. Cells with a Jaccard overlap of 30% or more carry their value.
 
-# Reorder matrix and annotations, keep only the lower triangle (every pair once)
-mat <- round(jaccard_matrix[ordered_motifs, ordered_motifs], 1)
-mat[upper.tri(mat, diag = FALSE)] <- NA
-annotation_df <- motif_groups_heatmap[ordered_motifs, c("Motif_db", "Motif_type"), drop = FALSE]
-colnames(annotation_df) <- c("Motif database", "Motif type")
+```{r motif-jaccard-heatmap, fig.width=7.2, fig.height=5.6}
+inventory <- read.csv(motif_inventory, fileEncoding = "UTF-8-BOM")
+db_short <- c("JASPAR 2026" = "JASPAR", "HOCOMOCO v13/v14 CORE" = "HOCOMOCO", "CIS-BP 3.10" = "CIS-BP")
+receptor_levels <- c("PPARA:RXRA", "PPARG:RXRA", "PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG")
+short_label <- function(id) {
+  id <- sub("^(RXR[ABG])\\.H13CORE\\.", "H13.", id)     # HOCOMOCO: RXRA.H13CORE.0.PS.A -> H13.0.PS.A
+  id <- sub("^[A-Z]+_(M[0-9]+)_3\\.10$", "\\1", id)      # CIS-BP: RXRA_M05883_3.10 -> M05883
+  id
+}
+motif_info <- inventory %>%
+  filter(motif_id %in% rownames(jaccard_matrix)) %>%
+  transmute(motif = motif_id, receptor = factor(gsub("::", ":", name), levels = receptor_levels),
+            database = factor(db_short[database], levels = c("JASPAR", "HOCOMOCO", "CIS-BP")), label = short_label(motif_id)) %>%
+  arrange(receptor, database, motif) %>% mutate(index = row_number())
+n_motifs <- nrow(motif_info)
+m <- jaccard_matrix[motif_info$motif, motif_info$motif]
 
-annotation_colors <- list(
-  `Motif database` = c("HOCOMOCO" = "#4C78A8", "JASPAR" = "#6CC24A", "CIS-BP" = "#E4A11B"),
-  `Motif type` = c("Full-PPARA::RXRA" = "#F28E7F", "Full-PPARG::RXRA" = "#C94C62",
-                   "Half-PPARA" = "#D6B82C", "Half-PPARD" = "#8FAF3C", "Half-PPARG" = "#D98F39",
-                   "Half-RXRA" = "#3DB7C4", "Half-RXRB" = "#377EB8", "Half-RXRG" = "#59C3A5"))
-heatmap_colors <- colorRampPalette(c("#3B6FB6", "#A7CFE3", "#F7F7D4", "#F6B26B", "#D73027"))(100)
+cells <- expand.grid(col = seq_len(n_motifs), row = seq_len(n_motifs)) %>% filter(row > col)   # lower triangle, every pair once
+cells$value <- m[cbind(cells$row, cells$col)]
+diagonal <- data.frame(i = seq_len(n_motifs))
+group_size <- table(motif_info$receptor); group_size <- group_size[group_size > 0]
+groups <- data.frame(receptor = names(group_size), end = cumsum(as.integer(group_size)))
+groups$start <- c(1, head(groups$end, -1) + 1); groups$mid <- (groups$start + groups$end) / 2
+triangles <- do.call(rbind, lapply(seq_len(nrow(groups)), function(g) with(groups[g, ],
+  data.frame(receptor = receptor, x = c(start, start, end + 1) - 0.5, y = c(start, end + 1, end + 1) - 0.5))))
+db_colours <- c(JASPAR = "#4DAF4A", HOCOMOCO = "#E4572E", "CIS-BP" = "#3A7DBF")
 
-heatmap_plot <- pheatmap(mat, cluster_rows = FALSE, cluster_cols = FALSE,
-                         annotation_row = annotation_df, annotation_col = annotation_df, annotation_colors = annotation_colors,
-                         color = heatmap_colors, breaks = seq(0, 100, length.out = 101), na_col = "white", border_color = NA,
-                         fontsize = 8, fontsize_row = 7, fontsize_col = 7, angle_col = 90,
-                         main = "Pairwise motif-hit Jaccard overlap (%)", silent = TRUE)
+jaccard_figure <- ggplot() +
+  geom_tile(data = cells, aes(col, row, fill = value), colour = "white", linewidth = 0.12) +
+  geom_tile(data = diagonal, aes(i, i), fill = "grey80", colour = "white", linewidth = 0.12) +
+  geom_text(data = subset(cells, value >= 30 & value <= 65), aes(col, row, label = round(value)), size = 1.8, colour = "grey10") +
+  geom_text(data = subset(cells, value > 65), aes(col, row, label = round(value)), size = 1.8, colour = "white") +
+  # outline of the motifs of one receptor (the blocks on the diagonal are the within-receptor comparisons)
+  geom_polygon(data = triangles, aes(x, y, group = receptor), fill = NA, colour = "black", linewidth = 0.3) +
+  # motif labels along the diagonal
+  geom_text(data = motif_info, aes(index + 1.1, index, label = label), hjust = 0, size = 2.2) +
+  # database strip and receptor labels on the left
+  geom_point(data = motif_info, aes(x = -0.2, y = index, colour = database), shape = 15, size = 1.9) +
+  geom_text(data = groups, aes(x = -1.1, y = mid, label = receptor), hjust = 1, size = 2.8, fontface = "bold") +
+  scale_colour_manual(values = db_colours, name = "Motif database", guide = guide_legend(override.aes = list(size = 3))) +
+  scale_fill_gradientn(colours = c("#F7FBFF", "#C6DBEF", "#6BAED6", "#2171B5", "#08306B"), limits = c(0, 100), name = "Jaccard\noverlap (%)",
+                       guide = guide_colourbar(barwidth = 0.5, barheight = 5, ticks.colour = "black", ticks.linewidth = 0.3)) +
+  scale_y_reverse(expand = expansion(add = 0.5)) + scale_x_continuous(expand = expansion(add = 0.5), limits = c(-6.5, n_motifs + 7)) +
+  coord_fixed(clip = "off") + theme_void(base_size = 8) +
+  theme(legend.position = c(0.80, 0.80), legend.box = "horizontal", legend.title = element_text(size = 7, face = "bold"), legend.text = element_text(size = 6.5))
 
-pdf(file = file.path(results_dir, "motif_jaccard_overlap_triangular.pdf"), width = 12, height = 10, useDingbats = FALSE)
-grid.newpage()
-grid.draw(heatmap_plot$gtable)
-dev.off()
-
-grid.newpage()
-grid.draw(heatmap_plot$gtable)
+ggsave(file.path(results_dir, "motif_jaccard_overlap_triangular.pdf"), jaccard_figure, width = 7.2, height = 5.6)
+jaccard_figure
 ```
 
 # Genome coverage of the PPRE hits
