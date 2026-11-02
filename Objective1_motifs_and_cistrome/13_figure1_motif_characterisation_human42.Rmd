@@ -1,0 +1,106 @@
+---
+title: "Figure 1: motif characterisation and genome-wide prediction (42 motifs)"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+---
+
+This file makes the panels of the first results figure from the 42-motif results, each at the size it has in the manuscript:
+
+* **A** number of motifs per receptor and database (this notebook, from `data/motifs/motif_inventory_human_only.csv`),
+* **B** PPRE reference motif and the consensus of the manual and the unsupervised alignment (made in `01_motif_alignment_human42.Rmd`),
+* **C** schematic of the genome-wide scan (drawn by hand, left empty here),
+* **D** pairwise Jaccard overlap of the motif hits (made in `03_chipseeker_fimo_analysis_human42.Rmd`),
+* **E** number of FIMO hits against motif width, **F** and **G** number of hits and motif width by motif type (this notebook, from the table written by notebook 03; the same tests as in `06_motif_statistics_and_repeats_human42.Rmd`).
+
+The panels made here are saved as separate PDFs in `results/figure1_panels/`.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(pacman)
+p_load(dplyr, ggplot2, ggpubr, here)
+source(here("paths.R"))
+panel_dir <- file.path(results_dir, "figure1_panels")
+dir.create(panel_dir, showWarnings = FALSE, recursive = TRUE)
+base_theme <- theme_classic(base_size = 7) +
+  theme(axis.line = element_line(linewidth = 0.3), axis.ticks = element_line(linewidth = 0.3), legend.title = element_blank(),
+        legend.key.size = unit(0.3, "cm"), legend.text = element_text(size = 6.5), plot.margin = margin(4, 6, 4, 4))
+```
+
+# Panel A: motifs per receptor and database
+
+```{r panel-a}
+inventory <- read.csv(motif_inventory, fileEncoding = "UTF-8-BOM")
+inventory$database_short <- factor(sub(" .*", "", inventory$database), levels = c("JASPAR", "HOCOMOCO", "CIS-BP"))
+inventory$receptor <- gsub("::", ":", inventory$name)
+receptor_order <- c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG", "PPARA:RXRA", "PPARA:RXRB", "PPARA:RXRG",
+                    "PPARD:RXRA", "PPARD:RXRB", "PPARD:RXRG", "PPARG:RXRA", "PPARG:RXRB", "PPARG:RXRG")   # empty rows are kept: they show which heterodimers have no motif
+inventory$receptor <- factor(inventory$receptor, levels = rev(receptor_order))
+motif_counts <- inventory %>% count(receptor, database_short, .drop = FALSE)
+panel_a <- ggplot(motif_counts, aes(n, receptor, fill = database_short)) +
+  geom_col(position = position_dodge2(preserve = "single", reverse = TRUE), width = 0.85, colour = "black", linewidth = 0.2) +
+  scale_fill_manual(values = c(JASPAR = "grey25", HOCOMOCO = "grey95", "CIS-BP" = "grey65")) +
+  scale_x_continuous(breaks = seq(0, 10, 2), expand = expansion(mult = c(0, 0.05))) + scale_y_discrete(drop = FALSE) +
+  labs(x = "Number of motifs", y = NULL) + base_theme + theme(legend.position = c(0.8, 0.9))
+panel_a
+```
+
+# Panels E to G: hits against motif width and motif type
+
+```{r panel-e-g}
+motif_info <- read.csv(motif_table)                                                   # receptor, type and database of the 42 motifs
+motif_summary <- read.csv(file.path(results_dir, "motif_summary_chipseeker_42.csv"))   # written by notebook 03
+motif_stats <- motif_summary %>% dplyr::rename(motif = Motif_name) %>%
+  left_join(motif_info %>% dplyr::select(motif, receptor, type), by = "motif")
+motif_stats$family <- factor(ifelse(motif_stats$type == "heterodimer", "Full-PPAR::RXR", paste0("Half-", motif_stats$type)),
+                             levels = c("Half-PPAR", "Half-RXR", "Full-PPAR::RXR"))
+motif_stats$receptor_label <- ifelse(motif_stats$type == "heterodimer", "PPAR::RXR", motif_stats$receptor)
+family_colours <- c("Half-PPAR" = "#4F86D9", "Half-RXR" = "#D96C6C", "Full-PPAR::RXR" = "#9A86CC")
+
+spearman <- cor.test(motif_stats$Mean_width, motif_stats$N_amount, method = "spearman", exact = FALSE)
+panel_e <- ggplot(motif_stats, aes(Mean_width, N_amount)) +
+  geom_smooth(method = "lm", se = FALSE, colour = "black", linewidth = 0.4) +
+  geom_point(aes(colour = family), size = 1.5, alpha = 0.85) +
+  annotate("text", x = -Inf, y = Inf, hjust = -0.1, vjust = 1.4, size = 2.3,
+           label = sprintf("Spearman rho = %.2f, p = %.2g", spearman$estimate, spearman$p.value)) +
+  scale_colour_manual(values = family_colours) + scale_y_log10(labels = scales::label_number(big.mark = ",")) +
+  labs(x = "Motif width (bp)", y = "Number of FIMO hits (genome-wide)") + base_theme + theme(legend.position = "bottom", legend.margin = margin(-4, 0, 0, 0))
+
+make_boxplot <- function(y, ylab) {
+  ggplot(motif_stats, aes(family, .data[[y]], fill = family, colour = family)) +
+    geom_boxplot(alpha = 0.7, width = 0.55, outlier.shape = NA, linewidth = 0.3, colour = "black") +
+    geom_jitter(width = 0.12, size = 1, alpha = 0.8, colour = "black") +
+    stat_compare_means(method = "kruskal.test", label.y = max(motif_stats[[y]]) * 1.22, size = 2.2, label.x.npc = "left") +
+    scale_fill_manual(values = family_colours) + scale_colour_manual(values = family_colours) +
+    scale_y_continuous(expand = expansion(mult = c(0.05, 0.3))) +
+    labs(x = NULL, y = ylab) + base_theme + theme(legend.position = "none", axis.text.x = element_text(size = 5.5))
+}
+panel_f <- make_boxplot("N_amount", "Number of FIMO hits") + scale_y_continuous(labels = scales::label_number(big.mark = ","), expand = expansion(mult = c(0.05, 0.3)))
+panel_g <- make_boxplot("Mean_width", "Motif width (bp)")
+print(table(motif_stats$family))
+panel_e; panel_f; panel_g
+```
+
+# Save the panels
+
+Every panel is saved as its own PDF at the size it takes in the figure of the manuscript (page width 7.2 inches), so the panels
+can be placed without rescaling the text. Panels B and D are made by notebooks 01 and 03 at their size in the figure
+(B 7.2 x 6 inches, D 7.2 x 5.6 inches, full width); panel C is the schematic.
+
+```{r save-panels}
+panels <- list(A_motifs_per_receptor = list(panel_a, 3.1, 2.5), E_hits_vs_motif_width = list(panel_e, 2.5, 2.5),
+               F_hits_by_motif_type = list(panel_f, 2.2, 2.5), G_width_by_motif_type = list(panel_g, 2.2, 2.5))
+for (name in names(panels)) ggsave(file.path(panel_dir, paste0("figure1_panel_", name, ".pdf")), panels[[name]][[1]],
+                                   width = panels[[name]][[2]], height = panels[[name]][[3]])
+list.files(panel_dir)
+```
+
+# Session info
+
+```{r session-info}
+sessionInfo()
+```
