@@ -28,7 +28,7 @@ TEPIC-style sum, maximum, median and average of the FIMO scores; those four scor
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 library(pacman)
-p_load(dplyr, ggplot2, ggrepel, ggvenn, here)
+p_load(dplyr, ggplot2, ggrepel, scales, stringr, patchwork, here)
 source(here("paths.R"))
 ```
 
@@ -47,91 +47,135 @@ receptor_genes <- c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG")
 score_table$group_gene <- ifelse(score_table$SYMBOL %in% known_genes, "Known PPRE-responsive",
                           ifelse(score_table$SYMBOL %in% receptor_genes, "PPAR / RXR gene", "other"))
 reference_genes <- score_table[score_table$group_gene != "other", ]
-gene_colours <- c("Known PPRE-responsive" = "#D96C6C", "PPAR / RXR gene" = "#4F86D9")
-base_theme <- theme_classic(base_size = 9) + theme(legend.title = element_blank(), legend.position = "bottom")
+gene_colours <- c("Known PPRE-responsive" = "#D55E00", "PPAR / RXR gene" = "#0072B2")     # colour-blind safe, same in all panels
+base_theme <- theme_classic(base_size = 7) +
+  theme(axis.line = element_line(linewidth = 0.3), axis.ticks = element_line(linewidth = 0.3),
+        legend.title = element_blank(), legend.position = "top", legend.key.size = unit(0.3, "cm"),
+        legend.margin = margin(0, 0, -4, 0), legend.text = element_text(size = 6.5),
+        plot.margin = margin(4, 6, 4, 4))
+label_size <- 2.2                                                                           # gene labels (mm, about 6.2 pt)
 ```
 
 # Panel A: gene sets
 
 ```{r panel-a}
-venn_genelist <- list("GTEX genes" = unique(gtex_all_genes$gene_name),
-                      "Expressed
-cardiomyocyte genes" = sort(unique(na.omit(gtex_non_zero$HGNC_gene_name))),
-                      "All motif
-PPRE genes" = sort(unique(na.omit(genes_with_ppre$SYMBOL))))
-panel_a <- ggvenn(venn_genelist, show_percentage = FALSE, fill_color = c("white", "white", "white"),
-                  stroke_size = 1, set_name_size = 2.4, text_size = 2.6) +
-  coord_fixed(clip = "off") + theme(plot.margin = margin(16, 36, 24, 36))
+venn_genelist <- list("GTEx genes" = unique(gtex_all_genes$gene_name),
+                      "Expressed cardiomyocyte genes" = sort(unique(na.omit(gtex_non_zero$HGNC_gene_name))),
+                      "Genes with a PPRE
+in the promoter" = sort(unique(na.omit(genes_with_ppre$SYMBOL))))
+circle <- function(x0, y0, r = 1, n = 200) data.frame(x = x0 + r * cos(seq(0, 2 * pi, length.out = n)), y = y0 + r * sin(seq(0, 2 * pi, length.out = n)))
+set_colours <- c("GTEx genes" = "#7F7F7F", "Expressed cardiomyocyte genes" = "#009E73", "Genes with a PPRE
+in the promoter" = "#CC79A7")
+venn_circles <- rbind(cbind(set = "GTEx genes", circle(-0.55, 0.45)), cbind(set = "Expressed cardiomyocyte genes", circle(0.55, 0.45)),
+                      cbind(set = "Genes with a PPRE\nin the promoter", circle(0, -0.5)))
+venn_circles$set <- factor(venn_circles$set, levels = names(set_colours))
+region_count <- function(sets, in_sets) {
+  in_all <- Reduce(union, sets); members <- rep(TRUE, length(in_all))
+  for (s in names(sets)) members <- members & ((in_all %in% sets[[s]]) == (s %in% in_sets))
+  sum(members)
+}
+set_names <- names(venn_genelist)
+region_table <- data.frame(
+  regions = I(list(set_names[1], set_names[2], set_names[3], set_names[1:2], set_names[c(1, 3)], set_names[2:3], set_names)),
+  x = c(-1.05, 1.05, 0, 0, -0.62, 0.62, 0), y = c(0.75, 0.75, -1.05, 0.95, -0.2, -0.2, 0.15))
+region_table$n <- vapply(region_table$regions, function(r) region_count(venn_genelist, r), 0)
+region_table$label <- format(region_table$n, big.mark = ",", trim = TRUE)
+panel_a <- ggplot() +
+  geom_polygon(data = venn_circles, aes(x, y, group = set, fill = set), alpha = 0.18, colour = NA) +
+  geom_path(data = venn_circles, aes(x, y, group = set, colour = set), linewidth = 0.5) +
+  geom_text(data = subset(region_table, n > 0), aes(x, y, label = label), size = 2.6) +
+  annotate("text", x = c(-1.55, 1.55, 0), y = c(1.55, 1.55, -1.65), label = c("GTEx genes", "Expressed\ncardiomyocyte genes", "Genes with a PPRE\nin the promoter"),
+           size = 2.5, fontface = "bold", lineheight = 0.9) +
+  scale_fill_manual(values = set_colours) + scale_colour_manual(values = set_colours) +
+  coord_fixed(clip = "off", xlim = c(-2.05, 2.05), ylim = c(-1.75, 1.75)) + theme_void() + theme(legend.position = "none", plot.margin = margin(4, 4, 4, 4))
+panel_a_region_counts <- region_table[, c("n", "label")]
 panel_a
 ```
-
 # Panel B: PPRE score against expression
 
 ```{r panel-b}
-expression_score <- cm_expression %>% dplyr::select(ensembl_gene_id, SYMBOL, expression_value) %>%
+expression_score <- cm_expression %>% distinct(ensembl_gene_id, SYMBOL, expression_value) %>%
   inner_join(score_table %>% dplyr::select(ENSEMBL, PPRE_score_percentile, group_gene), by = c("ensembl_gene_id" = "ENSEMBL"))
 labelled <- expression_score[expression_score$group_gene != "other", ]
 panel_b <- ggplot(expression_score, aes(expression_value, PPRE_score_percentile)) +
-  geom_point(size = 0.3, alpha = 0.4, colour = "grey30") +
-  geom_point(data = labelled, aes(colour = group_gene), size = 1.6) +
-  geom_text_repel(data = labelled, aes(label = SYMBOL, colour = group_gene), size = 2.4, show.legend = FALSE, max.overlaps = 30) +
-  scale_colour_manual(values = gene_colours) +
-  labs(x = "Expression in cardiomyocytes (GTEx snRNA-seq)", y = "PPRE score") + base_theme
+  geom_point(size = 0.25, alpha = 0.12, colour = "grey20", stroke = 0) +
+  geom_point(data = labelled, aes(colour = group_gene), size = 1.3) +
+  geom_text_repel(data = labelled, aes(label = SYMBOL, colour = group_gene), size = label_size, min.segment.length = 0, segment.size = 0.2,
+                  box.padding = 0.35, max.overlaps = Inf, seed = 1, show.legend = FALSE) +
+  scale_colour_manual(values = gene_colours, breaks = names(gene_colours)) +
+  scale_y_continuous(breaks = seq(0, 100, 25), expand = expansion(mult = c(0.01, 0.03))) +
+  scale_x_continuous(trans = "sqrt", breaks = c(0, 0.1, 0.5, 1, 2, 4), expand = expansion(mult = c(0.01, 0.03))) +
+  labs(x = "Expression in cardiomyocytes (GTEx snRNA-seq)", y = "PPRE score (percentile)") + base_theme +
+  guides(colour = guide_legend(override.aes = list(size = 1.6)))
 panel_b
 print(paste0("Genes in panel B: ", nrow(expression_score), "; Spearman correlation score vs expression: ",
              round(cor(expression_score$expression_value, expression_score$PPRE_score_percentile, method = "spearman"), 2)))
 ```
-
 # Panels C and D: score distributions
 
 ```{r panel-c-d}
-histogram_with_reference <- function(variable, binwidth, x_label, x_limits = NULL){
-  ggplot(score_table, aes(.data[[variable]])) + geom_histogram(binwidth = binwidth, fill = "grey80", colour = "white") +
-    geom_vline(data = reference_genes, aes(xintercept = .data[[variable]], colour = group_gene), linewidth = 0.4) +
-    geom_text_repel(data = reference_genes, aes(x = .data[[variable]], y = Inf, label = SYMBOL, colour = group_gene), angle = 90,
-                    vjust = 1, size = 2.2, segment.size = 0.2, direction = "x", show.legend = FALSE) +
-    scale_colour_manual(values = gene_colours) + coord_cartesian(xlim = x_limits) +
+histogram_with_reference <- function(variable, binwidth, x_label, x_limits) {
+  counts <- hist(pmin(pmax(score_table[[variable]], x_limits[1]), x_limits[2]), breaks = seq(x_limits[1], x_limits[2] + binwidth, binwidth), plot = FALSE)$counts
+  ymax <- max(counts)
+  ggplot(score_table, aes(.data[[variable]])) + geom_histogram(binwidth = binwidth, fill = "grey80", colour = NA, boundary = 0) +
+    geom_segment(data = reference_genes, aes(x = .data[[variable]], xend = .data[[variable]], y = 0, yend = ymax * 1.02, colour = group_gene), linewidth = 0.3) +
+    geom_text_repel(data = reference_genes, aes(x = .data[[variable]], y = ymax * 1.02, label = SYMBOL, colour = group_gene), size = label_size,
+                    angle = 90, hjust = 0, direction = "x", nudge_y = ymax * 0.05, min.segment.length = Inf, box.padding = 0.05, seed = 1,
+                    ylim = c(ymax * 1.03, NA), show.legend = FALSE) +
+    scale_colour_manual(values = gene_colours, breaks = names(gene_colours)) +
+    scale_x_continuous(limits = x_limits, expand = expansion(mult = 0.01)) + scale_y_continuous(expand = expansion(mult = c(0, 0.28))) +
     labs(x = x_label, y = "Genes (n)") + base_theme
 }
 panel_c <- histogram_with_reference("n_sites", 2, "PPRE sites per promoter (n)", c(0, 80))
 panel_d <- histogram_with_reference("PPRE_score_percentile", 2, "PPRE score (percentile)", c(0, 100))
 panel_c; panel_d
 ```
-
 # Panels E and F: size dependence and reference genes
 
 ```{r panel-e-f}
-panel_e <- ggplot(score_table, aes(promoter_length / 1000, n_sites + 1)) + geom_point(colour = "grey70", size = 0.3, alpha = 0.4) +
-  geom_smooth(method = "gam", colour = "black", se = FALSE, linewidth = 0.5) +
-  geom_point(data = reference_genes, aes(colour = group_gene), size = 1.6) +
-  geom_text_repel(data = reference_genes, aes(label = SYMBOL, colour = group_gene), size = 2.2, show.legend = FALSE, max.overlaps = 30) +
-  scale_colour_manual(values = gene_colours) + scale_x_log10() + scale_y_log10() +
-  labs(x = "Promoter length (kb, log scale)", y = "PPRE sites per promoter + 1") + base_theme
+panel_e <- ggplot(score_table, aes(promoter_length / 1000, n_sites + 1)) + geom_point(colour = "grey60", size = 0.25, alpha = 0.25, stroke = 0) +
+  geom_smooth(data = subset(score_table, promoter_length >= quantile(promoter_length, 0.005) & promoter_length <= quantile(promoter_length, 0.995)),
+              method = "gam", colour = "black", se = FALSE, linewidth = 0.5) +      # trend within the 0.5-99.5% length range (no extrapolation)
+  geom_point(data = reference_genes, aes(colour = group_gene), size = 1.3) +
+  geom_text_repel(data = reference_genes, aes(label = SYMBOL, colour = group_gene), size = label_size, min.segment.length = 0, segment.size = 0.2,
+                  box.padding = 0.35, max.overlaps = Inf, seed = 1, show.legend = FALSE) +
+  scale_colour_manual(values = gene_colours, breaks = names(gene_colours)) + scale_x_log10(labels = scales::label_number(drop0trailing = TRUE)) + scale_y_log10(labels = scales::label_number(drop0trailing = TRUE)) +
+  annotation_logticks(sides = "bl", size = 0.2, short = unit(0.6, "mm"), mid = unit(0.9, "mm"), long = unit(1.2, "mm")) +
+  labs(x = "Promoter length (kb)", y = "PPRE sites per promoter + 1") + base_theme +
+  guides(colour = guide_legend(override.aes = list(size = 1.6)))
 
 reference_ordered <- reference_genes[order(reference_genes$PPRE_score_percentile), ]
 reference_ordered$SYMBOL <- factor(reference_ordered$SYMBOL, levels = reference_ordered$SYMBOL)
 panel_f <- ggplot(reference_ordered, aes(PPRE_score_percentile, SYMBOL, colour = group_gene)) +
-  geom_vline(xintercept = 50, linetype = "dashed", colour = "grey50") + geom_point(size = 2) +
-  scale_colour_manual(values = gene_colours) + scale_x_continuous(limits = c(0, 100)) +
+  geom_vline(xintercept = 50, linetype = "dashed", colour = "grey55", linewidth = 0.3) +
+  geom_segment(aes(x = 0, xend = PPRE_score_percentile, yend = SYMBOL), linewidth = 0.3) +
+  geom_point(size = 1.6) +
+  annotate("text", x = 51, y = 0.55, label = "median gene", hjust = 0, vjust = 0, size = 2, colour = "grey40") +
+  scale_colour_manual(values = gene_colours, breaks = names(gene_colours)) + scale_x_continuous(limits = c(0, 100), expand = expansion(mult = c(0, 0.02))) +
   labs(x = "PPRE score (percentile)", y = NULL) + base_theme
 panel_e; panel_f
 ```
-
 # Panel G: over-representation analysis
 
 ```{r panel-g}
 ora <- read.csv(ora_file)
-ora <- ora[order(ora$p.adjust), ]
-ora <- head(ora, 10)
+ora <- head(ora[order(ora$p.adjust), ], 10)
 ratio <- strsplit(ora$GeneRatio, "/")
 ora$gene_ratio <- vapply(ratio, function(x) as.numeric(x[1]) / as.numeric(x[2]), 0)
-ora$Description <- factor(ora$Description, levels = rev(ora$Description[order(ora$gene_ratio)]))
-panel_g <- ggplot(ora, aes(gene_ratio, Description, size = Count, colour = p.adjust)) + geom_point() +
-  scale_colour_gradient(low = "#C0392B", high = "#2C5AA0") + labs(x = "GeneRatio", y = NULL) +
-  theme_bw(base_size = 9) + theme(panel.grid.minor = element_blank())
+ora$Description <- factor(ora$Description, levels = ora$Description[order(ora$gene_ratio)])
+panel_g <- ggplot(ora, aes(gene_ratio, Description, size = Count, colour = p.adjust)) +
+  geom_point() +
+  scale_y_discrete(labels = function(x) stringr::str_wrap(x, 30)) +
+  scale_colour_gradient(low = "#B2182B", high = "#4393C3", name = "Adjusted\nP value", trans = "log10",
+                        guide = guide_colourbar(order = 1, barwidth = 0.4, barheight = 3, ticks.linewidth = 0.2)) +
+  scale_size_continuous(range = c(1.2, 3.6), name = "Genes (n)", guide = guide_legend(order = 2, keyheight = 0.3)) +
+  labs(x = "Gene ratio", y = NULL) + theme_bw(base_size = 7) +
+  theme(panel.grid.minor = element_blank(), panel.grid.major.y = element_line(linewidth = 0.2, colour = "grey90"),
+        panel.grid.major.x = element_line(linewidth = 0.2, colour = "grey90"), panel.border = element_rect(linewidth = 0.3),
+        axis.ticks = element_line(linewidth = 0.3), legend.key.size = unit(0.3, "cm"), legend.text = element_text(size = 6.5),
+        legend.title = element_text(size = 6.5), plot.margin = margin(4, 6, 4, 4))
 panel_g
 ```
-
 # Panel H: motifs per receptor and database
 
 The 42 human-source motifs of `data/motifs/motif_inventory_human_only.csv`, counted per receptor and database.
@@ -161,12 +205,27 @@ Every panel is written as a separate PDF (panel width x height in inches) so tha
 ```{r save-panels}
 panel_dir <- file.path(results_dir, "overview_panels")
 dir.create(panel_dir, showWarnings = FALSE, recursive = TRUE)
-panels <- list(A_gene_sets_venn = list(panel_a, 4, 3.4), B_score_vs_expression = list(panel_b, 5, 4),
-               C_sites_per_promoter = list(panel_c, 4.5, 3.6), D_PPRE_score_distribution = list(panel_d, 4.5, 3.6),
-               E_sites_vs_promoter_length = list(panel_e, 4.5, 3.8), F_reference_gene_scores = list(panel_f, 4, 3.6),
-               G_ORA_GOBP = list(panel_g, 6.5, 4), H_motifs_per_receptor = list(panel_h, 4, 3.2))
+panels <- list(A_gene_sets_venn = list(panel_a, 3.0, 2.6), B_score_vs_expression = list(panel_b, 3.4, 2.7),
+               C_sites_per_promoter = list(panel_c, 3.4, 2.5), D_PPRE_score_distribution = list(panel_d, 3.4, 2.5),
+               E_sites_vs_promoter_length = list(panel_e, 3.4, 2.6), F_reference_gene_scores = list(panel_f, 3.4, 2.4),
+               G_ORA_GOBP = list(panel_g, 4.8, 3.0), H_motifs_per_receptor = list(panel_h, 4, 3.2))
 for (name in names(panels)) ggsave(file.path(panel_dir, paste0("panel_", name, ".pdf")), panels[[name]][[1]], width = panels[[name]][[2]], height = panels[[name]][[3]])
 list.files(panel_dir)
+```
+
+# Layout of the overview figure
+
+The panels A to G on one page (7.2 x 9.4 inches), as in the manuscript.
+
+```{r overview-layout, fig.width=7.2, fig.height=9.4}
+overview_layout <- "AAABBB
+CCCDDD
+EEEFFF
+GGGGG#"
+overview_figure <- wrap_plots(panel_a, panel_b, panel_c, panel_d, panel_e, panel_f, panel_g, design = overview_layout, heights = c(1.2, 1, 1, 1.25)) +
+  plot_annotation(tag_levels = "A") & theme(plot.tag = element_text(size = 11, face = "bold"))
+ggsave(file.path(panel_dir, "overview_figure_layout.pdf"), overview_figure, width = 7.2, height = 9.4)
+overview_figure
 ```
 
 # Session info
