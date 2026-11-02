@@ -83,10 +83,10 @@ region_table$label <- format(region_table$n, big.mark = ",", trim = TRUE)
 panel_a <- ggplot() +
   geom_path(data = venn_circles, aes(x, y, group = set, colour = set), linewidth = 0.6) +
   geom_text(data = subset(region_table, n > 0), aes(x, y, label = label), size = 2.6) +
-  annotate("text", x = c(-1.55, 1.55, 0), y = c(1.55, 1.55, -1.85), label = c("GTEx genes", "Expressed\ncardiomyocyte genes", "Genes with a PPRE\nin the promoter"),
+  annotate("text", x = c(-1.55, 1.7, 0), y = c(1.55, 1.55, -1.85), label = c("GTEx genes", "Expressed\ncardiomyocyte genes", "Genes with a PPRE\nin the promoter"),
            size = 2.5, fontface = "bold", lineheight = 0.9) +
   scale_colour_manual(values = set_colours) +
-  coord_fixed(clip = "off", xlim = c(-2.05, 2.05), ylim = c(-2.1, 1.75)) + theme_void() + theme(legend.position = "none", plot.margin = margin(4, 4, 4, 4))
+  coord_fixed(clip = "off", xlim = c(-2.2, 2.4), ylim = c(-2.1, 1.75)) + theme_void() + theme(legend.position = "none", plot.margin = margin(4, 4, 4, 4))
 panel_a_region_counts <- region_table[, c("n", "label")]
 panel_a
 ```
@@ -215,17 +215,26 @@ list.files(panel_dir)
 
 # Layout of the overview figure
 
-The panels A to G on one page (7.2 x 9.4 inches), as in the manuscript.
+The main figure has the panels that carry the argument (A gene sets, B score against expression, D score distribution,
+G over-representation); the legend of the reference genes is shown once (panel B). Panels C, E and F (how the score is
+built and where the reference genes fall) are in a supplementary figure.
 
-```{r overview-layout, fig.width=7.2, fig.height=9.4}
-overview_layout <- "AAABBB
-CCCDDD
-EEEFFF
-GGGGG#"
-overview_figure <- wrap_plots(panel_a, panel_b, panel_c, panel_d, panel_e, panel_f, panel_g, design = overview_layout, heights = c(1.2, 1, 1, 1.25)) +
-  plot_annotation(tag_levels = "A") & theme(plot.tag = element_text(size = 11, face = "bold"))
-ggsave(file.path(panel_dir, "overview_figure_layout.pdf"), overview_figure, width = 7.2, height = 9.4)
-overview_figure
+```{r overview-layout, fig.width=7.2, fig.height=5.6}
+panel_tag <- theme(plot.tag = element_text(size = 11, face = "bold"))
+main_figure <- wrap_plots(A = panel_a, B = panel_b, D = panel_d + theme(legend.position = "none"), G = panel_g, design = "AB
+DG") +
+  plot_annotation(tag_levels = list(c("A", "B", "C", "D"))) & panel_tag
+ggsave(file.path(panel_dir, "overview_figure_main.pdf"), main_figure, width = 7.2, height = 5.6)
+main_figure
+```
+
+```{r supplement-layout, fig.width=7.2, fig.height=5.4}
+supplement_figure <- wrap_plots(C = panel_c + theme(legend.position = "none"), E = panel_e,
+                                F = panel_f + theme(legend.position = "none"), design = "CE
+F#") +
+  plot_annotation(tag_levels = list(c("A", "B", "C"))) & panel_tag
+ggsave(file.path(panel_dir, "overview_figure_supplement.pdf"), supplement_figure, width = 7.2, height = 5.4)
+supplement_figure
 ```
 
 # Session info
