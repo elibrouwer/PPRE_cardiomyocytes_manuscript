@@ -1,0 +1,28 @@
+started 2026-11-03 15:06; scanpy 1.11.5; seed 20261102; nn 40, resolution 0.3, HVG 3000, PCs 30
+gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\PPRE_sitecount_ranked_R_dedup.bed (md5 d2d7569c23143a73295a53ed25d64bf3)
+311418 nuclei, 33145 genes, 79 donors
+PPRE genes present: 1999 of 2000; candidate genes 14750
+== atlas_pca
+  reference clustering: 5 clusters, sizes [77306, 65647, 110262, 52678, 5525]
+  agreement of the re-clustering with the stored leiden_final: ARI 0.418
+  atlas_pca: nn=10 -> 4 clusters, ARI 0.429
+  atlas_pca: nn=20 -> 4 clusters, ARI 0.604
+  atlas_pca: nn=30 -> 5 clusters, ARI 0.660
+  atlas_pca: nn=50 -> 4 clusters, ARI 0.655
+  atlas_pca: 80% subsample 1 -> 5 clusters, ARI 0.679
+  atlas_pca: 80% subsample 2 -> 6 clusters, ARI 0.481
+  atlas_pca: 80% subsample 3 -> 5 clusters, ARI 0.369
+  done in 41.2 min
+== renorm_harmony_noppre
+  renorm_harmony_noppre: 1999 PPRE genes removed before variable-gene selection
+  renorm_harmony_noppre: seurat_v3 with batch_key failed (ValueError); using it without batch_key
+  reference clustering: 4 clusters, sizes [176769, 88376, 25234, 21039]
+  renorm_harmony_noppre: nn=10 -> 5 clusters, ARI 0.502
+  renorm_harmony_noppre: nn=20 -> 3 clusters, ARI 0.550
+  renorm_harmony_noppre: nn=30 -> 5 clusters, ARI 0.368
+  renorm_harmony_noppre: nn=50 -> 5 clusters, ARI 0.389
+  renorm_harmony_noppre: 80% subsample 1 -> 3 clusters, ARI 0.483
+  renorm_harmony_noppre: 80% subsample 2 -> 4 clusters, ARI 0.502
+  renorm_harmony_noppre: 80% subsample 3 -> 4 clusters, ARI 0.430
+  done in 122.4 min
+finished 2026-11-03 17:55
