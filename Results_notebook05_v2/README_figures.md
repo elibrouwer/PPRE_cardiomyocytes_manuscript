@@ -4,14 +4,14 @@ Created by `run_snrnaseq_figures.py` from the final PPRE score. Figure numbers i
 
 | File | Shows | Manuscript |
 |---|---|---|
-| figures/F01_celltype_composition.pdf | Cell-type composition per donor and condition | Results, cell-type expression of cPPRE-RGs (Fig. S[X]) | (not created yet or failed, see run_log.txt)
-| figures/F02_marker_gene_umaps.pdf | PPAR/RXR genes and the four control genes on the atlas UMAP | Fig. S[X]A | (not created yet or failed, see run_log.txt)
-| figures/F03_marker_module_score.pdf | Module score of the control genes by cell type and disease | Fig. 3C | (not created yet or failed, see run_log.txt)
-| figures/F04_cppre_cm_overlap.pdf | Share of candidate cPPRE-RGs detected in cardiomyocytes (the list is already filtered for GTEx CM expression, so a high share is partly by construction) | Fig. X | (not created yet or failed, see run_log.txt)
-| figures/F05_disease_only_genes_enrichment.pdf | Genes detected only in diseased samples and their enrichment | Fig. X | (not created yet or failed, see run_log.txt)
-| figures/F06_top2000_module_by_celltype.pdf | Module score of the top-2,000 PPRE genes by cell type and disease | Fig. 3D | (not created yet or failed, see run_log.txt)
-| figures/F07_depth_correction.pdf | Module score against transcripts per nucleus and the depth-corrected score | Fig. 3E,F | (not created yet or failed, see run_log.txt)
-| figures/F08_ncounts_confound.pdf | Control genes and doublet score against transcripts per nucleus | Fig. S[X] | (not created yet or failed, see run_log.txt)
+| figures/F01_celltype_composition.pdf | Cell-type composition per donor and condition | Results, cell-type expression of cPPRE-RGs (Fig. S[X]) |
+| figures/F02_marker_gene_umaps.pdf | PPAR/RXR genes and the four control genes on the atlas UMAP | Fig. S[X]A |
+| figures/F03_marker_module_score.pdf | Module score of the control genes by cell type and disease | Fig. 3C |
+| figures/F04_cppre_cm_overlap.pdf | Share of candidate cPPRE-RGs detected in cardiomyocytes (the list is already filtered for GTEx CM expression, so a high share is partly by construction) | Fig. X |
+| figures/F05_disease_only_genes_enrichment.pdf | Genes detected only in diseased samples and their enrichment | Fig. X |
+| figures/F06_top2000_module_by_celltype.pdf | Module score of the top-2,000 PPRE genes by cell type and disease | Fig. 3D |
+| figures/F07_depth_correction.pdf | Module score against transcripts per nucleus and the depth-corrected score | Fig. 3E,F |
+| figures/F08_ncounts_confound.pdf | Control genes and doublet score against transcripts per nucleus | Fig. S[X] |
 | figures/F09_cluster_characterisation.pdf | Clusters against the atlas cell states (vCM1.3 crosswalk) and marker genes | Fig. X | (not created yet or failed, see run_log.txt)
 | figures/F10_pseudobulk_results.pdf | Donor-level pseudobulk score, cluster-level mixed model and post hoc tests | Fig. X | (not created yet or failed, see run_log.txt)
 | figures/F11_clustering_robustness.pdf | Effect of each cluster after re-clustering with other parameters, matched by cell overlap | Fig. S[X] | (not created yet or failed, see run_log.txt)
