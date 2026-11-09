@@ -311,7 +311,10 @@ def finalize_clusters(vcm: AnnData, cfg: Config, cluster_key: str = "leiden_fina
 # =============================================================================
 def load_top_ppre_genes(cfg: Config) -> list[str]:
     bed = pd.read_csv(cfg.ppre_bed_path, sep="\t", comment="#", header=0)
-    top = bed.sort_values("score", ascending=False, kind="mergesort").head(cfg.n_top_ppre_genes)   # stable: scores tie (percentiles), ties keep the file order (more PPRE sites first)
+    # Some lists (e.g. the notebook-05 list) contain a few repeated Ensembl IDs; a repeated ID makes
+    # `df[gene]` return two columns and crashes the per-gene tests, so keep the first (best-ranked) row.
+    top = (bed.sort_values("score", ascending=False, kind="mergesort")
+              .drop_duplicates("ensembl_genes", keep="first").head(cfg.n_top_ppre_genes))   # stable: scores tie (percentiles), ties keep the file order (more PPRE sites first)
     return top["ensembl_genes"].tolist()
 
 
@@ -321,7 +324,7 @@ def load_full_ppre_gene_list(cfg: Config) -> list[str]:
     figure, which is computed against the full candidate list, not the top 2000.
     """
     bed = pd.read_csv(cfg.ppre_bed_path, sep="\t", comment="#", header=0)
-    return bed["ensembl_genes"].tolist()
+    return bed["ensembl_genes"].drop_duplicates().tolist()   # repeated IDs removed (see load_top_ppre_genes)
 
 
 # =============================================================================
