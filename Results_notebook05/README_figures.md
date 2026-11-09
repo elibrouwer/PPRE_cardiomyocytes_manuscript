@@ -13,10 +13,10 @@ Created by `run_snrnaseq_figures.py` from the final PPRE score. Figure numbers i
 | figures/F07_depth_correction.pdf | Module score against transcripts per nucleus and the depth-corrected score | Fig. 3E,F |
 | figures/F08_ncounts_confound.pdf | Control genes and doublet score against transcripts per nucleus | Fig. S[X] |
 | figures/F09_cluster_characterisation.pdf | Clusters against the atlas cell states (vCM1.3 crosswalk) and marker genes | Fig. X |
-| figures/F10_pseudobulk_results.pdf | Donor-level pseudobulk score, cluster-level mixed model and post hoc tests | Fig. X | (not created yet or failed, see run_log.txt)
+| figures/F10_pseudobulk_results.pdf | Donor-level pseudobulk score, cluster-level mixed model and post hoc tests | Fig. X |
 | figures/F11_clustering_robustness.pdf | Effect of each cluster after re-clustering with other parameters, matched by cell overlap | Fig. S[X] | (not created yet or failed, see run_log.txt)
 | figures/F12_substate_gene_de.pdf | Per-gene PPRE differential expression, target cluster vs reference (donor-paired) | Fig. X | (not created yet or failed, see run_log.txt)
-| figures/F13_substate_signature_heatmap.pdf | Signature genes of the target cluster across all donors | Fig. X | (not created yet or failed, see run_log.txt)
-| figures/F14_substate_signature_vs_disease.pdf | Signature score by disease and by cluster | Fig. X | (not created yet or failed, see run_log.txt)
-| figures/F15_substate_rbm20_enrichment.pdf | Share of each donor's CMs in the target cluster, RBM20 vs other donors | Fig. X | (not created yet or failed, see run_log.txt)
+| figures/F13_substate_signature_heatmap.pdf | Signature genes of the target cluster across all donors | Fig. X |
+| figures/F14_substate_signature_vs_disease.pdf | Signature score by disease and by cluster | Fig. X |
+| figures/F15_substate_rbm20_enrichment.pdf | Share of each donor's CMs in the target cluster, RBM20 vs other donors | Fig. X |
 | figures/F16_random_geneset_control.pdf | Largest cluster effect of the top-2,000 list against 200 expression-matched random gene sets of the same size | Fig. S[X] | (not created yet or failed, see run_log.txt)
