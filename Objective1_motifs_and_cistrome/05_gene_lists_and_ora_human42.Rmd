@@ -117,6 +117,8 @@ id_column <- grep("ensembl", names(protein_coding_expressed), ignore.case = TRUE
 
 ranked_scores_all <- score_table %>% arrange(desc(PPRE_score_percentile), desc(n_sites))
 ranked_scores_cm <- ranked_scores_all %>% filter(ENSEMBL %in% protein_coding_expressed[[id_column]])
+# a few Ensembl IDs belong to two Entrez genes (e.g. CYB5R4 and the read-through RIPPLY2-CYB5R4): keep the best-ranked row, so every gene occurs once
+ranked_scores_cm <- ranked_scores_cm %>% distinct(ENSEMBL, .keep_all = TRUE)
 write.csv(ranked_scores_cm, file.path(results_dir, "PPRE_score_sitecount_CM_expressed_protein_coding.csv"), row.names = FALSE)
 
 # the ranked list that is used for the snRNA-seq analysis (Objective2_snRNAseq)
