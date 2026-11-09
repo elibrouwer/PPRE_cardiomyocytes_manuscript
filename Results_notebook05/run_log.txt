@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-11-09 13:34]
+[RUNNING, last update 2026-11-09 13:58]
 started 2026-11-09 12:28; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked_notebook05.bed (md5 133a169631df5ce124b0da63d0ba3c4e); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -47,4 +47,10 @@ OK    signature genes (6s)
 OK    F13_substate_signature_heatmap.pdf: signature heatmap (15s)
 OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (6s)
 OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (0s)
-elapsed 65.8 min
+PUSH FAILED (pseudobulk statistics and sub-state analyses): all 5 attempts failed; the commit stays local and is pushed with the next stage. Last error: git push: fatal: unable to access 'https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript.git/': Failed to connect to github.com port 443: Timed out
+OK    re-clustering n_neighbors=10 (149s)
+OK    re-clustering n_neighbors=15 (125s)
+OK    re-clustering n_neighbors=20 (155s)
+OK    re-clustering n_neighbors=30 (230s)
+OK    re-clustering n_neighbors=50 (383s)
+elapsed 90.0 min

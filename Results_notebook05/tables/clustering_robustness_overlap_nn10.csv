@@ -1,0 +1,7 @@
+leiden_final,n_cells,best_match_alt_cluster,overlap_fraction
+0,52347,1,0.6
+1,48743,1,0.835
+2,37792,0,1.0
+3,64569,2,0.794
+4,102245,2,0.825
+5,5722,0,0.899
