@@ -12,7 +12,7 @@ Created by `run_snrnaseq_figures.py` from the final PPRE score. Figure numbers i
 | figures/F06_top2000_module_by_celltype.pdf | Module score of the top-2,000 PPRE genes by cell type and disease | Fig. 3D |
 | figures/F07_depth_correction.pdf | Module score against transcripts per nucleus and the depth-corrected score | Fig. 3E,F |
 | figures/F08_ncounts_confound.pdf | Control genes and doublet score against transcripts per nucleus | Fig. S[X] |
-| figures/F09_cluster_characterisation.pdf | Clusters against the atlas cell states (vCM1.3 crosswalk) and marker genes | Fig. X | (not created yet or failed, see run_log.txt)
+| figures/F09_cluster_characterisation.pdf | Clusters against the atlas cell states (vCM1.3 crosswalk) and marker genes | Fig. X |
 | figures/F10_pseudobulk_results.pdf | Donor-level pseudobulk score, cluster-level mixed model and post hoc tests | Fig. X | (not created yet or failed, see run_log.txt)
 | figures/F11_clustering_robustness.pdf | Effect of each cluster after re-clustering with other parameters, matched by cell overlap | Fig. S[X] | (not created yet or failed, see run_log.txt)
 | figures/F12_substate_gene_de.pdf | Per-gene PPRE differential expression, target cluster vs reference (donor-paired) | Fig. X | (not created yet or failed, see run_log.txt)
