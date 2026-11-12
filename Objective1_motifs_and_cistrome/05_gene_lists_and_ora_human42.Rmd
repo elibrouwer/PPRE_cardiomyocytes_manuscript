@@ -251,7 +251,7 @@ sB <- ggplot(rp, aes(pct_in_repeat, motif, fill = receptor)) + geom_col() + labs
 cat(sprintf("hits in repeats: median %.1f%% (range %.1f-%.1f)\n", median(rp$pct_in_repeat), min(rp$pct_in_repeat), max(rp$pct_in_repeat)))
 
 # ---- Supp. Fig. 3C: ORA top 5,000 CM-expressed genes by PPRE score, default background
-go <- read.csv(file.path(results_dir, "ORA_GOBP_CM_expressed_default_universe.csv")) %>% arrange(p.adjust) %>% head(15)
+go <- read.csv(file.path(results_dir, "ORA_GOBP_Rnotebook_top5000_default_universe.csv")) %>% arrange(p.adjust) %>% head(15)
 go$GeneRatioNum <- sapply(strsplit(go$GeneRatio, "/"), function(x) as.numeric(x[1]) / as.numeric(x[2]))
 go$Description <- factor(stringr::str_wrap(go$Description, 28), levels = rev(stringr::str_wrap(go$Description, 28)))
 sC <- ggplot(go, aes(GeneRatioNum, Description, size = Count, colour = p.adjust)) + geom_point() + scale_colour_gradient(low = "#D96C6C", high = "#4F86D9") +
