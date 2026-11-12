@@ -1,0 +1,80 @@
+donor_id,n_cells,disease,PPRE_mean_expression
+D1,5752,normal,3.1030624
+D2,6291,normal,3.1285813
+D4,8482,normal,3.2033162
+D5,9100,normal,3.1358643
+D6,5823,normal,3.2528808
+D7,6396,normal,3.379908
+DL2,2569,dilated cardiomyopathy,3.2796984
+DL3,66,dilated cardiomyopathy,3.0181887
+DO1,214,dilated cardiomyopathy,3.3974152
+DP1,2629,dilated cardiomyopathy,3.4608672
+DP2,1338,dilated cardiomyopathy,3.4126422
+DS3,363,dilated cardiomyopathy,3.4799476
+DT4,3979,dilated cardiomyopathy,3.3013937
+H01,2913,dilated cardiomyopathy,3.3996928
+H02,1854,dilated cardiomyopathy,3.241624
+H2,5961,normal,3.3310826
+H03,3194,dilated cardiomyopathy,3.302951
+H3,10824,normal,3.3322463
+H04,1736,dilated cardiomyopathy,3.289477
+H4,10130,normal,3.343284
+H05,4094,dilated cardiomyopathy,3.1963098
+H5,20568,normal,3.2603223
+H06,3726,dilated cardiomyopathy,3.3208773
+H6,13564,normal,3.3086793
+H07,2440,arrhythmogenic right ventricular cardiomyopathy,3.2116096
+H7,11206,normal,3.273298
+H08,6146,arrhythmogenic right ventricular cardiomyopathy,3.2551746
+H09,1464,arrhythmogenic right ventricular cardiomyopathy,3.2772427
+H10,3955,arrhythmogenic right ventricular cardiomyopathy,3.3334036
+H11,2901,arrhythmogenic right ventricular cardiomyopathy,3.3432379
+H12,8993,dilated cardiomyopathy,3.2837393
+H13,4384,dilated cardiomyopathy,3.313758
+H14,3533,dilated cardiomyopathy,3.2971506
+H15,534,dilated cardiomyopathy,3.371999
+H16,2202,dilated cardiomyopathy,3.2324514
+H17,1818,dilated cardiomyopathy,3.271075
+H18,952,dilated cardiomyopathy,3.2008808
+H19,2400,dilated cardiomyopathy,3.2917645
+H20,2835,dilated cardiomyopathy,3.2802134
+H21,186,dilated cardiomyopathy,3.2776065
+H22,3334,dilated cardiomyopathy,3.2995172
+H24,3366,dilated cardiomyopathy,3.3862116
+H25,5071,dilated cardiomyopathy,3.3607879
+H26,3909,dilated cardiomyopathy,3.393528
+H27,3771,dilated cardiomyopathy,3.3480566
+H28,4036,dilated cardiomyopathy,3.3592207
+H29,4201,arrhythmogenic right ventricular cardiomyopathy,3.2756584
+H31,7505,dilated cardiomyopathy,3.31211
+H32,213,dilated cardiomyopathy,3.2222693
+H33,4947,dilated cardiomyopathy,3.2475386
+H34,4402,dilated cardiomyopathy,3.3299227
+H35,3885,dilated cardiomyopathy,3.2098434
+H36,2557,dilated cardiomyopathy,3.2383463
+H37,1864,dilated cardiomyopathy,3.3076065
+H39,3215,dilated cardiomyopathy,3.2415254
+H40,2127,dilated cardiomyopathy,3.4670377
+H41,4454,dilated cardiomyopathy,3.2083626
+H42,2240,arrhythmogenic right ventricular cardiomyopathy,3.3008227
+H44,226,arrhythmogenic right ventricular cardiomyopathy,3.3565137
+H46,5355,normal,3.1548514
+H49,8531,normal,3.2132864
+H51,3812,normal,3.2063408
+H53,5307,normal,3.206127
+H55,2942,normal,3.2432134
+H56,585,dilated cardiomyopathy,3.2282996
+H57,326,dilated cardiomyopathy,3.3248997
+H58,60,dilated cardiomyopathy,3.2444847
+H59,797,dilated cardiomyopathy,3.2881272
+H67,1781,normal,3.3251743
+H73,752,dilated cardiomyopathy,3.316803
+H78,1214,dilated cardiomyopathy,3.2351727
+H79,12609,dilated cardiomyopathy,3.3419604
+H80,5839,dilated cardiomyopathy,3.1852632
+H81,2180,dilated cardiomyopathy,3.17125
+H84,3074,non-compaction cardiomyopathy,3.2196488
+IC_H01,868,dilated cardiomyopathy,3.1938233
+IC_H02,1624,dilated cardiomyopathy,3.0314415
+IC_H03,35,dilated cardiomyopathy,2.8788764
+IC_H04,889,dilated cardiomyopathy,3.2333097
