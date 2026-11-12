@@ -413,6 +413,98 @@ make_consensus_figure(seq_len(ncol(manual_pfm_padded@mat)), "consensus_manual_vs
 make_consensus_figure(compact_columns, "consensus_manual_vs_unsupervised_human42.pdf")
 ```
 
+# Redundancy of the 42-motif collection
+
+The motifs come from three databases and several experimental platforms, so some models describe the same binding specificity.
+Similarity of two motifs is the highest Pearson correlation between their probability matrices over all relative shifts (overlap of at least 6 columns)
+and both orientations of the second motif. Both motifs are placed on a common canvas and columns that one motif does not cover are filled with the
+uniform background (0.25), so that a half-site motif does not match a full DR1 model. Every CIS-BP model is compared with the 17 JASPAR and HOCOMOCO models
+(Supplementary Table S1; the "r" quoted in the Results). Redundant models do not change the PPRE score, because hits within 10 bp are merged into one site.
+
+```{r motif-redundancy, fig.keep = 'none'}
+# Redundancy of the 42-motif collection: pairwise PWM similarity and the best JASPAR/HOCOMOCO match of every CIS-BP model.
+# Similarity of two motifs = highest Pearson correlation between their probability matrices (4 x width) over all relative shifts
+# (overlap of at least 6 columns) and both orientations of the second motif, on the full canvas of both motifs (uncovered columns = 0.25).
+library(ComplexHeatmap); library(circlize); library(ggplot2); library(cowplot)
+
+ppm_of <- function(m) { x <- as.matrix(m@mat); x <- sweep(x, 2, colSums(x), "/"); dimnames(x) <- list(c("A", "C", "G", "T"), NULL); x }
+revcomp_ppm <- function(x) { y <- x[4:1, ncol(x):1, drop = FALSE]; dimnames(y) <- dimnames(x); y }
+ppm <- lapply(pfm_list, ppm_of)
+short <- function(x) sub("_3\\.10$", "", sub("^(PPAR[ADG]|RXR[ABG])_", "\\1 ", x))
+
+best_shift <- function(a, b) {
+  # full-length comparison: both motifs are placed on a common canvas (shifted by d, second motif also in reverse complement) and
+  # columns that one motif does not cover are filled with the uniform background 0.25, so a half-site does not match a full DR1 model
+  wa <- ncol(a); wb <- ncol(b); min_ov <- 6
+  best <- list(r = -Inf, strand = NA, shift = NA)
+  for (st in c("+", "-")) {
+    bb <- if (st == "+") b else revcomp_ppm(b)
+    for (d in (-(wb - min_ov)):(wa - min_ov)) {                      # column j of b sits on column j + d of a
+      lo <- min(1, 1 + d); hi <- max(wa, wb + d); L <- hi - lo + 1
+      A <- matrix(0.25, 4, L); B <- matrix(0.25, 4, L)
+      A[, 1:wa - lo + 1] <- a; B[, 1:wb + d - lo + 1] <- bb
+      r <- suppressWarnings(cor(as.vector(A), as.vector(B)))
+      if (!is.na(r) && r > best$r) best <- list(r = r, strand = st, shift = d)
+    }
+  }
+  best
+}
+
+ids <- names(ppm); n <- length(ids)
+S <- matrix(NA_real_, n, n, dimnames = list(ids, ids)); STR <- S; SH <- S
+for (i in seq_len(n)) for (j in i:n) {
+  b <- best_shift(ppm[[i]], ppm[[j]]); S[i, j] <- S[j, i] <- b$r
+  STR[i, j] <- STR[j, i] <- ifelse(b$strand == "+", 1, -1); SH[i, j] <- b$shift; SH[j, i] <- -b$shift
+}
+write.csv(round(S, 4), file.path(output_directory, "motif_pairwise_similarity_human42.csv"))
+
+# ---- best JASPAR/HOCOMOCO match of each CIS-BP model ------------------------------------------------------------------------
+db <- setNames(sub(" .*", "", inv$database), inv$motif_id)[ids]
+ref <- ids[db %in% c("JASPAR", "HOCOMOCO")]; cb <- ids[db == "CIS-BP"]
+stopifnot(length(ref) == 17, length(cb) == 25)
+bm <- do.call(rbind, lapply(cb, function(m) { s <- S[m, ref]; k <- which.max(s)
+  data.frame(motif = m, best_match = ref[k], best_match_db = db[ref[k]], r = unname(s[k]), strand = STR[m, ref[k]], stringsAsFactors = FALSE) }))
+bm$class <- cut(bm$r, c(-Inf, 0.5, 0.92, 0.999, Inf), labels = c("no counterpart (r < 0.5)", "related, distinct (0.5-0.92)", "near-identical (0.92-0.999)", "identical (r >= 0.999)"), right = FALSE)
+bm <- bm[order(-bm$r), ]
+write.csv(bm, file.path(output_directory, "cisbp25_best_match_to_jaspar_hocomoco.csv"), row.names = FALSE)
+summary_txt <- c(sprintf("CIS-BP models compared with the %d JASPAR/HOCOMOCO models: %d", length(ref), nrow(bm)),
+  sprintf("best-match Pearson r: median %.3f, range %.3f-%.3f", median(bm$r), min(bm$r), max(bm$r)),
+  paste0(names(table(bm$class)), ": ", as.integer(table(bm$class))),
+  sprintf("identical (r >= 0.999): %s", paste(sprintf("%s = %s", short(bm$motif[bm$r >= 0.999]), bm$best_match[bm$r >= 0.999]), collapse = "; ")),
+  sprintf("r < 0.92: %s", paste(sprintf("%s (r = %.2f, %s)", short(bm$motif[bm$r < 0.92]), bm$r[bm$r < 0.92], bm$best_match[bm$r < 0.92]), collapse = "; ")))
+writeLines(summary_txt, file.path(output_directory, "motif_redundancy_summary_human42.txt")); cat(summary_txt, sep = "
+")
+
+# ---- figure ----------------------------------------------------------------------------------------------------------------
+fam <- ifelse(grepl("::|MA0065|MA1148", ids), "PPAR::RXR", ifelse(grepl("^PPAR|MA0066|MA1550", ids), "PPAR", "RXR"))
+ann <- HeatmapAnnotation(Source = db, Family = fam, which = "row",
+  col = list(Source = c(JASPAR = "#1b9e77", HOCOMOCO = "#d95f02", `CIS-BP` = "#7570b3"), Family = c(PPAR = "#e7298a", RXR = "#66a61e", `PPAR::RXR` = "#e6ab02")), show_annotation_name = FALSE)
+hc <- hclust(as.dist(1 - S), "average")
+ht <- Heatmap(S, name = "Pearson r", col = colorRamp2(c(0, 0.5, 0.92, 1), c("white", "#fddbc7", "#b2182b", "#67001f")), cluster_rows = hc, cluster_columns = hc,
+  row_labels = short(ids), column_labels = short(ids), row_names_gp = gpar(fontsize = 7), column_names_gp = gpar(fontsize = 7),
+  left_annotation = ann, row_dend_width = unit(10, "mm"), column_dend_height = unit(10, "mm"))
+pA <- grid.grabExpr(draw(ht, merge_legend = TRUE))
+
+cols <- c("no counterpart (r < 0.5)" = "#b2182b", "related, distinct (0.5-0.92)" = "#ef8a62", "near-identical (0.92-0.999)" = "#67a9cf", "identical (r >= 0.999)" = "#2166ac")
+bm$lab <- paste0(short(bm$motif), "  ->  ", short(bm$best_match))
+bm$lab <- factor(bm$lab, levels = rev(bm$lab))
+pB <- ggplot(bm, aes(r, lab, colour = class)) + geom_segment(aes(x = 0, xend = r, yend = lab), colour = "grey80") + geom_point(size = 2.6) +
+  geom_vline(xintercept = 0.92, linetype = 2, colour = "grey40") + scale_colour_manual(values = cols, name = NULL, drop = TRUE) +
+  scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25)) + labs(x = "Pearson r with the best JASPAR/HOCOMOCO model", y = NULL) +
+  theme_classic(base_size = 9) + theme(legend.position = "bottom", legend.direction = "vertical")
+
+# logos: the two CIS-BP models that match least well (single-half-site / shorter models) and the two PPARD models of the second (everted DR0) binding mode,
+# each next to its best JASPAR/HOCOMOCO match (all matches are on the + strand)
+logo_ids <- c("RXRA_M10652_3.10", "RXRB_M10655_3.10", "RXRA.H13CORE.0.PS.A", "PPARD_M05794_3.10", "PPARD_M05796_3.10", "MA1556.1")
+stopifnot(all(logo_ids %in% ids), all(bm$strand[bm$motif %in% logo_ids] == 1))
+logo_set <- lapply(logo_ids, function(m) universalmotif::create_motif(ppm[[m]], alphabet = "DNA", type = "PPM", name = short(m)))
+pC <- universalmotif::view_motifs(logo_set, use.type = "ICM", names.pos = "right", show.positions = FALSE, tryRC = FALSE, min.height = 0.01)
+
+fig <- plot_grid(plot_grid(pA, pB, nrow = 1, rel_widths = c(1.1, 1), labels = c("A", "B")), pC, ncol = 1, rel_heights = c(1.4, 0.9), labels = c("", "C"))
+ggsave(file.path(output_directory, "motif_redundancy_human42.pdf"), fig, width = 13, height = 14)
+ggsave(file.path(output_directory, "motif_redundancy_human42.png"), fig, width = 13, height = 14, dpi = 200)
+```
+
 # Export MEME files for FIMO
 
 The batch files used for the FIMO run itself were written directly from the combined MEME file
