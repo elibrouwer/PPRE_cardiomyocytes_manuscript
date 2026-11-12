@@ -208,7 +208,8 @@ Supplementary Fig. 3: **A** PPRE sites vs promoter length, **B** share of FIMO h
 ```{r figure3}
 library(patchwork)
 out <- file.path(results_dir, "Figure3"); dir.create(out, showWarnings = FALSE, recursive = TRUE)
-s    <- read.csv(file.path(results_dir, "PPRE_gene_scores_sitecount.csv"), stringsAsFactors = FALSE)
+score_file <- c(file.path(results_dir, "PPRE_gene_scores_sitecount.csv"), here("data", "tables", "PPRE_gene_scores_sitecount.csv")); score_file <- score_file[file.exists(score_file)][1]
+s    <- read.csv(score_file, stringsAsFactors = FALSE)
 known <- c("CPT1A", "CPT1B", "HADHA", "HADHB", "ACADVL"); recep <- c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG")
 s$grp <- ifelse(s$SYMBOL %in% known, "Known PPRE-responsive", ifelse(s$SYMBOL %in% recep, "PPAR / RXR gene", "other"))
 cols  <- c("Known PPRE-responsive" = "#D96C6C", "PPAR / RXR gene" = "#4F86D9")
