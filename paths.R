@@ -39,3 +39,11 @@ score_thresh     <- 1e-5     # hits used for the PPRE score
 promoter_up      <- 3000     # promoter window around every TSS: 3 kb upstream ...
 promoter_down    <- 1000     # ... and 1 kb downstream
 merge_distance   <- 10       # hits within 10 bp of each other are counted as one site
+# ---- H3K27ac overlap and random-window null model (notebook 03b)
+h3k27ac_hcm_file   <- file.path(h3k27ac_dir, "HCM_differentially_regions.xlsx")     # supplementary table of the HCM publication (sheet "Supplementary Table 2A")
+h3k27ac_pln_file   <- file.path(h3k27ac_dir, "PLN_differentially_regions.xlsx")     # supplementary table of the PLN publication (ACM/DCM)
+h3k27ac_chain_file <- file.path(h3k27ac_dir, "hg19ToHg38.over.chain")               # UCSC liftOver chain, hg19 to hg38
+null_draws         <- 200    # matched random windows per real region
+null_pool_size     <- 250000 # random windows to draw the matched windows from
+null_seed          <- 20261110
+null_max_n_fraction <- 0.05  # random windows with more than 5% N are dropped

@@ -356,35 +356,7 @@ ggplot(overlap_long, aes(motif_id, value, fill = name)) + geom_bar(stat = "ident
 ggsave(file.path(results_dir, "H3K27ac_overlap_stackplot_42.pdf"), width = 12, height = 4)
 ```
 
-## Share of the differential regions with a motif hit, by database
-
-The same overlap as above, shown as the percentage of the HCM and PLN differential regions that contain at least one FIMO hit
-(p <= 1e-4) of the motif, split by motif database. This chunk only reads `H3K27ac_overlap_percent_42.csv`.
-Because the FIMO threshold is lenient, most regions contain a hit of every motif, so the values are high and the differences between motifs are small.
-
-```{r overlap-percent-by-database, fig.width=8, fig.height=11}
-p_load(dplyr, tidyr, ggplot2)
-overlap_pct <- read.csv(file.path(results_dir, "H3K27ac_overlap_percent_42.csv")) %>%
-  left_join(read.csv(motif_table) %>% dplyr::select(motif, database), by = c("motif_id" = "motif"))
-overlap_pct_long <- overlap_pct %>% pivot_longer(c(pct_hcm, pct_pln), names_to = "condition", values_to = "percent_overlap") %>%
-  mutate(condition = factor(ifelse(condition == "pct_hcm", "HCM regions", "PLN regions"), levels = c("HCM regions", "PLN regions")),
-         database = factor(database, levels = c("HOCOMOCO", "JASPAR", "CIS-BP")))
-motif_order <- overlap_pct_long %>% group_by(database, motif_id) %>% summarise(m = mean(percent_overlap), .groups = "drop") %>% arrange(database, m) %>% pull(motif_id)
-overlap_pct_long$motif_id <- factor(overlap_pct_long$motif_id, levels = unique(motif_order))
-
-overlap_database_plot <- ggplot(overlap_pct_long, aes(motif_id, percent_overlap, fill = condition)) +
-  geom_col(position = position_dodge(width = 0.6), width = 0.7) + coord_flip() +
-  facet_grid(database ~ ., scales = "free_y", space = "free_y") +
-  scale_fill_manual(values = c("HCM regions" = "#3C8DBC", "PLN regions" = "#E69F00")) +
-  scale_y_continuous(limits = c(0, 100), expand = c(0, 0)) +
-  theme_bw() + theme(panel.border = element_blank(), panel.grid = element_blank(), axis.line = element_line(colour = "black"),
-                     strip.background = element_blank(), strip.text = element_text(size = 12), legend.title = element_blank(),
-                     legend.position = "top", panel.spacing = unit(0.6, "lines")) +
-  labs(x = NULL, y = "Differential regions with at least one motif hit (%)")
-ggsave(file.path(results_dir, "H3K27ac_overlap_percent_by_database_42.pdf"), overlap_database_plot, width = 6, height = 9)
-ggsave(file.path(results_dir, "H3K27ac_overlap_percent_by_database_42.png"), overlap_database_plot, width = 6, height = 9, dpi = 200)
-overlap_database_plot
-```
+The merged regions, the base-pair level, the comparison with random windows and the figure by database are in `03b_h3k27ac_overlap_human42.Rmd`.
 
 # Session info
 

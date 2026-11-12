@@ -1,0 +1,191 @@
+---
+title: "Overlap of the FIMO hits with differential H3K27ac regions (42 motifs)"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+---
+
+This file overlaps the hits of the 42 motifs (p <= 1e-4, saved by `03_chipseeker_fimo_analysis_human42.Rmd` as `hit_ranges_rds`) with
+two sets of differentially acetylated H3K27ac regions: HCM (MYBPC3 variants) and ACM/DCM (PLN variant). The regions are in hg19 and are lifted to hg38.
+Overlapping lifted fragments are merged within each set, and these merged regions are used for all numbers of the manuscript.
+Four things are done: (1) number and width of the regions, (2) percentage of regions with at least one hit, (3) the same in base pairs,
+(4) comparison with GC- and width-matched random genomic windows, to see whether the overlap is higher than expected by chance.
+All overlaps ignore the strand and need at least 1 nt.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(pacman)
+p_load(dplyr, tidyr, ggplot2, readxl, GenomicRanges, GenomeInfoDb, rtracklayer, BSgenome.Hsapiens.UCSC.hg38, Biostrings, here)
+source(here("paths.R"))
+```
+
+# Regions
+
+```{r regions}
+HCM_raw <- read_xlsx(h3k27ac_hcm_file, sheet = "Supplementary Table 2A")
+PLN_raw <- read_xlsx(h3k27ac_pln_file, skip = 1)
+column_index <- function(d, pattern) grep(pattern, names(d))[1]                  # the column names carry footnote symbols
+PLN_raw <- PLN_raw[!is.na(PLN_raw[[column_index(PLN_raw, "^Region start")]]), ]
+hcm_hg19 <- GRanges(HCM_raw[["Chromosome number"]], IRanges(as.integer(HCM_raw[["Region start"]]), as.integer(HCM_raw[["Region end"]])))
+pln_hg19 <- GRanges(PLN_raw[[column_index(PLN_raw, "^Chromosome")]], IRanges(as.integer(PLN_raw[[column_index(PLN_raw, "^Region start")]]),
+                                                                              as.integer(PLN_raw[[column_index(PLN_raw, "^Region end")]])))
+lift_chain <- import.chain(h3k27ac_chain_file)
+
+# liftOver can split a region in several fragments, so the fragments are merged within each set
+hcm_hg38 <- unlist(liftOver(hcm_hg19, lift_chain)); pln_hg38 <- unlist(liftOver(pln_hg19, lift_chain))
+hcm_merged <- reduce(hcm_hg38, ignore.strand = TRUE); pln_merged <- reduce(pln_hg38, ignore.strand = TRUE)
+total_bp_hcm <- sum(as.numeric(width(hcm_merged))); total_bp_pln <- sum(as.numeric(width(pln_merged)))
+
+region_summary <- data.frame(
+  set = rep(c("HCM", "ACM/DCM (PLN)"), each = 3), stage = rep(c("as published (hg19)", "lifted to hg38", "merged hg38"), 2),
+  n_regions = c(length(hcm_hg19), length(hcm_hg38), length(hcm_merged), length(pln_hg19), length(pln_hg38), length(pln_merged)),
+  median_width_bp = c(median(width(hcm_hg19)), median(width(hcm_hg38)), median(width(hcm_merged)), median(width(pln_hg19)), median(width(pln_hg38)), median(width(pln_merged))),
+  total_Mb = c(sum(as.numeric(width(hcm_hg19))), sum(as.numeric(width(hcm_hg38))), total_bp_hcm,
+               sum(as.numeric(width(pln_hg19))), sum(as.numeric(width(pln_hg38))), total_bp_pln) / 1e6)
+write.csv(region_summary, file.path(results_dir, "H3K27ac_region_widths_42.csv"), row.names = FALSE)
+print(region_summary, digits = 4)
+wilcox.test(width(hcm_merged), width(pln_merged))      # is the region width comparable between the two sets?
+```
+
+# Overlap per motif: regions and base pairs
+
+For every motif: the percentage of merged regions with at least one hit, and the percentage of region base pairs covered by hits
+(the hits of a motif are merged first, so no base pair is counted twice).
+
+```{r overlap}
+range_files <- list.files(hit_ranges_dir, pattern = "\\.rds$", full.names = TRUE)
+overlap_rows <- list()
+for (i in 1:length(range_files)){
+  motif <- sub("\\.rds$", "", basename(range_files[i]))
+  hits <- readRDS(range_files[i])
+  hits_merged <- reduce(hits, ignore.strand = TRUE)
+  regions_hcm_hit <- length(unique(queryHits(findOverlaps(hcm_merged, hits, ignore.strand = TRUE, minoverlap = 1))))
+  regions_pln_hit <- length(unique(queryHits(findOverlaps(pln_merged, hits, ignore.strand = TRUE, minoverlap = 1))))
+  bp_hcm <- sum(as.numeric(width(intersect(hits_merged, hcm_merged, ignore.strand = TRUE))))
+  bp_pln <- sum(as.numeric(width(intersect(hits_merged, pln_merged, ignore.strand = TRUE))))
+  overlap_rows[[i]] <- data.frame(motif_id = motif, total_hits = length(hits), regions_hcm_hit = regions_hcm_hit, regions_pln_hit = regions_pln_hit,
+                                  regions_hcm_total = length(hcm_merged), regions_pln_total = length(pln_merged),
+                                  pct_hcm = 100 * regions_hcm_hit / length(hcm_merged), pct_pln = 100 * regions_pln_hit / length(pln_merged),
+                                  bp_hcm = bp_hcm, bp_pln = bp_pln, pct_bp_hcm = 100 * bp_hcm / total_bp_hcm, pct_bp_pln = 100 * bp_pln / total_bp_pln)
+}
+overlap_df <- do.call(rbind, overlap_rows)
+write.csv(overlap_df, file.path(results_dir, "H3K27ac_overlap_merged_regions_42.csv"), row.names = FALSE)
+
+print(sprintf("Regions with at least one hit, per motif: HCM %.1f%% (SD %.1f, range %.1f-%.1f); ACM/DCM %.1f%% (SD %.1f, range %.1f-%.1f)",
+              mean(overlap_df$pct_hcm), sd(overlap_df$pct_hcm), min(overlap_df$pct_hcm), max(overlap_df$pct_hcm),
+              mean(overlap_df$pct_pln), sd(overlap_df$pct_pln), min(overlap_df$pct_pln), max(overlap_df$pct_pln)))
+print(sprintf("Base pairs covered by hits, per motif: HCM %.2f%% (SD %.2f); ACM/DCM %.2f%% (SD %.2f)",
+              mean(overlap_df$pct_bp_hcm), sd(overlap_df$pct_bp_hcm), mean(overlap_df$pct_bp_pln), sd(overlap_df$pct_bp_pln)))
+
+# ACM/DCM against HCM over the 42 motifs (paired, exact Wilcoxon test)
+wilcox_region <- wilcox.test(overlap_df$pct_pln, overlap_df$pct_hcm, paired = TRUE, exact = TRUE)
+wilcox_bp <- wilcox.test(overlap_df$pct_bp_pln, overlap_df$pct_bp_hcm, paired = TRUE, exact = TRUE)
+print(sprintf("ACM/DCM minus HCM: region level median difference %.2f points, p = %.2g; base-pair level median difference %.2f points, p = %.2g",
+              median(overlap_df$pct_pln - overlap_df$pct_hcm), wilcox_region$p.value, median(overlap_df$pct_bp_pln - overlap_df$pct_bp_hcm), wilcox_bp$p.value))
+```
+
+# Comparison with random windows
+
+The high overlap does not show enrichment, because the FIMO threshold is lenient and most regions contain hits of every motif. Therefore every real region
+is compared with random hg38 windows of the same width and GC content. A pool of random windows is drawn (widths resampled from the real widths, uniform position,
+chromosome in proportion to its length; windows with more than 5% N are dropped), and for every real region `null_draws` windows of the same width (log scale,
+bins of a factor 1.15) and GC content (1% bins) are taken from the pool; if there are fewer than 5 candidates the GC window is widened up to 5%.
+For every motif the percentage of real regions with a hit is compared with the percentage of matched random windows with a hit.
+Empirical p = (1 + draws with overlap >= real overlap) / (1 + draws), Benjamini-Hochberg adjusted over the 42 motifs within each set.
+
+```{r null-model}
+genome <- BSgenome.Hsapiens.UCSC.hg38
+standard_chromosomes <- paste0("chr", c(1:22, "X", "Y")); chromosome_lengths <- seqlengths(genome)[standard_chromosomes]
+keep_standard <- function(x){ x <- keepStandardChromosomes(x, pruning.mode = "coarse"); x[as.character(seqnames(x)) %in% standard_chromosomes] }
+real_hcm <- keep_standard(hcm_merged); real_pln <- keep_standard(pln_merged)
+real <- c(real_hcm, real_pln); real_set <- rep(c("HCM", "PLN"), c(length(real_hcm), length(real_pln)))
+
+# GC fraction and N fraction of a set of windows
+gc_and_n <- function(gr){
+  out <- matrix(0, length(gr), 2); chunks <- split(seq_along(gr), ceiling(seq_along(gr) / 20000))
+  for (ix in chunks){
+    sequences <- getSeq(genome, gr[ix]); counts <- letterFrequency(sequences, c("G", "C", "N"), as.prob = FALSE); w <- width(sequences)
+    out[ix, 1] <- (counts[, 1] + counts[, 2]) / pmax(w - counts[, 3], 1); out[ix, 2] <- counts[, 3] / w
+  }
+  out
+}
+real_gc <- gc_and_n(real)
+print(sprintf("Real regions: %d, median GC %.3f", length(real), median(real_gc[, 1])))
+
+set.seed(null_seed)
+pool_widths <- sample(width(real), null_pool_size, replace = TRUE)
+pool_chr <- sample(standard_chromosomes, null_pool_size, replace = TRUE, prob = chromosome_lengths)
+pool_start <- floor(runif(null_pool_size) * (chromosome_lengths[pool_chr] - pool_widths)) + 1
+pool <- GRanges(pool_chr, IRanges(pool_start, width = pool_widths), seqinfo = seqinfo(genome)[standard_chromosomes])
+pool_gc <- gc_and_n(pool); usable <- pool_gc[, 2] <= null_max_n_fraction; pool <- pool[usable]; pool_gc <- pool_gc[usable, ]
+print(sprintf("Pool windows: %d, median GC %.3f", length(pool), median(pool_gc[, 1])))
+
+width_bin <- function(x) round(log(x) / log(1.15)); gc_bin <- function(x) round(x * 100)
+pool_key <- split(seq_along(pool), paste(width_bin(width(pool)), gc_bin(pool_gc[, 1])))
+draw_matched <- function(i){
+  for (tolerance in 0:5){
+    candidates <- unlist(lapply(-tolerance:tolerance, function(d) pool_key[[paste(width_bin(width(real)[i]), gc_bin(real_gc[i, 1]) + d)]]))
+    if (length(candidates) >= 5) break
+  }
+  if (length(candidates) == 0) return(rep(NA_integer_, null_draws))
+  candidates[sample.int(length(candidates), null_draws, replace = TRUE)]
+}
+matched <- t(vapply(seq_along(real), draw_matched, integer(null_draws)))
+print(paste("Regions without a matched window:", sum(is.na(matched[, 1]))))
+
+null_rows <- list()
+for (i in 1:length(range_files)){
+  motif <- sub("\\.rds$", "", basename(range_files[i])); hits <- readRDS(range_files[i])
+  real_hit <- overlapsAny(real, hits, ignore.strand = TRUE); pool_hit <- overlapsAny(pool, hits, ignore.strand = TRUE)
+  for (set_name in c("HCM", "PLN")){
+    rows <- which(real_set == set_name & !is.na(matched[, 1]))
+    real_pct <- 100 * mean(real_hit[rows])
+    null_pct <- apply(matched[rows, , drop = FALSE], 2, function(ix) 100 * mean(pool_hit[ix]))
+    null_rows[[paste(motif, set_name)]] <- data.frame(motif_id = motif, set = set_name, real_pct = real_pct, null_mean = mean(null_pct), null_sd = sd(null_pct),
+                                                      ratio = real_pct / mean(null_pct), p_emp = (1 + sum(null_pct >= real_pct)) / (1 + null_draws))
+  }
+}
+null_df <- do.call(rbind, null_rows)
+null_df$p_adj <- ave(null_df$p_emp, null_df$set, FUN = function(p) p.adjust(p, "BH"))
+write.csv(null_df, file.path(results_dir, "H3K27ac_overlap_nullmodel_42.csv"), row.names = FALSE)
+for (set_name in c("HCM", "PLN")){
+  x <- null_df[null_df$set == set_name, ]
+  print(sprintf("%s: real %.1f%% (SD %.1f) vs matched null %.1f%% (SD %.1f); mean ratio %.2f (range %.2f-%.2f); motifs above the null (BH p < 0.05): %d of %d; below the null: %d",
+                set_name, mean(x$real_pct), sd(x$real_pct), mean(x$null_mean), sd(x$null_mean), mean(x$ratio), min(x$ratio), max(x$ratio),
+                sum(x$p_adj < 0.05 & x$ratio > 1), nrow(x), sum(x$ratio < 1)))
+}
+```
+
+# Figure: regions with a hit, by motif database
+
+```{r figure-by-database, fig.width=6, fig.height=9}
+overlap_long <- overlap_df %>% left_join(read.csv(motif_table) %>% dplyr::select(motif, database), by = c("motif_id" = "motif")) %>%
+  pivot_longer(c(pct_hcm, pct_pln), names_to = "condition", values_to = "percent_overlap") %>%
+  mutate(condition = factor(ifelse(condition == "pct_hcm", "HCM regions", "ACM/DCM regions"), levels = c("HCM regions", "ACM/DCM regions")),
+         database = factor(database, levels = c("HOCOMOCO", "JASPAR", "CIS-BP")))
+motif_order <- overlap_long %>% group_by(database, motif_id) %>% summarise(m = mean(percent_overlap), .groups = "drop") %>% arrange(database, m) %>% pull(motif_id)
+overlap_long$motif_id <- factor(overlap_long$motif_id, levels = unique(motif_order))
+overlap_plot <- ggplot(overlap_long, aes(motif_id, percent_overlap, fill = condition)) +
+  geom_col(position = position_dodge(width = 0.6), width = 0.7) + coord_flip() +
+  facet_grid(database ~ ., scales = "free_y", space = "free_y") +
+  scale_fill_manual(values = c("HCM regions" = "#3C8DBC", "ACM/DCM regions" = "#E69F00")) +
+  scale_y_continuous(limits = c(0, 100), expand = c(0, 0)) +
+  theme_bw() + theme(panel.border = element_blank(), panel.grid = element_blank(), axis.line = element_line(colour = "black"),
+                     strip.background = element_blank(), strip.text = element_text(size = 12), legend.title = element_blank(),
+                     legend.position = "top", panel.spacing = unit(0.6, "lines")) +
+  labs(x = NULL, y = "Differential regions with at least one motif hit (%)")
+ggsave(file.path(results_dir, "H3K27ac_overlap_percent_by_database_42.pdf"), overlap_plot, width = 6, height = 9)
+ggsave(file.path(results_dir, "H3K27ac_overlap_percent_by_database_42.png"), overlap_plot, width = 6, height = 9, dpi = 200)
+overlap_plot
+```
+
+# Session info
+
+```{r session-info}
+sessionInfo()
+```

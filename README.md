@@ -25,6 +25,7 @@ The R notebooks are numbered. Every notebook starts with `source(here("paths.R")
 1. `01_motif_alignment_human42.Rmd` - alignment of the 42 motifs, consensus logos (Figure 1A-B, Supplementary Figure 1)
 2. `02_run_fimo_human42.sh` - FIMO scan of the 42 motifs over the human genome (MEME Suite 5.5.7; run in Linux or WSL)
 3. `03_chipseeker_fimo_analysis_human42.Rmd` - ChIPseeker annotation per motif, overlap and Jaccard heatmap (Figure 1D), H3K27ac overlap
+3b. `03b_h3k27ac_overlap_human42.Rmd` - overlap of the hits with the differential H3K27ac regions of HCM and ACM/DCM hearts (merged regions, region width, percentage of regions and base pairs, comparison with GC- and width-matched random windows, figure by database)
 4. `04_ppre_score_human42.Rmd` - number of PPRE sites per promoter and the PPRE score with an interval per gene
 5. `05_gene_lists_and_ora_human42.Rmd` - overlap with GTEx cardiomyocyte genes, Venn diagram, cPPRE-RGs list, over-representation analysis
 6. `06_motif_statistics_and_repeats_human42.Rmd` - motif properties against the number of hits (Figure 1E-G), hits in repeat elements

@@ -1,0 +1,7 @@
+"set","stage","n_regions","median_width_bp","total_Mb"
+"HCM","as published (hg19)",9310,3480,43.41947
+"HCM","lifted to hg38",9782,3400,43.407505
+"HCM","merged hg38",9652,3420,43.39073
+"ACM/DCM (PLN)","as published (hg19)",2106,3550,9.79818
+"ACM/DCM (PLN)","lifted to hg38",2163,3480,9.797664
+"ACM/DCM (PLN)","merged hg38",2146,3500,9.797664
