@@ -1,36 +1,3 @@
-[FINISHED]
-started 2026-11-12 13:04; python 3.11.14, scanpy 1.11.5
-gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked_notebook05.bed (md5 f4cfbfc6af907f07ab3084b47a19d161); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
-OK    0. top-2,000 gene list (0s)
-top 2000 genes, md5 of the sorted list 6e691ec8520fb379920d41b492499853
-OK    1. load clustered cardiomyocytes (179s)
-clustering reused from C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\Results\vcm_clustered.h5ad
-OK    1b. raw counts with cluster labels (10s)
-OK    F01_celltype_composition.pdf: composition (57s)
-OK    F02_marker_gene_umaps.pdf: marker UMAPs (487s)
-OK    F03_marker_module_score.pdf: marker module score (297s)
-OK    F04_cppre_cm_overlap.pdf: cPPRE-RG / CM overlap (108s)
-OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (1s)
-OK    F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type (281s)
-OK    F07_depth_correction.pdf: depth-corrected score (27s)
-OK    F08_ncounts_confound.pdf: n_counts confound (147s)
-pushed to GitHub: atlas figures F01-F08
-OK    F09_cluster_characterisation.pdf: cluster characterisation (1894s)
-pushed to GitHub: cluster characterisation (attempt 3)
-OK    F10_pseudobulk_results.pdf: pseudobulk statistics (14s)
-OK    F12_substate_gene_de.pdf: per-gene DE (11s)
-OK    signature genes (5s)
-OK    F13_substate_signature_heatmap.pdf: signature heatmap (16s)
-OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (6s)
-OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (0s)
-pushed to GitHub: pseudobulk statistics and sub-state analyses (attempt 3)
-OK    re-clustering n_neighbors=10 (139s)
-OK    re-clustering n_neighbors=15 (120s)
-OK    re-clustering n_neighbors=20 (152s)
-OK    re-clustering n_neighbors=30 (232s)
-OK    re-clustering n_neighbors=50 (407s)
-pushed to GitHub: re-clustering robustness
-OK    random gene-set control (selection-aware) (62s)
-OK    F16_random_geneset_control.pdf: random gene-set control (0s)
-pushed to GitHub: random gene-set control
-elapsed 82.5 min
+[RUNNING, last update 2026-11-12 20:45]
+
+elapsed 0.0 min
