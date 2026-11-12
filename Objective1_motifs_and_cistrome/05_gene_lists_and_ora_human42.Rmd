@@ -203,7 +203,7 @@ run_ora(ranked_scores_all, "all_genes_scored_universe_scored")
 # Figure 3 and Supplementary Figure 3 (cPPRE-RGs list)
 
 Main Fig. 3: **A** overlap of the promoter-PPRE genes with the GTEx cardiomyocyte-expressed genes, **B** PPRE sites per promoter with the five reference genes, **C** percentile of the reference genes in the PPRE score.
-Supplementary Fig. 3: **A** PPRE sites vs promoter length, **B** share of FIMO hits inside repeat elements per motif, **C** ORA of the top 5,000 CM-expressed genes (default background; the stricter CM-expressed background gives no significant terms, Supplementary Table S5).
+Supplementary Fig. 3: **A** PPRE sites vs promoter length, **B** share of FIMO hits inside repeat elements per motif, **C** ORA of the top 5,000 CM-expressed genes (genome-wide background; results with the CM-expressed background and GSEA are in Supplementary Table S5).
 
 ```{r figure3}
 library(patchwork)
@@ -226,11 +226,12 @@ p3a  <- ggvenn(vl, show_percentage = FALSE, fill_color = c("#9ecae1", "#fcbba1")
 n_both <- length(intersect(vl[[1]], vl[[2]])); cat("promoter PPRE genes:", length(vl[[1]]), "| intersection with CM-expressed:", n_both, "\n")
 
 # ---- Fig. 3B: PPRE sites per promoter (fixed -3 kb/+1 kb window) with reference genes
-ref <- ref[order(ref$n_sites), ]; ref$ly <- 2700 + (seq_len(nrow(ref)) %% 4) * 280   # staggered label heights so the labels do not overlap
-p3b <- ggplot(s, aes(n_sites)) + geom_histogram(binwidth = 2, fill = "grey80", colour = "white") +
-  geom_segment(data = ref, aes(x = n_sites, xend = n_sites, y = 0, yend = ly - 60, colour = grp), linewidth = 0.4, show.legend = FALSE) +
+bw <- 5; mx <- max(table(cut(s$n_sites, seq(0, max(s$n_sites) + bw, bw), right = FALSE)))      # height of the tallest bar
+ref <- ref[order(ref$n_sites), ]; ref$ly <- mx * (1.15 + 0.12 * (seq_len(nrow(ref)) %% 4))        # staggered label heights so the labels do not overlap
+p3b <- ggplot(s, aes(n_sites)) + geom_histogram(binwidth = bw, fill = "grey80", colour = "white") +
+  geom_segment(data = ref, aes(x = n_sites, xend = n_sites, y = 0, yend = ly - 0.02 * mx, colour = grp), linewidth = 0.4, show.legend = FALSE) +
   geom_label(data = ref, aes(x = n_sites, y = ly, label = SYMBOL, colour = grp), size = 2.4, fill = "white", label.size = 0, label.padding = unit(0.08, "lines"), show.legend = FALSE) +
-  scale_colour_manual(values = cols) + coord_cartesian(xlim = c(0, 80), ylim = c(0, 3700)) + labs(x = "PPRE sites per promoter (n)", y = "Genes (n)") + th
+  scale_colour_manual(values = cols) + coord_cartesian(xlim = c(0, 220), ylim = c(0, mx * 1.75)) + labs(x = "PPRE sites per promoter (n)", y = "Genes (n)") + th
 
 # ---- Fig. 3C: percentile of the reference genes
 r2 <- s[s$grp != "other", ]; r2 <- r2[order(r2$PPRE_score_percentile), ]; r2$SYMBOL <- factor(r2$SYMBOL, levels = r2$SYMBOL)
@@ -251,11 +252,11 @@ sB <- ggplot(rp, aes(pct_in_repeat, motif, fill = receptor)) + geom_col() + labs
 cat(sprintf("hits in repeats: median %.1f%% (range %.1f-%.1f)\n", median(rp$pct_in_repeat), min(rp$pct_in_repeat), max(rp$pct_in_repeat)))
 
 # ---- Supp. Fig. 3C: ORA top 5,000 CM-expressed genes by PPRE score, default background
-go <- read.csv(file.path(results_dir, "ORA_GOBP_Rnotebook_top5000_default_universe.csv")) %>% arrange(p.adjust) %>% head(15)
+go <- read.csv(file.path(results_dir, "ORA_GOBP_CM_expressed_default_universe.csv")) %>% arrange(p.adjust) %>% head(15)
 go$GeneRatioNum <- sapply(strsplit(go$GeneRatio, "/"), function(x) as.numeric(x[1]) / as.numeric(x[2]))
 go$Description <- factor(stringr::str_wrap(go$Description, 28), levels = rev(stringr::str_wrap(go$Description, 28)))
 sC <- ggplot(go, aes(GeneRatioNum, Description, size = Count, colour = p.adjust)) + geom_point() + scale_colour_gradient(low = "#D96C6C", high = "#4F86D9") +
-  labs(x = "Gene ratio", y = NULL, caption = "Top 5,000 CM-expressed genes by PPRE score; genome background (not significant with CM-expressed background, Table S5)") + th +
+  labs(x = "Gene ratio", y = NULL, caption = "Top 5,000 CM-expressed genes by PPRE score; genome-wide background (results with the CM-expressed background in Table S5)") + th +
   theme(legend.position = "right", plot.caption = element_text(size = 6, hjust = 0), axis.text.y = element_text(size = 6))
 supp <- (sA | sB) / sC + plot_annotation(tag_levels = "A") + plot_layout(heights = c(1, 0.9))
 ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.png"), supp, width = 7.2, height = 8, dpi = 300); ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.pdf"), supp, width = 7.2, height = 8)

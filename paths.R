@@ -35,10 +35,11 @@ for (d in c(results_dir, chipseeker_dir, evaluation_dir, controls_dir)) dir.crea
 
 # ---- settings shared by the notebooks
 fimo_thresh      <- 1e-4     # threshold of the FIMO scan (all hits are kept)
-score_thresh     <- 1e-5     # hits used for the PPRE score
+score_thresh     <- 1e-4     # hits used for the PPRE score (the same threshold as the FIMO scan: all hits are used)
 promoter_up      <- 3000     # promoter window around every TSS: 3 kb upstream ...
 promoter_down    <- 1000     # ... and 1 kb downstream
 merge_distance   <- 10       # hits within 10 bp of each other are counted as one site
+
 # ---- H3K27ac overlap and random-window null model (notebook 03b)
 h3k27ac_hcm_file   <- file.path(h3k27ac_dir, "HCM_differentially_regions.xlsx")     # supplementary table of the HCM publication (sheet "Supplementary Table 2A")
 h3k27ac_pln_file   <- file.path(h3k27ac_dir, "PLN_differentially_regions.xlsx")     # supplementary table of the PLN publication (ACM/DCM)
@@ -47,3 +48,15 @@ null_draws         <- 200    # matched random windows per real region
 null_pool_size     <- 250000 # random windows to draw the matched windows from
 null_seed          <- 20261110
 null_max_n_fraction <- 0.05  # random windows with more than 5% N are dropped
+
+# ---- sequence names
+# FIMO scans the Ensembl primary assembly (194 sequences: 1-22, X, Y, MT and 169 unlocalized / unplaced scaffolds, named
+# like GL000195.1). The UCSC annotation and BSgenome call them chr1, chrM and chrUn_GL000195v1 / chr1_KI270706v1_random.
+# ensembl_to_ucsc() renames all 194 sequences, so that no sequence is dropped. ucsc_names = seqnames(BSgenome.Hsapiens.UCSC.hg38)
+ensembl_to_ucsc <- function(x, ucsc_names){
+  out <- ifelse(x == "MT", "chrM", ifelse(grepl("^([0-9]+|X|Y)$", x), paste0("chr", x), NA_character_))
+  scaffold_acc <- sub("v([0-9]+)$", ".\\1", sub("_(random|alt|fix)$", "", sub("^chr[^_]+_", "", ucsc_names)))   # chrUn_GL000195v1 -> GL000195.1
+  lookup <- setNames(ucsc_names, scaffold_acc)
+  out[is.na(out)] <- unname(lookup[x[is.na(out)]])
+  out
+}

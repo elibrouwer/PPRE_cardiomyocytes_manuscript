@@ -11,7 +11,7 @@ output:
 ---
 
 This file calculates the PPRE score of every gene from the FIMO hits of the 42 PPAR/RXR motifs.
-For each gene the number of PPRE sites in its promoter is counted (FIMO hits with p <= 1e-5 within
+For each gene the number of PPRE sites in its promoter is counted (FIMO hits with p <= 1e-4 within
 3 kb upstream and 1 kb downstream of a transcription start site, hits within 10 bp of each other
 count as one site). Because the number of sites depends on the size and the GC content of the
 promoter, every gene is compared with genes of similar promoter: the genes are divided into ten groups
@@ -33,7 +33,6 @@ source(here("paths.R"))
 fimo_file_paths <- list.files(fimo_dir, pattern = "fimo.tsv", recursive = TRUE, full.names = TRUE)
 print(paste0("FIMO files found: ", length(fimo_file_paths)))
 txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene
-standard_chromosomes <- paste0("chr", c(1:22, "X", "Y"))
 ```
 
 # Promoter windows per gene
@@ -45,8 +44,6 @@ TSS (strand aware). The promoter of a gene is the union of the windows of all it
 transcripts_gr <- transcripts(txdb, columns = c("tx_id", "gene_id"))
 transcripts_gr <- transcripts_gr[lengths(transcripts_gr$gene_id) == 1]            # transcripts that belong to one gene
 transcripts_gr$gene_id <- as.character(unlist(transcripts_gr$gene_id))
-transcripts_gr <- keepStandardChromosomes(transcripts_gr, pruning.mode = "coarse")
-transcripts_gr <- transcripts_gr[as.character(seqnames(transcripts_gr)) %in% standard_chromosomes]
 
 # promoters() counts the TSS as the first downstream position, so downstream + 1 gives -3000 to +1000
 promoter_windows <- trim(suppressWarnings(promoters(transcripts_gr, upstream = promoter_up, downstream = promoter_down + 1)))
@@ -81,7 +78,7 @@ print(paste0("Genes in the table: ", nrow(gene_table)))
 
 # FIMO hits
 
-All shards are read, only the hits with p <= 1e-5 are kept. The centre of a hit decides to which promoter
+All shards are read, all hits with p <= 1e-4 (the FIMO threshold) are kept. The centre of a hit decides to which promoter
 window it belongs.
 
 ```{r read-fimo}
@@ -91,8 +88,8 @@ read_fimo_hits <- function(fimo_file, p_cutoff){
   hits <- hits[!is.na(start) & start != "" & !startsWith(motif_id, "#")]           # fimo.tsv ends with comment lines
   hits[, `:=`(start = as.integer(start), stop = as.integer(stop), pvalue = as.numeric(`p-value`))]
   hits <- hits[pvalue <= p_cutoff]
-  hits[, chromosome := paste0("chr", sequence_name)]
-  hits <- hits[chromosome %in% standard_chromosomes]
+  hits[, chromosome := ensembl_to_ucsc(sequence_name, seqnames(BSgenome.Hsapiens.UCSC.hg38))]   # all 194 sequences
+  hits <- hits[!is.na(chromosome)]
   hits[, centre := (start - 1L + stop) %/% 2L]                                     # same centre definition for every motif
   return(hits[, .(motif_id, chromosome, centre, pvalue)])
 }
