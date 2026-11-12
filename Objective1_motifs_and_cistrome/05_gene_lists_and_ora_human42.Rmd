@@ -259,6 +259,12 @@ sC <- ggplot(go, aes(GeneRatioNum, Description, size = Count, colour = p.adjust)
   theme(legend.position = "right", plot.caption = element_text(size = 6, hjust = 0), axis.text.y = element_text(size = 6))
 supp <- (sA | sB) / sC + plot_annotation(tag_levels = "A") + plot_layout(heights = c(1, 0.9))
 ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.png"), supp, width = 7.2, height = 8, dpi = 300); ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.pdf"), supp, width = 7.2, height = 8)
+# ---- individual panels (sub-figures) as separate files
+dir.create(file.path(out, "panels"), showWarnings = FALSE)
+panels <- list(Fig3A_gene_overlap = list(p3a, 3.6, 3.2), Fig3B_sites_per_promoter = list(p3b, 4, 3.2), Fig3C_reference_gene_percentile = list(p3c + theme(legend.position = "bottom"), 6, 3.2),
+               SuppFig3A_sites_vs_promoter_length = list(sA, 3.6, 3.6), SuppFig3B_hits_in_repeats_per_motif = list(sB, 5, 6), SuppFig3C_ORA_top5000 = list(sC, 7, 4.5))
+for (n in names(panels)) { p <- panels[[n]]
+  ggsave(file.path(out, "panels", paste0(n, ".png")), p[[1]], width = p[[2]], height = p[[3]], dpi = 300); ggsave(file.path(out, "panels", paste0(n, ".pdf")), p[[1]], width = p[[2]], height = p[[3]]) }
 cat("figures written to", out, "\n")
 
 ```
