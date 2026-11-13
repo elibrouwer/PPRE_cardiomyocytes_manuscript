@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-11-13 12:42]
+[RUNNING, last update 2026-11-13 12:46]
 started 2026-11-13 11:34; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked_notebook05.bed (md5 fb55adb19026f90c1107e26397b50711); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -187,4 +187,11 @@ Error raised while reading key 'data' of <class 'h5py._hl.dataset.Dataset'> from
 
 pushed to GitHub: atlas figures F01-F08
 OK    F09_cluster_characterisation.pdf: cluster characterisation (2409s)
-elapsed 68.5 min
+pushed to GitHub: cluster characterisation (attempt 2)
+OK    F10_pseudobulk_results.pdf: pseudobulk statistics (66s)
+OK    F12_substate_gene_de.pdf: per-gene DE (16s)
+OK    signature genes (7s)
+OK    F13_substate_signature_heatmap.pdf: signature heatmap (18s)
+OK    F14_substate_signature_vs_disease.pdf: signature vs disease and clusters (8s)
+OK    F15_substate_rbm20_enrichment.pdf: genotype enrichment (1s)
+elapsed 71.8 min
