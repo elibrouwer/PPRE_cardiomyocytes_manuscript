@@ -1,2 +1,4 @@
-finished 2026-11-12 14:26; failed steps: 0
-
+finished 2026-11-13 13:15; failed steps: 3
+FAIL  F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type
+FAIL  F07_depth_correction.pdf: depth-corrected score
+FAIL  F08_ncounts_confound.pdf: n_counts confound
