@@ -1,3 +1,188 @@
-[RUNNING, last update 2026-11-13 11:34]
+[RUNNING, last update 2026-11-13 12:02]
+started 2026-11-13 11:34; python 3.11.14, scanpy 1.11.5
+gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked_notebook05.bed (md5 fb55adb19026f90c1107e26397b50711); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
+OK    0. top-2,000 gene list (0s)
+top 2000 genes, md5 of the sorted list c3df527769d1fe9d5cbcc3dfaf8aad0f
+OK    1. load clustered cardiomyocytes (135s)
+clustering reused from C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\Results\vcm_clustered.h5ad
+OK    1b. raw counts with cluster labels (12s)
+OK    F01_celltype_composition.pdf: composition (52s)
+OK    F02_marker_gene_umaps.pdf: marker UMAPs (538s)
+OK    F03_marker_module_score.pdf: marker module score (406s)
+OK    F04_cppre_cm_overlap.pdf: cPPRE-RG / CM overlap (156s)
+OK    F05_disease_only_genes_enrichment.pdf: disease-only gene enrichment (1s)
+FAIL  F06_top2000_module_by_celltype.pdf: top-2,000 module by cell type
+Traceback (most recent call last):
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_15400\161087671.py", line 13, in step
+    r = fn(); self.log.append(f"OK    {name} ({time.time() - t:.0f}s)"); print(self.log[-1]); return r
+        ^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_15400\161087671.py", line 20, in run
+    with PdfPages(self.figdir / fname) as pdf: return fn(pdf)
+                                                      ^^^^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_15400\161087671.py", line 174, in <lambda>
+    self.figure("F06_top2000_module_by_celltype.pdf", "top-2,000 module by cell type", lambda pdf: P.plot_top_ppre_module_by_celltype(cfg, ppre, pdf))
+                                                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\vcm_pseudobulk_pipeline.py", line 623, in plot_top_ppre_module_by_celltype
+    sub = full_atlas[start:start + 100_000].copy()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_core\anndata.py", line 1477, in copy
+    return self._mutated_copy(
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_core\anndata.py", line 1416, in _mutated_copy
+    new["uns"] = deepcopy(self._uns)
+                 ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\copy.py", line 146, in deepcopy
+    y = copier(x, memo)
+        ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\copy.py", line 231, in _deepcopy_dict
+    y[deepcopy(key, memo)] = deepcopy(value, memo)
+                             ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\copy.py", line 146, in deepcopy
+    y = copier(x, memo)
+        ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\copy.py", line 231, in _deepcopy_dict
+    y[deepcopy(key, memo)] = deepcopy(value, memo)
+                             ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\copy.py", line 146, in deepcopy
+    y = copier(x, memo)
+        ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\copy.py", line 231, in _deepcopy_dict
+    y[deepcopy(key, memo)] = deepcopy(value, memo)
+                             ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\copy.py", line 146, in deepcopy
+    y = copier(x, memo)
+        ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\copy.py", line 231, in _deepcopy_dict
+    y[deepcopy(key, memo)] = deepcopy(value, memo)
+                             ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\copy.py", line 153, in deepcopy
+    y = copier(memo)
+        ^^^^^^^^^^^^
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 630. MiB for an array with shape (2750856, 30) and data type int64
 
-elapsed 0.0 min
+FAIL  F07_depth_correction.pdf: depth-corrected score
+Traceback (most recent call last):
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_15400\161087671.py", line 13, in step
+    r = fn(); self.log.append(f"OK    {name} ({time.time() - t:.0f}s)"); print(self.log[-1]); return r
+        ^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_15400\161087671.py", line 20, in run
+    with PdfPages(self.figdir / fname) as pdf: return fn(pdf)
+                                                      ^^^^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_15400\161087671.py", line 177, in <lambda>
+    dc = self.figure("F07_depth_correction.pdf", "depth-corrected score", lambda pdf: P.compute_depth_corrected_score(vcm, ppre, cfg, pdf))
+                                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\vcm_pseudobulk_pipeline.py", line 666, in compute_depth_corrected_score
+    sc.tl.score_genes(vcm, gene_list=present, score_name="ppre_module_score_sc")
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\legacy_api_wrap\__init__.py", line 88, in fn_compatible
+    return fn(*args_all, **kw)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\scanpy\tools\_score_genes.py", line 143, in score_genes
+    for r_genes in _score_genes_bins(
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\scanpy\tools\_score_genes.py", line 231, in _score_genes_bins
+    obs_avg = pd.Series(_nan_means(get_subset(gene_pool), axis=0), index=gene_pool)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\scanpy\tools\_score_genes.py", line 259, in _nan_means
+    return np.array(_sparse_nanmean(x, axis=axis)).flatten()
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\scanpy\tools\_score_genes.py", line 38, in _sparse_nanmean
+    z = x.copy()
+        ^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\scipy\sparse\_data.py", line 95, in copy
+    return self._with_data(self.data.copy(), copy=True)
+                           ^^^^^^^^^^^^^^^^
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 2.53 GiB for an array with shape (678341368,) and data type float32
+
+FAIL  F08_ncounts_confound.pdf: n_counts confound
+Traceback (most recent call last):
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_15400\161087671.py", line 13, in step
+    r = fn(); self.log.append(f"OK    {name} ({time.time() - t:.0f}s)"); print(self.log[-1]); return r
+        ^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_15400\161087671.py", line 20, in run
+    with PdfPages(self.figdir / fname) as pdf: return fn(pdf)
+                                                      ^^^^^^^
+  File "C:\Users\Eli.Brouwer\AppData\Local\Temp\ipykernel_15400\161087671.py", line 180, in conf
+    fo = P.load_full_atlas_obs(cfg); return P.run_ncounts_confound_diagnostics(vcm, raw, fo, cfg, cluster_key=KEY, pdf=pdf)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\vcm_pseudobulk_pipeline.py", line 752, in load_full_atlas_obs
+    adata = sc.read_h5ad(cfg.h5ad_path, backed="r")
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\h5ad.py", line 245, in read_h5ad
+    return read_h5ad_backed(filename, mode)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\h5ad.py", line 188, in read_h5ad_backed
+    d.update({k: read_elem(f[k]) for k in attributes if k in f})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\h5ad.py", line 188, in <dictcomp>
+    d.update({k: read_elem(f[k]) for k in attributes if k in f})
+                 ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\registry.py", line 412, in read_elem
+    return Reader(_REGISTRY).read_elem(elem)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\utils.py", line 205, in func_wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\registry.py", line 285, in read_elem
+    return read_func(elem)
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\methods.py", line 379, in read_mapping
+    return {k: _reader.read_elem(v) for k, v in dict(elem).items()}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\methods.py", line 379, in <dictcomp>
+    return {k: _reader.read_elem(v) for k, v in dict(elem).items()}
+               ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\utils.py", line 205, in func_wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\registry.py", line 285, in read_elem
+    return read_func(elem)
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\methods.py", line 379, in read_mapping
+    return {k: _reader.read_elem(v) for k, v in dict(elem).items()}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\methods.py", line 379, in <dictcomp>
+    return {k: _reader.read_elem(v) for k, v in dict(elem).items()}
+               ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\utils.py", line 205, in func_wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\registry.py", line 285, in read_elem
+    return read_func(elem)
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\methods.py", line 379, in read_mapping
+    return {k: _reader.read_elem(v) for k, v in dict(elem).items()}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\methods.py", line 379, in <dictcomp>
+    return {k: _reader.read_elem(v) for k, v in dict(elem).items()}
+               ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\utils.py", line 205, in func_wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\registry.py", line 285, in read_elem
+    return read_func(elem)
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\methods.py", line 379, in read_mapping
+    return {k: _reader.read_elem(v) for k, v in dict(elem).items()}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\methods.py", line 379, in <dictcomp>
+    return {k: _reader.read_elem(v) for k, v in dict(elem).items()}
+               ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\utils.py", line 205, in func_wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\registry.py", line 285, in read_elem
+    return read_func(elem)
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\anndata\_io\specs\methods.py", line 533, in read_array
+    return elem[()]
+           ~~~~^^^^
+  File "h5py/_objects.pyx", line 54, in h5py._objects.with_phil.wrapper
+  File "h5py/_objects.pyx", line 55, in h5py._objects.with_phil.wrapper
+  File "C:\Users\Eli.Brouwer\.conda\envs\section2_3.11\Lib\site-packages\h5py\_hl\dataset.py", line 840, in __getitem__
+    return self._fast_reader.read(args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "h5py/_selector.pyx", line 367, in h5py._selector.Reader.read
+  File "h5py/_selector.pyx", line 341, in h5py._selector.Reader.make_array
+numpy._core._exceptions._ArrayMemoryError: Unable to allocate 630. MiB for an array with shape (2750856, 30) and data type int64
+Error raised while reading key 'data' of <class 'h5py._hl.dataset.Dataset'> from /uns/neighbors/rp_forest/indices
+
+elapsed 28.3 min
