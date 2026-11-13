@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-11-13 12:02]
+[RUNNING, last update 2026-11-13 12:42]
 started 2026-11-13 11:34; python 3.11.14, scanpy 1.11.5
 gene list C:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\v3_gene_lists\PPRE_sitecount_ranked_notebook05.bed (md5 fb55adb19026f90c1107e26397b50711); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -185,4 +185,6 @@ Traceback (most recent call last):
 numpy._core._exceptions._ArrayMemoryError: Unable to allocate 630. MiB for an array with shape (2750856, 30) and data type int64
 Error raised while reading key 'data' of <class 'h5py._hl.dataset.Dataset'> from /uns/neighbors/rp_forest/indices
 
-elapsed 28.3 min
+pushed to GitHub: atlas figures F01-F08
+OK    F09_cluster_characterisation.pdf: cluster characterisation (2409s)
+elapsed 68.5 min
