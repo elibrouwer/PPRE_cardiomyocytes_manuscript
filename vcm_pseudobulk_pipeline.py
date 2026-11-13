@@ -606,30 +606,95 @@ def run_disease_gene_enrichment(disease_only_genes: list[str], raw_counts: AnnDa
     return results
 
 
+# =============================================================================
+# Low-memory helpers (the atlas has ~2.75 million nuclei; copying it or reading its obsm/uns ran MyDRE out of memory)
+# =============================================================================
+def _anndata_io():
+    try:
+        from anndata.io import read_elem, sparse_dataset
+    except ImportError:
+        from anndata.experimental import read_elem, sparse_dataset
+    return read_elem, sparse_dataset
+
+
+def read_atlas_obs_light(cfg: Config, columns) -> pd.DataFrame:
+    """Read only the requested .obs columns (and the index) of the h5ad with h5py.
+    Unlike sc.read_h5ad(backed='r') this never loads .obsm / .uns, which are large for the whole atlas."""
+    import h5py
+    read_elem, _ = _anndata_io()
+    with h5py.File(cfg.h5ad_path, "r") as f:
+        g = f["obs"]
+        index = np.asarray(read_elem(g[g.attrs["_index"]])).astype(str)
+        data = {c: read_elem(g[c]) for c in columns}
+    return pd.DataFrame(data, index=pd.Index(index))
+
+
+def _control_gene_indices(means: np.ndarray, gene_idx: np.ndarray, n_bins: int = 25, ctrl_size: int = 50,
+                          random_state: int = 0) -> np.ndarray:
+    """Control genes as in scanpy.tl.score_genes: genes are binned by mean expression and, for every bin that holds a
+    list gene, ctrl_size genes are drawn from that bin (list genes excluded)."""
+    obs_avg = pd.Series(means)
+    n_items = int(np.round(len(obs_avg) / (n_bins - 1)))
+    obs_cut = obs_avg.rank(method="min") // n_items
+    gene_set = set(gene_idx.tolist())
+    control = set()
+    for cut in np.unique(obs_cut.values[gene_idx]):
+        r_genes = obs_cut.index[obs_cut.values == cut]
+        if ctrl_size < len(r_genes):
+            r_genes = r_genes.to_series().sample(ctrl_size, random_state=random_state).index
+        control.update(set(r_genes.tolist()) - gene_set)
+    return np.array(sorted(control), dtype=int)
+
+
+def module_score_lowmem(X, var_names, genes: list[str], chunk: int = 50_000, n_bins: int = 25,
+                        ctrl_size: int = 50, random_state: int = 0) -> tuple[np.ndarray, list[str]]:
+    """Same score as scanpy.tl.score_genes (mean of the list genes minus mean of binned control genes), computed in
+    chunks of cells so the sparse matrix is never copied as a whole. X may be a scipy matrix, a numpy array or an
+    anndata backed sparse dataset (anything that supports X[start:stop] on the rows)."""
+    var_names = np.asarray(var_names).astype(str)
+    pos = {g: i for i, g in enumerate(var_names)}
+    present = [g for g in genes if g in pos]
+    gene_idx = np.array([pos[g] for g in present], dtype=int)
+    n = X.shape[0]
+
+    def rows(s, e):
+        b = X[s:e]
+        return b.tocsr() if sparse.issparse(b) else np.asarray(b)
+
+    sums = np.zeros(X.shape[1], dtype=np.float64)
+    for s in range(0, n, chunk):
+        sums += np.asarray(rows(s, min(s + chunk, n)).sum(axis=0), dtype=np.float64).ravel()
+    ctrl_idx = _control_gene_indices(sums / n, gene_idx, n_bins, ctrl_size, random_state)
+    scores = np.empty(n, dtype=np.float32)
+    for s in range(0, n, chunk):
+        e = min(s + chunk, n)
+        b = rows(s, e)
+        scores[s:e] = (np.asarray(b[:, gene_idx].mean(axis=1)).ravel() - np.asarray(b[:, ctrl_idx].mean(axis=1)).ravel())
+    return scores, present
+
+
+def atlas_module_score_lowmem(cfg: Config, genes: list[str], chunk: int = 50_000) -> tuple[np.ndarray, list[str]]:
+    """Module score for every nucleus of the whole atlas, read from the h5ad in chunks (never loaded as a whole)."""
+    import h5py
+    read_elem, sparse_dataset = _anndata_io()
+    with h5py.File(cfg.h5ad_path, "r") as f:
+        var_names = np.asarray(read_elem(f["var"][f["var"].attrs["_index"]])).astype(str)
+        return module_score_lowmem(sparse_dataset(f["X"]), var_names, genes, chunk=chunk)
+
+
 def plot_top_ppre_module_by_celltype(cfg: Config, ppre_genes: list[str], pdf: PdfPages) -> dict:
     """Top-N cPPRE-RG module score by cell type (Fig. 3D) and by disease
     (Fig. SXC) across the whole atlas.
     """
-    full_atlas = load_full_atlas_for_genes(cfg, ppre_genes)
-    full_atlas_obs = load_full_atlas_obs(cfg, columns=("cell_type", "donor_id", "disease"))
-    full_atlas.obs["cell_type"] = full_atlas_obs.loc[full_atlas.obs_names, "cell_type"].values
-    full_atlas.obs["disease"] = full_atlas_obs.loc[full_atlas.obs_names, "disease"].values
-
-    present = [g for g in ppre_genes if g in full_atlas.var_names]
-    # scored in chunks of cells: scoring all ~880k nuclei at once needs a >10 GB copy of the sparse matrix and ran out of memory on MyDRE
-    # (the control genes are then chosen per chunk from the same genes; the score is the usual mean of the list minus the mean of its controls)
-    scores = np.empty(full_atlas.n_obs, dtype=np.float32)
-    for start in range(0, full_atlas.n_obs, 100_000):
-        sub = full_atlas[start:start + 100_000].copy()
-        sc.tl.score_genes(sub, gene_list=present, score_name="ppre_module_score")
-        scores[start:start + 100_000] = sub.obs["ppre_module_score"].values
-        del sub
-    full_atlas.obs["ppre_module_score"] = scores
-
+    # only the obs columns and the requested genes are read, chunk by chunk (no copy of the atlas, no .uns/.obsm);
+    # scores are computed with the scanpy score_genes algorithm, control genes chosen once from whole-atlas gene means
+    obs = read_atlas_obs_light(cfg, ["cell_type", "donor_id", "disease"])
+    scores, present = atlas_module_score_lowmem(cfg, ppre_genes)
+    obs["ppre_module_score"] = scores
     plt.figure(figsize=(9, 5))
-    order = (full_atlas.obs.groupby("cell_type", observed=True)["ppre_module_score"]
+    order = (obs.groupby("cell_type", observed=True)["ppre_module_score"]
              .median().sort_values(ascending=False).index)
-    sns.boxplot(data=full_atlas.obs, x="cell_type", y="ppre_module_score", order=order, showfliers=False)
+    sns.boxplot(data=obs, x="cell_type", y="ppre_module_score", order=order, showfliers=False)
     plt.xticks(rotation=45, ha="right")
     plt.ylabel(f"Top-{len(present)} cPPRE-RG module score")
     plt.xlabel("")
@@ -638,9 +703,9 @@ def plot_top_ppre_module_by_celltype(cfg: Config, ppre_genes: list[str], pdf: Pd
     pdf.savefig(plt.gcf(), bbox_inches="tight")
     plt.close()
 
-    diseases = full_atlas.obs["disease"].astype(str).unique()
+    diseases = obs["disease"].astype(str).unique()
     plt.figure(figsize=(8, 5))
-    sns.boxplot(data=full_atlas.obs, x="cell_type", y="ppre_module_score", hue=full_atlas.obs["disease"].astype(str),
+    sns.boxplot(data=obs, x="cell_type", y="ppre_module_score", hue=obs["disease"].astype(str),
                 order=order, showfliers=False)
     plt.xticks(rotation=45, ha="right")
     plt.ylabel(f"Top-{len(present)} cPPRE-RG module score")
@@ -651,7 +716,7 @@ def plot_top_ppre_module_by_celltype(cfg: Config, ppre_genes: list[str], pdf: Pd
     pdf.savefig(plt.gcf(), bbox_inches="tight")
     plt.close()
 
-    return {"full_atlas_ppre_score": full_atlas.obs[["cell_type", "disease", "ppre_module_score"]]}
+    return {"full_atlas_ppre_score": obs[["cell_type", "disease", "ppre_module_score"]]}
 
 
 def compute_depth_corrected_score(vcm: AnnData, ppre_genes: list[str], cfg: Config,
@@ -662,8 +727,11 @@ def compute_depth_corrected_score(vcm: AnnData, ppre_genes: list[str], cfg: Conf
     (Part A) -- a different correction applied at a different resolution, not a
     duplicate of it.
     """
-    present = [g for g in ppre_genes if g in vcm.var_names]
-    sc.tl.score_genes(vcm, gene_list=present, score_name="ppre_module_score_sc")
+    # same as sc.tl.score_genes(vcm, ...) (which scores on .raw when present) but in chunks of nuclei: the scanpy call
+    # copied the whole sparse matrix (2.5 GB) and ran out of memory on MyDRE
+    src = vcm.raw if vcm.raw is not None else vcm
+    scores_sc, present = module_score_lowmem(src.X, src.var_names, ppre_genes, random_state=0)
+    vcm.obs["ppre_module_score_sc"] = scores_sc
 
     log_n_counts = np.log1p(vcm.obs["n_counts"].values)
     score = vcm.obs["ppre_module_score_sc"].values
@@ -749,10 +817,14 @@ def load_full_atlas_obs(cfg: Config, columns=("cell_type", "solo_score", "n_coun
     needed for the SOLO-score-by-cell-type panel. Uses backed mode so the full
     expression matrix (hundreds of thousands of nuclei x genes) is never loaded.
     """
-    adata = sc.read_h5ad(cfg.h5ad_path, backed="r")
-    obs = adata.obs[list(columns)].copy()
-    adata.file.close()
-    return obs
+    try:
+        return read_atlas_obs_light(cfg, columns)
+    except Exception as err:   # fall back to the anndata backed reader
+        warnings.warn(f"light obs reader failed ({err!r}); using sc.read_h5ad(backed='r')")
+        adata = sc.read_h5ad(cfg.h5ad_path, backed="r")
+        obs = adata.obs[list(columns)].copy()
+        adata.file.close()
+        return obs
 
 
 def gene_symbol_to_ensembl(raw_counts: AnnData, symbol: str) -> str | None:
