@@ -48,13 +48,16 @@ def percentile_in_groups(df, col):
     return df.groupby(["length_decile", "gc_tertile"])[col].rank(pct=True, method="average").values * 100
 
 
+CONTROL_FILE = "permuted_PWM_gene_counts.csv"      # or random_motif_gene_counts.csv (random non-PPAR motifs, see random_motif_null/); set with --control-csv
+
+
 def control_scores(root):
-    """10 permuted-PWM control scores (index = Ensembl id) and the length/GC table; None if the files are missing."""
-    f1, f2 = root / "permuted_PWM_gene_counts.csv", root / "PPRE_gene_scores_sitecount.csv"
+    """Control scores (one per column n_*; index = Ensembl id) and the length/GC table; empty if the files are missing."""
+    f1, f2 = root / CONTROL_FILE, root / "PPRE_gene_scores_sitecount.csv"
     if not (f1.exists() and f2.exists()):
         return {}, None
     cc = pd.read_csv(f1).merge(pd.read_csv(f2)[["ENSEMBL", "length_decile", "gc_tertile"]], on="ENSEMBL")
-    return {c: pd.Series(percentile_in_groups(cc, c), index=cc.ENSEMBL.values) for c in cc.columns if c.startswith("n_ctrl")}, cc
+    return {c: pd.Series(percentile_in_groups(cc, c), index=cc.ENSEMBL.values) for c in cc.columns if c.startswith("n_")}, cc
 
 
 def shuffle_within(score, groups, rng):
@@ -89,7 +92,9 @@ def part_a(cfg, root, rng):
             cs.append(slope(dd.t.values, a.loc[dd.gene].values, Xa))
             csa.append(slope(dd.t.values, a.loc[dd.gene].values, np.column_stack([Xa, z(np.log(dd.promoter_length)), z(dd.promoter_gc)])))
         if cs:
-            r.update(permPWM_mean=np.mean(cs), permPWM_sd=np.std(cs, ddof=1), permPWM_adj_length_GC_mean=np.mean(csa))
+            r.update(permPWM_mean=np.mean(cs), permPWM_sd=np.std(cs, ddof=1), permPWM_adj_length_GC_mean=np.mean(csa),
+                     n_controls=len(cs), rank_p_unadjusted=(1 + np.sum(np.abs(cs) >= abs(r["PPRE"]))) / (1 + len(cs)),
+                     rank_p_adjusted=(1 + np.sum(np.abs(csa) >= abs(r["PPRE_adj_length_GC"]))) / (1 + len(csa)))
         rows.append(r)
     res = pd.DataFrame(rows)
     res.to_csv(cfg.out / "tables" / "control_slopes_effects.csv", index=False)
@@ -161,10 +166,12 @@ def write_numbers(cfg, a, b):
     if a is not None:
         st = a[a.contrast.str.startswith("state")]
         L += ["## Part A: slopes of the gene-level effects on the score and on control scores (per SD; expression adjusted)", "",
-              "| contrast | PPRE | PPRE adj. length+GC | shuffled in length x GC classes (mean +- SD) | permuted-PWM controls (mean +- SD) | promoter GC | promoter length |", "|---|---|---|---|---|---|---|"]
+              "| contrast | PPRE | PPRE adj. length+GC | shuffled in length x GC classes (mean +- SD) | control scores (mean +- SD) | rank p vs controls (unadj. / adj.) | promoter GC | promoter length |", "|---|---|---|---|---|---|---|---|"]
         for _, r in a.iterrows():
-            pw = f"{r.permPWM_mean:.3f} +- {r.permPWM_sd:.3f}" if "permPWM_mean" in a and pd.notna(r.get("permPWM_mean")) else "n/a"
-            L.append(f"| {r.contrast.replace(' | covariates', '')} | {r.PPRE:.3f} | {r.PPRE_adj_length_GC:.3f} | {r.shuffled_mean:.3f} +- {r.shuffled_sd:.3f} | {pw} | {r.promoter_GC:.3f} | {r.log_promoter_length:.3f} |")
+            has = "permPWM_mean" in a and pd.notna(r.get("permPWM_mean"))
+            pw = f"{r.permPWM_mean:.3f} +- {r.permPWM_sd:.3f}" if has else "n/a"
+            rk = f"{r.rank_p_unadjusted:.3f} / {r.rank_p_adjusted:.3f}" if has else "n/a"
+            L.append(f"| {r.contrast.replace(' | covariates', '')} | {r.PPRE:.3f} | {r.PPRE_adj_length_GC:.3f} | {r.shuffled_mean:.3f} +- {r.shuffled_sd:.3f} | {pw} | {rk} | {r.promoter_GC:.3f} | {r.log_promoter_length:.3f} |")
         L += ["", f"Across the {len(st)} state contrasts, the PPRE slope correlates with the promoter-GC slope at r = {np.corrcoef(st.PPRE, st.promoter_GC)[0, 1]:.2f} and with the promoter-length slope at r = {np.corrcoef(st.PPRE, st.log_promoter_length)[0, 1]:.2f}."]
         if "permPWM_mean" in st and st.permPWM_mean.notna().all():
             L.append(f"The correlation with the mean slope of the permuted-PWM controls is r = {np.corrcoef(st.PPRE, st.permPWM_mean)[0, 1]:.2f}.")
@@ -196,6 +203,7 @@ def make_test_files(tmp, cfg):
 
 
 def main():
+    global CONTROL_FILE
     ap = argparse.ArgumentParser()
     ap.add_argument("--h5ad", default="Results/vcm_clustered.h5ad")
     ap.add_argument("--score-bed", default="v3_gene_lists/PPRE_sitecount_ranked_notebook05.bed")
@@ -203,9 +211,12 @@ def main():
     ap.add_argument("--effects", default="Results_gene_level/tables/gene_level_effects_covariate_models.csv")
     ap.add_argument("--out", default="Results_gene_level_controls")
     ap.add_argument("--n-perm", type=int, default=2000)
+    ap.add_argument("--control-csv", default=CONTROL_FILE, help="control gene counts: permuted_PWM_gene_counts.csv (default) or random_motif_gene_counts.csv")
+    ap.add_argument("--score-csv", default=None, help="benchmarked score table PPRE_gene_scores_sitecount.csv (use the same as for script 02)")
     ap.add_argument("--no-atlas", action="store_true", help="only part A (no atlas needed)")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
+    CONTROL_FILE = a.control_csv
     cfg = m02.Config()
     root = Path(a.root)
     if a.test:
@@ -215,6 +226,8 @@ def main():
         adata = make_test_files(tmp, cfg)
     else:
         cfg.score_bed, cfg.out, cfg.effects_csv, cfg.n_perm = Path(a.score_bed), Path(a.out), Path(a.effects), a.n_perm
+        if a.score_csv:
+            cfg.score_csv = Path(a.score_csv)
         adata = None
     (cfg.out / "tables").mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(20261123)
