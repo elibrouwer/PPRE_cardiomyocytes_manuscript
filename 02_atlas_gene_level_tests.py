@@ -46,6 +46,9 @@ COVARIATE_CANDIDATES = {                      # name -> candidate obs columns (c
 class Config:
     h5ad: Path = Path("Results/vcm_clustered.h5ad")      # the clustered cardiomyocytes the runner reuses; raw counts in .raw
     score_bed: Path = Path("v3_gene_lists/PPRE_sitecount_ranked_notebook05.bed")
+    score_csv: Path = None                                # alternative: the benchmarked score table PPRE_gene_scores_sitecount.csv (ENSEMBL, n_sites, PPRE_score_percentile)
+    promoter_cov: Path = Path("PPRE_promoter_covariates.csv")   # ensembl, promoter_length, promoter_gc
+    adjust: bool = True                                   # PRIMARY analysis adjusts the score for log promoter length and GC (besides expression)
     out: Path = Path("Results_gene_level")
     n_perm: int = 10000
     min_cells: int = 100                                  # nuclei per donor and group
@@ -80,6 +83,11 @@ def step(cfg, name, fn, *args, **kw):
 
 
 def load_score(cfg):
+    if cfg.score_csv is not None:                         # benchmarked score: percentile within length decile x GC tertile, ties broken by number of sites
+        tab = pd.read_csv(cfg.score_csv).rename(columns={"ENSEMBL": "ensembl_genes", "SYMBOL": "symbol", "PPRE_score_percentile": "score"})
+        tab = tab.sort_values(["score", "n_sites"], ascending=False).drop_duplicates("ensembl_genes").reset_index(drop=True)
+        tab["top"] = np.arange(len(tab)) < cfg.n_top      # recomputed inside the expressed genes in run()
+        return tab.set_index("ensembl_genes")
     bed = pd.read_csv(cfg.score_bed, sep="\t").drop_duplicates("ensembl_genes", keep="first").reset_index(drop=True)
     bed["top"] = np.arange(len(bed)) < cfg.n_top        # file order = rank, ties keep the file order
     return bed.set_index("ensembl_genes")
@@ -233,8 +241,9 @@ def spline_basis(expr):
 
 class ScoreContext:
     """Fixed objects shared by all contrasts: the standardised score with expression removed, and the gene sets."""
-    def __init__(self, score, expr, top, known):
-        self.Q, _ = np.linalg.qr(np.hstack([np.ones((len(score), 1)), spline_basis(expr)]))
+    def __init__(self, score, expr, top, known, extra=None):
+        cols = [np.ones((len(score), 1)), spline_basis(expr)] + ([extra] if extra is not None else [])
+        self.Q, _ = np.linalg.qr(np.hstack(cols))
         sc = (score - score.mean()) / score.std()
         self.r0 = sc - self.Q @ (self.Q.T @ sc)
         self.r0r0 = self.r0 @ self.r0
@@ -302,7 +311,17 @@ def run(cfg, adata):
     expr_mean = Lk.mean(0)
     known = np.isin(sym, KNOWN_TARGETS)
     say(cfg, f"known target genes present: {sorted(set(sym[known]))}")
-    ctx = ScoreContext(sc_vec, expr_mean, top, known)
+    if cfg.score_csv is not None:                         # top list = the n_top highest scores among the expressed genes
+        pos = pd.Series(np.arange(len(score)), index=score.index).reindex(g_ids)
+        top = (pos.rank(method="first") <= cfg.n_top).values
+    extra = None
+    if cfg.adjust:
+        pc = pd.read_csv(cfg.promoter_cov).drop_duplicates("ensembl").set_index("ensembl").reindex(g_ids)
+        zz = lambda v: (v - np.nanmean(v)) / np.nanstd(v)
+        extra = np.column_stack([np.nan_to_num(zz(np.log(pc["promoter_length"].values.astype(float)))), np.nan_to_num(zz(pc["promoter_gc"].values.astype(float)))])
+        say(cfg, f"score adjusted for log promoter length and GC ({int(pc['promoter_length'].notna().sum())} of {len(g_ids)} genes have both)")
+    ctx = ScoreContext(sc_vec, expr_mean, top, known, extra)
+    ctx_unadj = ScoreContext(sc_vec, expr_mean, top, known)
 
     # ---- the contrasts: name -> (effect table, null function, n donors)
     contrasts = {}
@@ -336,11 +355,19 @@ def run(cfg, adata):
     rows, effects = [], {}
     for name, (df, null_fn, n_d) in contrasts.items():
         res = score_tests(ctx, df["t"].values, null_fn, cfg.n_perm, rng)
-        rows.append({"contrast": name, "n_donors": n_d, "n_genes": len(df), **res,
+        rows.append({"contrast": name, "n_donors": n_d, "n_genes": len(df), **res, "slope_unadjusted": ctx_unadj.stats(np.nan_to_num(df["t"].values))[0],
                      "primary": name == f"state: {cfg.primary_state} vs other CM states | covariates"})
         effects[name] = df.assign(gene=g_ids, symbol=sym, score=sc_vec, mean_log2cpm=expr_mean)
         say(cfg, f"  {name}: slope {res['slope_per_SD']:.3f} (p {res['slope_perm_p']:.4f}); top list p {res['top_perm_p']:.4f}")
     res_tab = pd.DataFrame(rows)
+    ok = (res_tab["contrast"].str.endswith("| covariates") & ~res_tab["contrast"].str.contains("no covariates")).values
+    pv = res_tab.loc[ok, "slope_perm_p"].values.astype(float); m = len(pv); o = np.argsort(pv)
+    bh = np.empty(m); bh[o] = np.minimum.accumulate((pv[o] * m / (np.arange(m) + 1))[::-1])[::-1]
+    hm = np.empty(m); hm[o] = np.maximum.accumulate((m - np.arange(m)) * pv[o])
+    res_tab["p_BH_covariate_models"] = np.nan
+    res_tab["p_Holm_covariate_models"] = np.nan
+    res_tab.loc[ok, "p_BH_covariate_models"] = np.minimum(1, bh)
+    res_tab.loc[ok, "p_Holm_covariate_models"] = np.minimum(1, hm)
     res_tab.to_csv(cfg.out / "tables" / "slope_tests_all_contrasts.csv", index=False)
     pd.concat([d.assign(contrast=n) for n, d in effects.items() if n.endswith("| covariates")]).to_csv(
         cfg.out / "tables" / "gene_level_effects_covariate_models.csv", index=False)
@@ -432,9 +459,10 @@ def write_numbers(cfg, res, rec, spike, found, cal):
          f"Primary contrast, fixed in advance: {cfg.primary_state} vs the other cardiomyocyte states (donor-paired, with covariates). Everything else is secondary.",
          f"Covariate columns used: {found}. Donor-level permutations: {cfg.n_perm} (sign flips for paired contrasts, label shuffles for disease and receptors). Top list: first {cfg.n_top} genes of the score file.",
          f"Calibration with shuffled disease labels: p < 0.05 in {np.mean(np.array(cal) < 0.05):.0%} of {len(cal)} runs (expected about 5%).", "",
-         "## Slope of the gene-level t on the PPRE score (per SD of the score, expression adjusted)", ""]
+         "## Slope of the gene-level t on the PPRE score (per SD of the score; adjusted for expression" + (" and for promoter length and GC" if cfg.adjust else "") + "; BH and Holm over the covariate models)", ""]
     for _, r in res.iterrows():
-        L.append(f"- {r['contrast']}{' [PRIMARY]' if r['primary'] else ''}: slope {r['slope_per_SD']:.3f}, p = {r['slope_perm_p']:.4f}; "
+        mult = f", BH {r['p_BH_covariate_models']:.4f}, Holm {r['p_Holm_covariate_models']:.4f}" if pd.notna(r["p_BH_covariate_models"]) else ""
+        L.append(f"- {r['contrast']}{' [PRIMARY]' if r['primary'] else ''}: slope {r['slope_per_SD']:.3f} (without the length/GC adjustment {r['slope_unadjusted']:.3f}), p = {r['slope_perm_p']:.4f}{mult}; "
                  f"smallest detectable slope (80% power) {r['slope_MDE_80']:.3f}; top list mean adjusted t {r['top_mean_t_adj']:.3f}, p = {r['top_perm_p']:.4f}; "
                  f"known targets mean adjusted t {r['known_mean_t_adj']:.2f}, p = {r['known_perm_p']:.4f}")
     L += ["", "## Co-variation with the receptors across donors (partial Spearman, Fisher z, slope on the score)", ""]
@@ -486,6 +514,9 @@ def main():
     ap.add_argument("--score-bed", default=None)
     ap.add_argument("--out", default=None)
     ap.add_argument("--n-perm", type=int, default=None)
+    ap.add_argument("--score-csv", default=None, help="use the benchmarked score table (PPRE_gene_scores_sitecount.csv) instead of the bed file")
+    ap.add_argument("--promoter-cov", default=None)
+    ap.add_argument("--no-adjust", action="store_true", help="do not adjust the score for promoter length and GC (previous behaviour)")
     ap.add_argument("--test", action="store_true", help="run on synthetic data (no atlas needed)")
     a = ap.parse_args()
     cfg = Config()
@@ -496,13 +527,20 @@ def main():
         cfg.n_perm, cfg.min_cells, cfg.n_top, cfg.spike_repeats, cfg.spike_perm = a.n_perm or 300, 20, 400, 20, 150
         cfg.calibration_runs, cfg.calibration_perm = 30, 150
         adata = make_synthetic(tmp)
+        _s = pd.read_csv(tmp / "score.bed", sep=chr(9)); _r = np.random.default_rng(5)
+        pd.DataFrame({"ensembl": _s.ensembl_genes, "promoter_length": _r.integers(2000, 20000, len(_s)), "promoter_gc": _r.uniform(0.35, 0.7, len(_s))}).to_csv(tmp / "cov.csv", index=False)
+        cfg.promoter_cov = tmp / "cov.csv"
     else:
         if a.score_bed: cfg.score_bed = Path(a.score_bed)
         if a.out: cfg.out = Path(a.out)
         if a.n_perm: cfg.n_perm = a.n_perm
+        if a.score_csv: cfg.score_csv = Path(a.score_csv)
+        if a.promoter_cov: cfg.promoter_cov = Path(a.promoter_cov)
         if a.h5ad: cfg.h5ad = Path(a.h5ad)
         import scanpy as sc
         adata = sc.read_h5ad(cfg.h5ad)
+    if a.no_adjust:
+        cfg.adjust = False
     cfg.out.mkdir(parents=True, exist_ok=True)
     step(cfg, "gene-level tests", run, cfg, adata)
     (cfg.out / "run_log.txt").write_text("\n".join(cfg.log), encoding="utf8")
