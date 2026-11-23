@@ -1,0 +1,42 @@
+covariate columns found: {'sex': 'sex', 'age': 'development_stage', 'region': 'tissue', 'genotype': 'Primary.Genetic.Diagnosis'}
+covariate sex: column 'sex', 2 values
+covariate age: column 'development_stage', 8 values
+covariate region: column 'tissue', 3 values
+covariate genotype: column 'Primary.Genetic.Diagnosis', 15 values
+expressed genes with a score: 11903 of 33145; donors (all cardiomyocytes): 76
+known target genes present: ['ACADVL', 'ANGPTL4', 'CPT1A', 'CPT1B', 'FABP3', 'HADHA', 'HADHB', 'HMGCS2', 'PDK4', 'PLIN2', 'SLC25A20']
+  disease: arrhythmogenic right ventricular cardiomyopathy vs normal | covariates: slope -0.111 (p 0.0217); top list p 0.1660
+  disease: dilated cardiomyopathy vs normal | covariates: slope -0.033 (p 0.4283); top list p 0.5018
+  disease: arrhythmogenic right ventricular cardiomyopathy vs normal | no covariates: slope -0.122 (p 0.0066); top list p 0.0529
+  disease: dilated cardiomyopathy vs normal | no covariates: slope -0.049 (p 0.2434); top list p 0.2858
+  state: vCM1.0 vs other CM states | covariates: slope 0.044 (p 0.0127); top list p 0.0144
+  state: vCM1.0 vs other CM states | no covariates: slope 0.038 (p 0.0424); top list p 0.0817
+  state: vCM1.1 vs other CM states | covariates: slope 0.676 (p 0.0001); top list p 0.0001
+  state: vCM1.1 vs other CM states | no covariates: slope 0.603 (p 0.0001); top list p 0.0001
+  state: vCM1.2 vs other CM states | covariates: slope -0.402 (p 0.0001); top list p 0.0001
+  state: vCM1.2 vs other CM states | no covariates: slope -0.313 (p 0.0001); top list p 0.0001
+  state: vCM1.3 vs other CM states | covariates: slope -0.159 (p 0.0001); top list p 0.0001
+  state: vCM1.3 vs other CM states | no covariates: slope -0.147 (p 0.0001); top list p 0.0001
+  state: vCM2 vs other CM states | covariates: slope -0.166 (p 0.0001); top list p 0.0001
+  state: vCM2 vs other CM states | no covariates: slope -0.155 (p 0.0001); top list p 0.0001
+  state: vCM3.0 vs other CM states | covariates: slope 0.112 (p 0.0001); top list p 0.0001
+  state: vCM3.0 vs other CM states | no covariates: slope 0.101 (p 0.0001); top list p 0.0001
+  state: vCM3.1 vs other CM states | covariates: slope 0.117 (p 0.0001); top list p 0.0001
+  state: vCM3.1 vs other CM states | no covariates: slope 0.112 (p 0.0001); top list p 0.0001
+  state: vCM4 vs other CM states | covariates: slope -0.122 (p 0.0001); top list p 0.0004
+  state: vCM4 vs other CM states | no covariates: slope -0.127 (p 0.0001); top list p 0.0002
+  state: vCM5 vs other CM states | covariates: slope 0.036 (p 0.0362); top list p 0.5084
+  state: vCM5 vs other CM states | no covariates: slope 0.036 (p 0.0354); top list p 0.5014
+  cluster: 5 vs 0 | covariates: slope -0.046 (p 0.0175); top list p 0.2236
+  cluster: 5 vs 0 | no covariates: slope -0.030 (p 0.2359); top list p 0.0438
+calibration (shuffled disease labels): p < 0.05 in 7% of 30 runs (expected about 5%)
+  receptor PPARA: slope 0.0059 (p 0.2621)
+  receptor PPARD: slope 0.0146 (p 0.0048)
+  receptor RXRA: slope 0.0249 (p 0.0001)
+receptor RXRB not among the expressed genes, skipped
+  receptor RXRG: slope 0.0085 (p 0.1075)
+  spike-in 0%: detected in 2/50
+  spike-in 2%: detected in 50/50
+  spike-in 5%: detected in 50/50
+  spike-in 10%: detected in 50/50
+OK    gene-level tests (6593s)
