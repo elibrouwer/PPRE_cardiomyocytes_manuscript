@@ -6,7 +6,7 @@ d <- "C:/Users/brouw/PPRE_validation_cache/ctrl_scores/"
 fs <- sort(list.files(d, pattern = sprintf("^%s[0-9]+_obs_rep0_p1e-4[.]rds$", pre), full.names = TRUE)); cat(length(fs), "sets found\n")
 res <- NULL
 for (f in fs) {
-  k <- sub(sprintf("^%s([0-9]+)_.*", pre), "\1", basename(f)); g <- readRDS(f)$genes[, .(ENSEMBL, n)]
+  k <- gsub("[^0-9]", "", sub("_obs.*", "", basename(f))); g <- readRDS(f)$genes[, .(ENSEMBL, n)]
   setnames(g, "n", paste0("n_", pre, k)); res <- if (is.null(res)) g else merge(res, g, by = "ENSEMBL", all = TRUE)
 }
 res[is.na(res)] <- 0; fwrite(res, out); cat("wrote", out, dim(res), "\n")
