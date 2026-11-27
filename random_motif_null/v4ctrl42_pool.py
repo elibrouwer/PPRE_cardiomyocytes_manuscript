@@ -2,7 +2,7 @@
 For every motif: within-GC-band AUC (10 flank-GC bins, weighted) of -log10 p between hits that overlap a ChIP-seq peak and hits that do not, for six ChIP sets; the motif value is the median over the sets.
 Question: is the median AUC of the 42 PPAR/RXR motifs (0.58 in ctrl42_motif_summary.tsv) higher than that of non-NR motifs scanned the same way?
 Input : hits_pool/pool_batch*.tsv.gz (motif_id, sequence_name, start, stop, p-value; WSL scan of the pool on promoter_union.fa), copied to a local folder.
-Run   : PPRE_CACHE_DIR=C:/ppre_cache HPEAKS=C:/ppre_cache/peaks python v4ctrl42_pool.py <hits_pool_dir> [out_dir]"""
+Run   : PPRE_CACHE_DIR=C:/ppre_cache HPEAKS=C:/ppre_cache/peaks_chipatlas python v4ctrl42_pool.py <hits_dir> [out_dir] [real_out_dir]  (once on the real 42-motif scan, once on the pool)"""
 import os, sys, glob, time, warnings
 from pathlib import Path
 import numpy as np, pandas as pd
@@ -52,7 +52,8 @@ for f in sorted(glob.glob(str(POOL / "pool_batch*.tsv.gz"))):
 A = pd.DataFrame(rows); A.to_csv(OUT / "pool_auc_by_chip.tsv", sep="\t", index=False)
 pd.DataFrame(counts).to_csv(OUT / "pool_hit_counts.tsv", sep="\t", index=False)
 M = A.groupby("motif").auc.median()
-real = pd.read_csv(HERE / "ctrl42_motif_summary.tsv", sep="\t", index_col=0)["real"].dropna()
+REAL = Path(sys.argv[3]) if len(sys.argv) > 3 else None      # folder with the pool_auc_by_chip.tsv of the 42 real motifs, produced by this script on the real scan (same peaks, same code)
+real = pd.read_csv(REAL / "pool_auc_by_chip.tsv", sep="\t").groupby("motif").auc.median().dropna() if REAL is not None else pd.read_csv(HERE / "ctrl42_motif_summary.tsv", sep="\t", index_col=0)["real"].dropna()
 a = stats.mannwhitneyu(real, M.dropna(), alternative="greater")
 say(f"median AUC: 42 PPAR/RXR motifs {real.median():.3f} | {len(M.dropna())} pool motifs {M.median():.3f} (IQR {M.quantile(.25):.3f}-{M.quantile(.75):.3f}, max {M.max():.3f})")
 say(f"share of pool motifs with median AUC >= the real median ({real.median():.3f}): {(M >= real.median()).mean():.3f} | Mann-Whitney real > pool: p = {a.pvalue:.3g}")
