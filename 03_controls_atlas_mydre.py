@@ -23,6 +23,7 @@ import traceback
 from pathlib import Path
 
 import numpy as np
+from scipy.special import ndtri
 import pandas as pd
 from patsy import dmatrix
 
@@ -85,12 +86,16 @@ def part_a(cfg, root, rng):
         grp = (pd.qcut(lp, 6, labels=False, duplicates="drop").astype(str) + "_" + pd.qcut(gc, 6, labels=False, duplicates="drop").astype(str))
         sh = [slope(t, shuffle_within(d.score.values, grp, rng), X) for _ in range(200)]
         r.update(shuffled_mean=np.mean(sh), shuffled_sd=np.std(sh), PPRE_z_vs_shuffled=(r["PPRE"] - np.mean(sh)) / np.std(sh))
-        cs, csa = [], []
+        tr = ndtri((pd.Series(t).rank().values - 0.5) / len(t))            # FIX 7: rank-normal transform of t (robust to heavy tails and extreme t of near-constant genes)
+        r.update(PPRE_rankt=slope(tr, d.score, X), PPRE_rankt_adj_length_GC=slope(tr, d.score, np.column_stack([X, z(lp), z(gc)])))
+        cs, csa, csr = [], [], []
         for a in ctrl.values():
             dd = d[d.gene.isin(a.index)]
             Xa = np.asarray(dmatrix("cr(x, df=4) - 1", {"x": dd.mean_log2cpm.values}))
             cs.append(slope(dd.t.values, a.loc[dd.gene].values, Xa))
             csa.append(slope(dd.t.values, a.loc[dd.gene].values, np.column_stack([Xa, z(np.log(dd.promoter_length)), z(dd.promoter_gc)])))
+            trd = ndtri((pd.Series(dd.t.values).rank().values - 0.5) / len(dd))
+            csr.append(slope(trd, a.loc[dd.gene].values, np.column_stack([Xa, z(np.log(dd.promoter_length)), z(dd.promoter_gc)])))
         if cs:
             cs_a, csa_a = np.asarray(cs, float), np.asarray(csa, float)
             r.update(permPWM_mean=np.mean(cs), permPWM_sd=np.std(cs, ddof=1), permPWM_adj_length_GC_mean=np.mean(csa),
@@ -99,7 +104,8 @@ def part_a(cfg, root, rng):
                      rank_p_unadjusted=(1 + np.sum(np.abs(cs_a - cs_a.mean()) >= abs(r["PPRE"] - cs_a.mean()))) / (1 + len(cs)),
                      rank_p_adjusted=(1 + np.sum(np.abs(csa_a - csa_a.mean()) >= abs(r["PPRE_adj_length_GC"] - csa_a.mean()))) / (1 + len(csa)),
                      z_vs_controls_unadjusted=(r["PPRE"] - cs_a.mean()) / np.std(cs_a, ddof=1),
-                     z_vs_controls_adjusted=(r["PPRE_adj_length_GC"] - csa_a.mean()) / np.std(csa_a, ddof=1))
+                     z_vs_controls_adjusted=(r["PPRE_adj_length_GC"] - csa_a.mean()) / np.std(csa_a, ddof=1),
+                     z_vs_controls_rankt_adjusted=(r["PPRE_rankt_adj_length_GC"] - np.mean(csr)) / np.std(csr, ddof=1))
         rows.append(r)
     res = pd.DataFrame(rows)
     res.to_csv(cfg.out / "tables" / "control_slopes_effects.csv", index=False)
@@ -141,6 +147,8 @@ def part_b(cfg, adata, root, rng):
     ctx = m02.ScoreContext(sc, expr, top, known)
     ctx_adj = m02.ScoreContext(sc_adj, expr, top, known)
     ctx_ctrl = {k: m02.ScoreContext(v, expr, top, known) for k, v in ctrl_vec.items()}
+    # FIX 6: controls adjusted for log promoter length and GC like sc_adj (before, only the PPRE score was adjusted)
+    ctx_ctrl_adj = {k: m02.ScoreContext(v - A @ np.linalg.lstsq(A, v, rcond=None)[0], expr, top, known) for k, v in ctrl_vec.items()}
     rows = []
     for rec in RECS:
         j = np.where(symbols == rec)[0]
@@ -158,11 +166,14 @@ def part_b(cfg, adata, root, rng):
         main = m02.score_tests(ctx, zc, null_z, cfg.n_perm, rng)
         adj = m02.score_tests(ctx_adj, zc, null_z, cfg.n_perm, rng)
         cs = [c.stats(np.nan_to_num(zc))[0] for c in ctx_ctrl.values()]
+        csa = [c.stats(np.nan_to_num(zc))[0] for c in ctx_ctrl_adj.values()]
         rows.append({"receptor": rec, "n_donors": len(meta), "in_scored_list": bool(len(self_ix)),
                      "slope_PPRE": main["slope_per_SD"], "p_PPRE": main["slope_perm_p"], "MDE_80": main["slope_MDE_80"],
                      "slope_PPRE_adj_length_GC": adj["slope_per_SD"], "p_adj": adj["slope_perm_p"],
                      "permPWM_mean": np.mean(cs) if cs else np.nan, "permPWM_sd": np.std(cs, ddof=1) if len(cs) > 1 else np.nan,
-                     "permPWM_min": np.min(cs) if cs else np.nan, "permPWM_max": np.max(cs) if cs else np.nan})
+                     "permPWM_min": np.min(cs) if cs else np.nan, "permPWM_max": np.max(cs) if cs else np.nan,
+                     "permPWM_adj_mean": np.mean(csa) if csa else np.nan, "permPWM_adj_sd": np.std(csa, ddof=1) if len(csa) > 1 else np.nan,
+                     "z_adj_vs_controls": ((adj["slope_per_SD"] - np.mean(csa)) / np.std(csa, ddof=1)) if len(csa) > 1 else np.nan})
         m02.say(cfg, f"  receptor {rec}: PPRE {main['slope_per_SD']:.4f} (p {main['slope_perm_p']:.4f}), adjusted {adj['slope_per_SD']:.4f} (p {adj['slope_perm_p']:.4f}), "
                      f"permuted PWM {np.mean(cs) if cs else float('nan'):.4f}")
     res = pd.DataFrame(rows)
