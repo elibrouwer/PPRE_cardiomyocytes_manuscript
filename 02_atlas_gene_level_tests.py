@@ -82,6 +82,14 @@ def step(cfg, name, fn, *args, **kw):
         return None
 
 
+def check_id_match(genes, score, min_frac=0.5):
+    """FIX 5: stop if the atlas gene IDs do not match the score IDs (symbols or .version suffixes would give a tiny, silent overlap)."""
+    frac = float(np.isin(score.index.values, genes).mean())
+    if frac < min_frac:
+        raise SystemExit(f"Only {frac:.0%} of the {len(score)} scored genes were found among the atlas gene IDs (e.g. atlas {list(genes[:3])}, score {list(score.index[:3])}). Check for gene symbols or Ensembl version suffixes.")
+    return frac
+
+
 def load_score(cfg):
     if cfg.score_csv is not None:                         # benchmarked score: percentile within length decile x GC tertile, ties broken by number of sites
         tab = pd.read_csv(cfg.score_csv).rename(columns={"ENSEMBL": "ensembl_genes", "SYMBOL": "symbol", "PPRE_score_percentile": "score"})
@@ -302,6 +310,7 @@ def run(cfg, adata):
     cnt_all, meta_all = aggregate(X, obs, ["donor_id", "disease"], cfg.min_cells)
     L_all = log2cpm(cnt_all)
     det = ((cnt_all / cnt_all.sum(1, keepdims=True) * 1e6) >= 1).mean(0) >= cfg.min_detect
+    say(cfg, f"scored genes found among atlas gene IDs: {check_id_match(genes, score):.0%}")
     keep = det & np.isin(genes, score.index.values)
     say(cfg, f"expressed genes with a score: {keep.sum()} of {len(genes)}; donors (all cardiomyocytes): {len(meta_all)}")
     g_ids, sym = genes[keep], symbols[keep]

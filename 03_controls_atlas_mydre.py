@@ -117,6 +117,7 @@ def part_b(cfg, adata, root, rng):
     cnt, meta = m02.aggregate(X, obs, ["donor_id", "disease"], cfg.min_cells)
     L = m02.log2cpm(cnt)
     det = ((cnt / cnt.sum(1, keepdims=True) * 1e6) >= 1).mean(0) >= cfg.min_detect
+    m02.check_id_match(genes, score)
     keep = det & np.isin(genes, score.index.values)
     g_ids, sym = genes[keep], symbols[keep]
     Lk = L[:, keep]
