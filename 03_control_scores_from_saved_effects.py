@@ -28,7 +28,7 @@ ctrl = {}
 if ctrl_csv and score_full:      # permuted-PWM control scores: hit count -> percentile within promoter-length decile x GC tertile (same as the real score)
     cc = pd.read_csv(ctrl_csv); sf = pd.read_csv(score_full)[["ENSEMBL", "length_decile", "gc_tertile"]]
     cc = cc.merge(sf, on="ENSEMBL", how="inner")
-    for col in [c for c in cc.columns if c.startswith("n_ctrl")]:
+    for col in [c for c in cc.columns if c.startswith("n_")]:
         ctrl[col] = pd.Series(cc.groupby(["length_decile", "gc_tertile"])[col].rank(pct=True, method="average").values * 100, index=cc.ENSEMBL.values)
     print("permuted-PWM control scores:", len(ctrl), "sets,", len(cc), "genes")
 rows = []
