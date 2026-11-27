@@ -122,6 +122,9 @@ def part_b(cfg, adata, root, rng):
     Lk = L[:, keep]
     sc = score.loc[g_ids, "score"].values.astype(float)
     top = score.loc[g_ids, "top"].values
+    if cfg.score_csv is not None:                         # FIX 4: top list among the expressed genes, as in 02 (was the first n_top of all scored genes)
+        pos = pd.Series(np.arange(len(score)), index=score.index).reindex(g_ids)
+        top = (pos.rank(method="first") <= cfg.n_top).values
     known = np.isin(sym, m02.KNOWN_TARGETS)
     expr = Lk.mean(0)
     covp = pd.read_csv(root / "PPRE_promoter_covariates.csv").set_index("ensembl")
