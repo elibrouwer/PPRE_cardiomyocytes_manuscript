@@ -92,9 +92,14 @@ def part_a(cfg, root, rng):
             cs.append(slope(dd.t.values, a.loc[dd.gene].values, Xa))
             csa.append(slope(dd.t.values, a.loc[dd.gene].values, np.column_stack([Xa, z(np.log(dd.promoter_length)), z(dd.promoter_gc)])))
         if cs:
+            cs_a, csa_a = np.asarray(cs, float), np.asarray(csa, float)
             r.update(permPWM_mean=np.mean(cs), permPWM_sd=np.std(cs, ddof=1), permPWM_adj_length_GC_mean=np.mean(csa),
-                     n_controls=len(cs), rank_p_unadjusted=(1 + np.sum(np.abs(cs) >= abs(r["PPRE"]))) / (1 + len(cs)),
-                     rank_p_adjusted=(1 + np.sum(np.abs(csa) >= abs(r["PPRE_adj_length_GC"]))) / (1 + len(csa)))
+                     n_controls=len(cs),
+                     # FIX 1: the rank p uses the deviation from the control mean. The controls are not centred on zero, so |slope| >= |PPRE| was wrong
+                     rank_p_unadjusted=(1 + np.sum(np.abs(cs_a - cs_a.mean()) >= abs(r["PPRE"] - cs_a.mean()))) / (1 + len(cs)),
+                     rank_p_adjusted=(1 + np.sum(np.abs(csa_a - csa_a.mean()) >= abs(r["PPRE_adj_length_GC"] - csa_a.mean()))) / (1 + len(csa)),
+                     z_vs_controls_unadjusted=(r["PPRE"] - cs_a.mean()) / np.std(cs_a, ddof=1),
+                     z_vs_controls_adjusted=(r["PPRE_adj_length_GC"] - csa_a.mean()) / np.std(csa_a, ddof=1))
         rows.append(r)
     res = pd.DataFrame(rows)
     res.to_csv(cfg.out / "tables" / "control_slopes_effects.csv", index=False)
@@ -166,12 +171,13 @@ def write_numbers(cfg, a, b):
     if a is not None:
         st = a[a.contrast.str.startswith("state")]
         L += ["## Part A: slopes of the gene-level effects on the score and on control scores (per SD; expression adjusted)", "",
-              "| contrast | PPRE | PPRE adj. length+GC | shuffled in length x GC classes (mean +- SD) | control scores (mean +- SD) | rank p vs controls (unadj. / adj.) | promoter GC | promoter length |", "|---|---|---|---|---|---|---|---|"]
+              "| contrast | PPRE | PPRE adj. length+GC | shuffled in length x GC classes (mean +- SD) | control scores (mean +- SD) | rank p vs controls, deviation from control mean (unadj. / adj.) | z vs controls (unadj. / adj.) | promoter GC | promoter length |", "|---|---|---|---|---|---|---|---|---|"]
         for _, r in a.iterrows():
             has = "permPWM_mean" in a and pd.notna(r.get("permPWM_mean"))
             pw = f"{r.permPWM_mean:.3f} +- {r.permPWM_sd:.3f}" if has else "n/a"
             rk = f"{r.rank_p_unadjusted:.3f} / {r.rank_p_adjusted:.3f}" if has else "n/a"
-            L.append(f"| {r.contrast.replace(' | covariates', '')} | {r.PPRE:.3f} | {r.PPRE_adj_length_GC:.3f} | {r.shuffled_mean:.3f} +- {r.shuffled_sd:.3f} | {pw} | {rk} | {r.promoter_GC:.3f} | {r.log_promoter_length:.3f} |")
+            zz = f"{r.z_vs_controls_unadjusted:.1f} / {r.z_vs_controls_adjusted:.1f}" if has else "n/a"
+            L.append(f"| {r.contrast.replace(' | covariates', '')} | {r.PPRE:.3f} | {r.PPRE_adj_length_GC:.3f} | {r.shuffled_mean:.3f} +- {r.shuffled_sd:.3f} | {pw} | {rk} | {zz} | {r.promoter_GC:.3f} | {r.log_promoter_length:.3f} |")
         L += ["", f"Across the {len(st)} state contrasts, the PPRE slope correlates with the promoter-GC slope at r = {np.corrcoef(st.PPRE, st.promoter_GC)[0, 1]:.2f} and with the promoter-length slope at r = {np.corrcoef(st.PPRE, st.log_promoter_length)[0, 1]:.2f}."]
         if "permPWM_mean" in st and st.permPWM_mean.notna().all():
             L.append(f"The correlation with the mean slope of the permuted-PWM controls is r = {np.corrcoef(st.PPRE, st.permPWM_mean)[0, 1]:.2f}.")
