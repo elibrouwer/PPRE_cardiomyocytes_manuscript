@@ -106,6 +106,20 @@ Selected genes (percentile 1e-5 -> 1e-4): PPARA 12 -> 7, PPARD 79 -> 84, PPARG 8
 
 **Benchmark of the 1e-4 score (P4, no rerun needed):** `results/PPRE_score_v4/v4final_robustness.tsv` (run 2026-10-08, `v4final.py`) already evaluated this exact definition as the "gate 1e-4" row; its Spearman with the 1e-5 score (0.679) matches the new table (0.679). Hepatocyte AUROC at 1e-4 vs 1e-5: GSE17251 top 5% 0.526 vs 0.531, top 1% 0.548 vs 0.592; GSE53399 top 5% 0.519 vs 0.530, top 1% 0.531 vs 0.557; literature 0.598 vs 0.585. Adjusted ChIP odds ratios at 1e-4 vs 1e-5: PPARG adipocyte 1.02 vs 1.04, PPARG digestive tract 1.10 vs 1.14, PPARG liver 1.03 vs 1.11, RXRA liver 0.91 vs 0.95, RXRA breast 1.03 vs 1.09, RXRA other cells 1.00 vs 1.07. By the design's own rule (Spearman >= 0.8 and AUROC change <= 0.02) the gate change is "not stable" (max AUROC change 0.043). **The 1e-4 score is somewhat weaker than the 1e-5 score in every hepatocyte contrast; the abstract's "AUROC 0.53-0.6" does not hold for it (hepatocyte AUROC 0.52-0.55).** The cardiomyocyte perturbation set (GSE160987) and the other GSE262419 contrasts were not part of this evaluation and have not been run for 1e-4.
 
+**P5: thresholds 1e-6 and 1e-7 for comparison (2026-11-27; 1e-4 stays primary, no threshold choice to defend beyond "site density of the released hits").** Tables `results/PPRE_score_v4/PPRE_gene_scores_sitecount_p1e-06.csv` and `_p1e-07.csv` (same script, gate argument); comparison `gate_comparison_hepatocyte_literature.csv` in the same folder. The AUROC code was re-implemented and reproduces the 2026-10-08 values for 1e-4, 1e-5 and 1e-6 to three decimals.
+
+| | 1e-4 | 1e-5 | 1e-6 | 1e-7 |
+|---|---|---|---|---|
+| Hepatocyte GSE17251 top 5% / top 1% | 0.526 / 0.548 | 0.531 / 0.592 | 0.539 / 0.571 | 0.510 / 0.501 |
+| Hepatocyte GSE53399 top 5% / top 1% | 0.519 / 0.531 | 0.530 / 0.557 | 0.526 / 0.551 | 0.495 / 0.511 |
+| Literature PPREs | 0.598 | 0.585 | 0.551 | 0.564 |
+| Genes with 0 sites | 0 | 231 | 5,370 | 13,805 |
+| Median sites per gene | 44 | 10 | 1 | 0 |
+| Distinct count values | 359 | 115 | 35 | 15 |
+| Spearman of percentile with 1e-4 | 1 | 0.68 | 0.38 | 0.19 |
+
+Reading: the hepatocyte AUROC is 0.50-0.59 at every threshold, best at 1e-5 and 1e-6, chance at 1e-7. Stricter thresholds leave most genes without a site (71% at 1e-7), so the score loses meaning. ChIP odds ratios were not recomputed (1e-6 exists in `v4final_robustness.tsv`; 1e-7 not run).
+
 Not yet done after P3: replace `PPRE_gene_scores_sitecount.csv` as "the" table in the manuscript pipeline; rerun the hepatocyte and ChIP benchmarks with the 1e-4 score; regenerate S3/S4/Fig. 3; rebuild controls like-for-like (the control scans are already at p <= 1e-4, so what differs is merging within 10 bp and 30 vs 42 motifs); rerun snRNA-seq v2 with the new table.
 
 ## 5. Not changed, deliberately
