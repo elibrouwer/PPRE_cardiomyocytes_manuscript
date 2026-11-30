@@ -1,4 +1,4 @@
-[RUNNING, last update 2026-11-30 13:15]
+[FINISHED]
 started 2026-11-30 11:50; python 3.11.14, scanpy 1.11.5
 gene list c:\Users\Eli.Brouwer\PPRE_cardiomyocytes_manuscript\lists_p1e-4\PPRE_sitecount_p1e-4_ranked_CM_protein_coding.bed (md5 5562485b3c19657583d22bf3a4055b2c); atlas C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad (6914769489 bytes)
 OK    0. top-2,000 gene list (0s)
@@ -32,4 +32,5 @@ OK    re-clustering n_neighbors=50 (468s)
 pushed to GitHub: re-clustering robustness
 OK    random gene-set control (selection-aware) (67s)
 OK    F16_random_geneset_control.pdf: random gene-set control (0s)
-elapsed 85.1 min
+pushed to GitHub: random gene-set control (attempt 5)
+elapsed 91.6 min
