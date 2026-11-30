@@ -1,0 +1,13 @@
+part A: 12 contrasts, 500 permuted-PWM control scores
+OK    part A: control scores on saved effects (325s)
+covariate sex: column 'sex', 2 values
+covariate age: column 'development_stage', 8 values
+covariate region: column 'tissue', 3 values
+covariate genotype: column 'Primary.Genetic.Diagnosis', 15 values
+  receptor PPARA: PPRE 0.0030 (p 0.4618), adjusted -0.0019 (p 0.2539), permuted PWM 0.0038
+  receptor PPARD: PPRE 0.0109 (p 0.0050), adjusted -0.0029 (p 0.0985), permuted PWM 0.0112
+  receptor PPARG: PPRE -0.0005 (p 0.8976), adjusted -0.0021 (p 0.2334), permuted PWM 0.0007
+  receptor RXRA: PPRE 0.0188 (p 0.0005), adjusted -0.0041 (p 0.0135), permuted PWM 0.0195
+  receptor RXRB: PPRE 0.0127 (p 0.0030), adjusted 0.0009 (p 0.6027), permuted PWM 0.0115
+  receptor RXRG: PPRE 0.0074 (p 0.0605), adjusted 0.0006 (p 0.7091), permuted PWM 0.0068
+OK    part B: receptor co-variation with control scores (376s)

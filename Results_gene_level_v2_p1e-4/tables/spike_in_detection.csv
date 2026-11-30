@@ -1,0 +1,5 @@
+spike_effect,detection_rate,repeats
+0.0,0.04,50
+0.02,1.0,50
+0.05,1.0,50
+0.1,1.0,50
