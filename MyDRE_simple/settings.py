@@ -1,12 +1,12 @@
 """Paths and settings for the snRNA-seq analysis. Change things here and nowhere else.
 
-All paths are relative to the folder you start python in (or to the folder in the
-environment variable SNRNA_DIR, which I use for the test run with fake data).
+All paths are relative to the repository folder (the folder above MyDRE_simple), or to the
+folder in the environment variable SNRNA_DIR, which I use for the test run with fake data.
 """
 import os
 from pathlib import Path
 
-ROOT = Path(os.environ.get("SNRNA_DIR", "."))
+ROOT = Path(os.environ.get("SNRNA_DIR", Path(__file__).resolve().parent.parent))   # the repository folder, one level above this folder
 
 # input files
 # whole heart atlas from CELLxGENE: in the project folder if it is there, otherwise the place where it is on MyDRE
