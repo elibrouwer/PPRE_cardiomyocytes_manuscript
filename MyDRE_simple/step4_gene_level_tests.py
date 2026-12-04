@@ -57,7 +57,7 @@ gc = zscore(table.loc[genes, "promoter_gc"].values.astype(float))
 mean_expression = helpers.log2cpm(summed)[:, keep].mean(axis=0)
 
 # control scores: percentile of the number of sites within groups of the same promoter length and GC
-groups = table.loc[control_counts.index, ["length_decile", "gc_tertile"]]
+groups = table.reindex(control_counts.index)[["length_decile", "gc_tertile"]]   # a few control genes are not in the score table
 control_scores = {}
 for column in [c for c in control_counts.columns if c.startswith("n_")]:
     s = control_counts[column].groupby([groups["length_decile"], groups["gc_tertile"]]).rank(pct=True) * 100
