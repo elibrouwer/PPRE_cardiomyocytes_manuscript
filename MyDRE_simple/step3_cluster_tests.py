@@ -8,6 +8,7 @@
 5. Control: 200 random gene sets that match the top list in expression. Same statistic
    (largest cluster effect) for the top list and for each random set.
 6. Robustness: cluster again with other numbers of neighbours.
+Figures: F_donor_depth.pdf, F_clusters.pdf (UMAP of the clusters and the effect per cluster against random sets), F_random_gene_sets.pdf.
 Numbers for the text are written to numbers_step3.md.
 """
 import re
@@ -179,6 +180,21 @@ ax.set_xlabel("largest cluster effect (%)")
 ax.set_ylabel("random gene sets")
 fig.tight_layout()
 fig.savefig(settings.OUT / "F_random_gene_sets.pdf")
+plt.close(fig)
+
+# cluster overview: UMAP of the clusters, and the effect of every cluster against the random gene sets
+fig, (ax_umap, ax_bar) = plt.subplots(1, 2, figsize=(11, 4.5), gridspec_kw={"width_ratios": [1.2, 1]})
+sc.pl.umap(vcm, color="leiden_final", ax=ax_umap, show=False, legend_loc="on data", title="Cardiomyocyte clusters")
+shown = pd.concat([pd.DataFrame({"cluster": [reference], "effect_percent": [0.0]}), effects[["cluster", "effect_percent"]]]).sort_values("cluster", key=lambda c: c.astype(int))
+ax_bar.axhspan(np.percentile(random_max, 2.5), np.percentile(random_max, 97.5), color="lightgrey", label="random gene sets, largest effect (95% range)")
+ax_bar.axhline(np.median(random_max), color="grey", linestyle="--")
+ax_bar.bar(shown["cluster"], shown["effect_percent"], color=["tab:red" if c == str(target) else "steelblue" for c in shown["cluster"]])
+ax_bar.set_xlabel(f"cluster (reference = {reference})")
+ax_bar.set_ylabel("score difference to reference (%)")
+ax_bar.set_title("Top-2,000 list, effect per cluster")
+ax_bar.legend(fontsize=8, loc="upper left")
+fig.tight_layout()
+fig.savefig(settings.OUT / "F_clusters.pdf")
 plt.close(fig)
 
 # ---------------------------------------------------------------- 6. cluster again with other numbers of neighbours

@@ -4,7 +4,7 @@ Makes:
   F_celltype_share.pdf   share of nuclei per cell type and donor (Fig. 3A)
   F_module_control_genes.pdf   score of ACADVL, HADHA, HADHB, CPT1B per cell type (Fig. 3C)
   F_module_top_list.pdf   score of the top 2,000 candidate genes per cell type (Fig. 3D)
-  F_depth.pdf   score in the cardiomyocytes before and after removing the effect of depth (Fig. 3E, 3F)
+  F_depth.pdf   depth, score, and score after removing the effect of depth in the cardiomyocytes (Fig. 3E, 3F)
 and numbers_step2.md with the numbers for the text.
 """
 import matplotlib
@@ -23,13 +23,18 @@ all_genes, top_genes = helpers.read_gene_lists()
 numbers = {}
 
 
-def boxplot(values, groups, title, filename):
-    """One box per cell type, sorted from high to low median."""
+SHORT_NAMES = {"cardiac muscle cell": "cardiomyocyte", "fibroblast of cardiac tissue": "fibroblast"}
+
+
+def boxplot(values, groups, title, filename, order):
+    """One box per cell type. Both boxplots use the same order; cardiomyocytes are coloured."""
     data = pd.DataFrame({"value": values, "group": groups})
-    order = data.groupby("group")["value"].median().sort_values(ascending=False).index
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    ax.boxplot([data.loc[data["group"] == g, "value"] for g in order], showfliers=False)
-    ax.set_xticklabels(order, rotation=45, ha="right")
+    fig, ax = plt.subplots(figsize=(8, 5))
+    boxes = ax.boxplot([data.loc[data["group"] == g, "value"] for g in order], showfliers=False, patch_artist=True,
+                       medianprops={"color": "black"})
+    for box, cell_type in zip(boxes["boxes"], order):
+        box.set_facecolor("tab:red" if cell_type == settings.CM_LABEL else "lightgrey")
+    ax.set_xticklabels([SHORT_NAMES.get(g, g) for g in order], rotation=45, ha="right")
     ax.set_ylabel("module score")
     ax.set_title(title)
     fig.tight_layout()
@@ -75,19 +80,20 @@ fig.tight_layout(rect=(0, 0.08, 1, 1))
 fig.savefig(settings.OUT / "F_celltype_share.pdf")
 plt.close(fig)
 
-# Fig. 3C and 3D: module scores per cell type
+# Fig. 3C and 3D: module scores per cell type (same order in both figures: high to low median of the top list)
 control_ids = helpers.symbols_to_ids(atlas.var, settings.CONTROL_GENES)
 control_score = helpers.module_score(atlas.X, [position[g] for g in control_ids])
-boxplot(control_score, obs["cell_type"].values, "Control genes (ACADVL, HADHA, HADHB, CPT1B)", "F_module_control_genes.pdf")
 
 top_in_atlas = [position[g] for g in top_genes if g in position]
 missing = [g for g in top_genes if g not in position]
 print(f"{len(top_in_atlas)} of {len(top_genes)} top genes are in the atlas; missing: {missing}")
 numbers["top list genes missing from the atlas"] = {"count": len(missing), "ids": ", ".join(missing)}
 top_score = helpers.module_score(atlas.X, top_in_atlas)
-boxplot(top_score, obs["cell_type"].values, f"Top {len(top_genes):,} candidate genes ({len(top_in_atlas):,} present in the atlas)", "F_module_top_list.pdf")
 
 medians = pd.DataFrame({"control_genes": control_score, "top_list": top_score}).groupby(obs["cell_type"].values).median()
+cell_type_order = list(medians.sort_values("top_list", ascending=False).index)
+boxplot(control_score, obs["cell_type"].values, "Control genes (ACADVL, HADHA, HADHB, CPT1B)", "F_module_control_genes.pdf", cell_type_order)
+boxplot(top_score, obs["cell_type"].values, f"Top {len(top_genes):,} candidate genes ({len(top_in_atlas):,} present in the atlas)", "F_module_top_list.pdf", cell_type_order)
 medians.to_csv(settings.OUT / "module_score_median_per_celltype.csv")
 atlas.file.close()
 
@@ -116,10 +122,21 @@ vcm.obs["score_raw"] = score
 vcm.obs["score_corrected"] = residual
 numbers["depth"] = {"R2 of score on log(n_counts)": round(r_squared, 3)}
 
-fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
-sc.pl.umap(vcm, color="score_raw", ax=axes[0], show=False, title="Module score")
-sc.pl.umap(vcm, color="score_corrected", ax=axes[1], show=False, title=f"After removing depth (R2 = {r_squared:.2f})")
+vcm.obs["log_n_counts"] = log_depth
+# plot a random 50,000 nuclei (not all 311,000): the figure is much lighter and looks the same.
+# colour scales run from the 1st to the 99th percentile so that a few extreme nuclei do not wash out the picture
+rng_plot = np.random.default_rng(settings.SEED)
+shown = vcm[np.sort(rng_plot.choice(vcm.n_obs, size=min(50000, vcm.n_obs), replace=False))].copy()
+fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
+panels = [("log_n_counts", "Depth: log(transcripts per nucleus)"),
+          ("score_raw", "Module score of the top list"),
+          ("score_corrected", f"Module score after removing depth (R$^2$ = {r_squared:.2f})")]
+for ax, (column, title) in zip(axes, panels):
+    sc.pl.umap(shown, color=column, ax=ax, show=False, title=title, size=3, vmin="p1", vmax="p99", frameon=False, colorbar_loc="bottom")
+    ax.title.set_fontsize(10)
+fig.tight_layout()
 fig.savefig(settings.OUT / "F_depth.pdf", dpi=150)
+fig.savefig(settings.OUT / "F_depth.png", dpi=200)
 plt.close(fig)
 
 # do genes that should not depend on depth also go up with it?
