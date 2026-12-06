@@ -59,9 +59,15 @@ numbers["cardiomyocyte share per donor (%)"] = {
 # one panel per disease. Every panel has the same y-axis length (as many rows as the biggest
 # panel), so every bar has the same thickness, also in the panels with only a few donors.
 disease_of_donor = obs.drop_duplicates("donor_id").set_index("donor_id")["disease"].astype(str)
-diseases = sorted(disease_of_donor.unique())
+# panels: normal first, then the diseases (any other group is added at the end)
+preferred = ["normal", "dilated cardiomyopathy", "arrhythmogenic right ventricular cardiomyopathy", "non-compaction cardiomyopathy"]
+present = set(disease_of_donor.unique())
+diseases = [d for d in preferred if d in present] + sorted(present - set(preferred))
 max_donors = int((disease_of_donor.value_counts()).max())
-colours = plt.get_cmap("tab20")(np.arange(share.shape[1]))
+# one clearly different colour per cell type (tab10 has 10; the atlas has 10 cell types), cardiomyocytes first = blue
+columns = [settings.CM_LABEL] + [c for c in share.columns if c != settings.CM_LABEL]
+share = share[columns]
+colours = plt.get_cmap("tab10")(np.arange(share.shape[1]) % 10)
 fig, axes = plt.subplots(1, len(diseases), figsize=(4 * len(diseases), 0.17 * max_donors + 2), sharex=True)
 for ax, disease in zip(np.atleast_1d(axes), diseases):
     donors_here = share[disease_of_donor.reindex(share.index) == disease].sort_values(settings.CM_LABEL)
@@ -72,10 +78,10 @@ for ax, disease in zip(np.atleast_1d(axes), diseases):
     ax.set_ylim(max_donors - 0.5, -0.5)      # same length for all panels; bars start at the top
     ax.set_yticks(range(len(donors_here)))
     ax.set_yticklabels(donors_here.index, fontsize=6)
-    ax.set_title(disease, fontsize=9)
+    ax.set_title(disease.replace("arrhythmogenic right ventricular cardiomyopathy", "arrhythmogenic RV cardiomyopathy"), fontsize=9)
     ax.set_xlabel("fraction of nuclei")
 handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
-fig.legend(handles, labels, loc="lower center", ncol=5, fontsize=7)
+fig.legend(handles, labels, loc="lower center", ncol=5, fontsize=8, frameon=False)
 fig.tight_layout(rect=(0, 0.08, 1, 1))
 fig.savefig(settings.OUT / "F_celltype_share.pdf")
 plt.close(fig)
