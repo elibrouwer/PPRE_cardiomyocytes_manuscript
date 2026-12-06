@@ -73,7 +73,7 @@ for ax, disease in zip(np.atleast_1d(axes), diseases):
     donors_here = share[disease_of_donor.reindex(share.index) == disease].sort_values(settings.CM_LABEL)
     left = np.zeros(len(donors_here))
     for colour, cell_type in zip(colours, share.columns):
-        ax.barh(range(len(donors_here)), donors_here[cell_type] / 100, left=left, height=0.8, color=colour, label=cell_type)
+        ax.barh(range(len(donors_here)), donors_here[cell_type] / 100, left=left, height=0.8, color=colour, label=SHORT_NAMES.get(cell_type, cell_type))
         left += donors_here[cell_type].values / 100
     ax.set_ylim(max_donors - 0.5, -0.5)      # same length for all panels; bars start at the top
     ax.set_yticks(range(len(donors_here)))
