@@ -77,7 +77,7 @@ for ax, disease in zip(np.atleast_1d(axes), diseases):
         left += donors_here[cell_type].values / 100
     ax.set_ylim(max_donors - 0.5, -0.5)      # same length for all panels; bars start at the top
     ax.set_yticks(range(len(donors_here)))
-    ax.set_yticklabels(donors_here.index, fontsize=6)
+    ax.set_yticklabels(donors_here.index, fontsize=7)
     ax.set_title(disease.replace("arrhythmogenic right ventricular cardiomyopathy", "arrhythmogenic RV cardiomyopathy"), fontsize=9)
     ax.set_xlabel("fraction of nuclei")
 handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
@@ -133,14 +133,15 @@ vcm.obs["log_n_counts"] = log_depth
 # colour scales run from the 1st to the 99th percentile so that a few extreme nuclei do not wash out the picture
 rng_plot = np.random.default_rng(settings.SEED)
 shown = vcm[np.sort(rng_plot.choice(vcm.n_obs, size=min(50000, vcm.n_obs), replace=False))].copy()
-fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
-panels = [("log_n_counts", "Depth: log(transcripts per nucleus)"),
-          ("score_raw", "Module score of the top list"),
-          ("score_corrected", f"Module score after removing depth (R$^2$ = {r_squared:.2f})")]
-for ax, (column, title) in zip(axes, panels):
-    sc.pl.umap(shown, color=column, ax=ax, show=False, title=title, size=3, vmin="p1", vmax="p99", frameon=False, colorbar_loc="bottom")
-    ax.title.set_fontsize(10)
-fig.tight_layout()
+panels = [("log_n_counts", "Depth\n(log transcripts per nucleus)"),
+          ("score_raw", "Module score\nof the top list"),
+          ("score_corrected", f"Module score after\nremoving depth (R$^2$ = {r_squared:.2f})")]
+with plt.rc_context({"font.size": 13, "axes.titlesize": 14}):        # large text, so it stays readable when the figure is scaled down
+    fig, axes = plt.subplots(1, 3, figsize=(15, 5.5))
+    for ax, (column, title) in zip(axes, panels):
+        sc.pl.umap(shown, color=column, ax=ax, show=False, title=title, size=4, vmin="p1", vmax="p99", frameon=False, colorbar_loc="bottom")
+        ax.title.set_fontsize(14)
+    fig.tight_layout()
 fig.savefig(settings.OUT / "F_depth.pdf", dpi=150)
 fig.savefig(settings.OUT / "F_depth.png", dpi=200)
 plt.close(fig)
