@@ -45,7 +45,7 @@ inventory$receptor <- factor(inventory$receptor, levels = rev(receptor_order))
 motif_counts <- inventory %>% count(receptor, database_short, .drop = FALSE)
 panel_a <- ggplot(motif_counts, aes(n, receptor, fill = database_short)) +
   geom_col(position = position_dodge2(preserve = "single", reverse = TRUE), width = 0.85, colour = "black", linewidth = 0.2) +
-  scale_fill_manual(values = c(JASPAR = "#3A7DBF", HOCOMOCO = "#F0524D", "CIS-BP" = "#4DAF4A")) +
+  scale_fill_manual(values = c(JASPAR = "#4DAF4A", HOCOMOCO = "#E4572E", "CIS-BP" = "#3A7DBF")) +
   scale_x_continuous(breaks = seq(0, 10, 2), expand = expansion(mult = c(0, 0.05))) + scale_y_discrete(drop = FALSE) +
   labs(x = "Number of motifs", y = NULL) + base_theme + theme(legend.position = c(0.72, 0.22))
 panel_a
