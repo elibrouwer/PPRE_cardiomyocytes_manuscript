@@ -22,13 +22,15 @@ The panels made here are saved as separate PDFs in `results/figure1_panels/`.
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 library(pacman)
-p_load(dplyr, ggplot2, ggpubr, here)
+p_load(dplyr, ggplot2, here)
 source(here("paths.R"))
 panel_dir <- file.path(results_dir, "figure1_panels")
 dir.create(panel_dir, showWarnings = FALSE, recursive = TRUE)
-base_theme <- theme_classic(base_size = 7) +
+pt9 <- 9 / .pt   # 9 pt for text drawn with geoms
+base_theme <- theme_classic(base_size = 9) +
   theme(axis.line = element_line(linewidth = 0.3), axis.ticks = element_line(linewidth = 0.3), legend.title = element_blank(),
-        legend.key.size = unit(0.3, "cm"), legend.text = element_text(size = 6.5), plot.margin = margin(4, 6, 4, 4))
+        axis.text = element_text(size = 9, colour = "black"), axis.title = element_text(size = 9), legend.text = element_text(size = 9),
+        legend.key.size = unit(0.3, "cm"), plot.margin = margin(3, 4, 3, 2))
 ```
 
 # Panel A: motifs per receptor and database
@@ -43,9 +45,9 @@ inventory$receptor <- factor(inventory$receptor, levels = rev(receptor_order))
 motif_counts <- inventory %>% count(receptor, database_short, .drop = FALSE)
 panel_a <- ggplot(motif_counts, aes(n, receptor, fill = database_short)) +
   geom_col(position = position_dodge2(preserve = "single", reverse = TRUE), width = 0.85, colour = "black", linewidth = 0.2) +
-  scale_fill_manual(values = c(JASPAR = "grey25", HOCOMOCO = "grey95", "CIS-BP" = "grey65")) +
+  scale_fill_manual(values = c(JASPAR = "#3A7DBF", HOCOMOCO = "#F0524D", "CIS-BP" = "#4DAF4A")) +
   scale_x_continuous(breaks = seq(0, 10, 2), expand = expansion(mult = c(0, 0.05))) + scale_y_discrete(drop = FALSE) +
-  labs(x = "Number of motifs", y = NULL) + base_theme + theme(legend.position = c(0.8, 0.9))
+  labs(x = "Number of motifs", y = NULL) + base_theme + theme(legend.position = c(0.72, 0.22))
 panel_a
 ```
 
@@ -61,25 +63,36 @@ motif_stats$family <- factor(ifelse(motif_stats$type == "heterodimer", "Full-PPA
 motif_stats$receptor_label <- ifelse(motif_stats$type == "heterodimer", "PPAR::RXR", motif_stats$receptor)
 family_colours <- c("Half-PPAR" = "#4F86D9", "Half-RXR" = "#D96C6C", "Full-PPAR::RXR" = "#9A86CC")
 
+family_short <- c("PPAR half", "RXR half", "PPAR::RXR")
+millions <- function(v) paste0(v / 1e6, "M")
+
 spearman <- cor.test(motif_stats$Mean_width, motif_stats$N_amount, method = "spearman", exact = FALSE)
 panel_e <- ggplot(motif_stats, aes(Mean_width, N_amount)) +
   geom_smooth(method = "lm", se = FALSE, colour = "black", linewidth = 0.4) +
-  geom_point(aes(colour = family), size = 1.5, alpha = 0.85) +
-  annotate("text", x = -Inf, y = Inf, hjust = -0.1, vjust = 1.4, size = 2.3,
-           label = sprintf("Spearman rho = %.2f, p = %.2g", spearman$estimate, spearman$p.value)) +
-  scale_colour_manual(values = family_colours) + scale_y_log10(labels = scales::label_number(big.mark = ",")) +
-  labs(x = "Motif width (bp)", y = "Number of FIMO hits (genome-wide)") + base_theme + theme(legend.position = "bottom", legend.margin = margin(-4, 0, 0, 0))
+  geom_point(aes(colour = family), size = 1.4, alpha = 0.85) +
+  annotate("text", x = -Inf, y = Inf, hjust = -0.08, vjust = 1.3, size = pt9,
+           label = sprintf("rho = %.2f, p = %.2g", spearman$estimate, spearman$p.value)) +
+  scale_colour_manual(values = family_colours, labels = family_short) +
+  scale_y_log10(breaks = c(5e5, 1e6, 3e6, 5e6), labels = millions, expand = expansion(mult = c(0.05, 0.18))) +
+  labs(x = "Motif width (bp)", y = "FIMO hits") + base_theme +
+  theme(legend.position = "top", legend.margin = margin(0, 0, -6, -20), legend.key.spacing.x = unit(1, "pt"), legend.key.spacing.y = unit(0, "pt")) +
+  guides(colour = guide_legend(nrow = 2))
 
-make_boxplot <- function(y, ylab) {
-  ggplot(motif_stats, aes(family, .data[[y]], fill = family, colour = family)) +
-    geom_boxplot(alpha = 0.7, width = 0.55, outlier.shape = NA, linewidth = 0.3, colour = "black") +
-    geom_jitter(width = 0.12, size = 1, alpha = 0.8, colour = "black") +
-    stat_compare_means(method = "kruskal.test", label.y = max(motif_stats[[y]]) * 1.22, size = 2.2, label.x.npc = "left") +
-    scale_fill_manual(values = family_colours) + scale_colour_manual(values = family_colours) +
-    scale_y_continuous(expand = expansion(mult = c(0.05, 0.3))) +
-    labs(x = NULL, y = ylab) + base_theme + theme(legend.position = "none", axis.text.x = element_text(size = 5.5))
+make_boxplot <- function(y, ylab, y_labels = waiver()) {
+  p_value <- kruskal.test(motif_stats[[y]] ~ motif_stats$family)$p.value
+  ggplot(motif_stats, aes(family, .data[[y]], fill = family)) +
+    geom_boxplot(alpha = 0.7, width = 0.55, outlier.shape = NA, linewidth = 0.3) +
+    geom_jitter(position = position_jitter(width = 0.12, height = 0, seed = 1), size = 0.9) +
+    annotate("text", x = -Inf, y = Inf, hjust = -0.08, vjust = 1.3, size = pt9, label = sprintf("K-W p = %.2g", p_value)) +
+    scale_fill_manual(values = family_colours) +
+    scale_x_discrete(labels = c("PPAR
+half", "RXR
+half", "PPAR::
+RXR")) +
+    scale_y_continuous(labels = y_labels, expand = expansion(mult = c(0.05, 0.22))) +
+    labs(x = NULL, y = ylab) + base_theme + theme(legend.position = "none")
 }
-panel_f <- make_boxplot("N_amount", "Number of FIMO hits") + scale_y_continuous(labels = scales::label_number(big.mark = ","), expand = expansion(mult = c(0.05, 0.3)))
+panel_f <- make_boxplot("N_amount", "FIMO hits", millions)
 panel_g <- make_boxplot("Mean_width", "Motif width (bp)")
 print(table(motif_stats$family))
 panel_e; panel_f; panel_g
@@ -87,13 +100,12 @@ panel_e; panel_f; panel_g
 
 # Save the panels
 
-Every panel is saved as its own PDF at the size it takes in the figure of the manuscript (page width 7.2 inches), so the panels
-can be placed without rescaling the text. Panels B and D are made by notebooks 01 and 03 at their size in the figure
-(B 7.2 x 6 inches, D 7.2 x 5.6 inches, full width); panel C is the schematic.
+Every panel is saved as its own PDF at the size it takes in the figure of the manuscript (page width 7.2 inches), with 9 pt text,
+so the panels can be placed without rescaling. Panels B and D are made by notebooks 01 and 03; panel C is the schematic.
 
 ```{r save-panels}
-panels <- list(A_motifs_per_receptor = list(panel_a, 3.1, 2.5), E_hits_vs_motif_width = list(panel_e, 2.5, 2.5),
-               F_hits_by_motif_type = list(panel_f, 2.2, 2.5), G_width_by_motif_type = list(panel_g, 2.2, 2.5))
+panels <- list(A_motifs_per_receptor = list(panel_a, 3.3, 2.8), E_hits_vs_motif_width = list(panel_e, 2.0, 1.85),
+               F_hits_by_motif_type = list(panel_f, 1.82, 1.85), G_width_by_motif_type = list(panel_g, 1.82, 1.72))
 for (name in names(panels)) ggsave(file.path(panel_dir, paste0("figure1_panel_", name, ".pdf")), panels[[name]][[1]],
                                    width = panels[[name]][[2]], height = panels[[name]][[3]])
 list.files(panel_dir)
