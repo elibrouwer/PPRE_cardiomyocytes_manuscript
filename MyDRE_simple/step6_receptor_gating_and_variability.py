@@ -9,7 +9,10 @@ A. Receptor gating. Every cardiomyocyte nucleus is put in a group by its recepto
    Per donor I regress log2 CPM on the PPRE score (adjusted for expression level, promoter length and GC)
    in the positive pseudobulk and in the negative pseudobulk. The difference of the two slopes is the gating
    effect; it is tested over donors (t test and sign-flip permutation). Detection (count > 0) is sparse in snRNA-seq,
-   so "negative" means "not detected", not "not expressed".
+   so "negative" means "not detected", not "not expressed". Two checks address this: (1) a dose-response row (receptor with
+   at least 2 counts), which should show a larger effect than 1+ count if the gating is real; (2) placebo gates, the same
+   split made on genes with a similar detection rate that are not PPAR/RXR; the observed slope difference is ranked
+   against these (p_placebo), which removes anything caused by the detection split itself (depth, composition).
 
 B. Constitutive or switch. For the top genes by PPRE score: variance of log-normalised expression within donor
    (donor means removed) in excess of the trend of variance on mean (lowess), and the share of that variance
@@ -29,6 +32,7 @@ import helpers
 import settings
 
 N_PERMUTATIONS = 2000
+N_PLACEBO = int(__import__("os").environ.get("SNRNA_N_PLACEBO", 50))   # placebo gate genes per receptor
 TOP_FRACTION = 0.10
 DETECT_MIN = int(__import__("os").environ.get("SNRNA_DETECT_MIN", 0))   # detected = more than this many counts (0 on real data; higher only for the fake data)
 MIN_NUCLEI_GATING = int(__import__("os").environ.get("SNRNA_MIN_NUCLEI_GATING", 30))   # per donor and group
@@ -116,14 +120,36 @@ def donor_slopes(idx):
     return dict(zip(m["donor_id"], [adj_slope(row) for row in L]))
 
 
-rows = []
-for name, det in ppar_det.items():
-    p_idx, n_idx = depth_matched(det & rxr_pos)
+def gate_rows(label, mask):
+    """Per-donor slope of the positive group, the depth-matched negative group and their difference."""
+    p_idx, n_idx = depth_matched(mask)
     if len(p_idx) == 0:
-        continue
+        return []
     sp, sn = donor_slopes(p_idx), donor_slopes(n_idx)
-    for d in sorted(set(sp) & set(sn)):
-        rows.append({"group": f"{name}+/RXR+", "donor_id": d, "slope_pos": sp[d], "slope_neg": sn[d], "slope_diff": sp[d] - sn[d]})
+    return [{"group": label, "donor_id": d, "slope_pos": sp[d], "slope_neg": sn[d], "slope_diff": sp[d] - sn[d]}
+            for d in sorted(set(sp) & set(sn))]
+
+
+rows = []
+for name, i in ppars.items():
+    rows += gate_rows(f"{name}+/RXR+", ppar_det[name] & rxr_pos)
+    # dose response: nuclei with at least 2 counts of the receptor (a graded check on the sparse yes/no detection)
+    high = np.asarray(counts[:, i].todense()).ravel() >= DETECT_MIN + 2
+    rows += gate_rows(f"{name}>=2 counts/RXR+", high & rxr_pos)
+
+# placebo gates: genes with a similar detection rate that are not PPAR/RXR. If the receptor split itself (depth, cell
+# composition) produces a slope difference, the placebo genes produce it as well; the receptor is only special if it stands out.
+det_rate = np.asarray((counts > DETECT_MIN).mean(axis=0)).ravel()
+receptor_idx = set(ppars.values()) | set(rxrs)
+placebo_rows = []
+for name, i in ppars.items():
+    pool = [g for g in np.where(np.abs(det_rate - det_rate[i]) <= 0.2 * det_rate[i])[0] if g not in receptor_idx]
+    for g in rng.choice(pool, min(N_PLACEBO, len(pool)), replace=False) if len(pool) else []:
+        r = gate_rows(f"placebo for {name}", detected(g) & rxr_pos)
+        if len(r) >= 3:
+            placebo_rows.append({"receptor": name, "gene": symbols[g], "mean_diff": float(np.mean([x["slope_diff"] for x in r]))})
+placebo = pd.DataFrame(placebo_rows, columns=["receptor", "gene", "mean_diff"])
+placebo.to_csv(settings.OUT / "step6_gating_placebo.csv", index=False)
 per_donor = pd.DataFrame(rows, columns=["group", "donor_id", "slope_pos", "slope_neg", "slope_diff"])
 if per_donor.empty:
     print("WARNING: no donor has enough positive and negative nuclei; part A gives no result (lower SNRNA_MIN_NUCLEI_GATING?)")
@@ -142,6 +168,12 @@ for g, f in per_donor.groupby("group"):
                     "p_perm": (1 + (abs(perm_t) >= abs(t)).sum()) / (1 + N_PERMUTATIONS)})
 summary = pd.DataFrame(summary)
 if len(summary):
+    def placebo_p(group):
+        pl = placebo.loc[placebo["receptor"] == group.split("+")[0].split(">")[0], "mean_diff"].values
+        obs_diff = summary.loc[summary["group"] == group, "mean_diff"].iloc[0]
+        return (1 + (np.abs(pl) >= abs(obs_diff)).sum()) / (1 + len(pl)) if len(pl) else np.nan
+    summary["n_placebo"] = [int((placebo["receptor"] == g.split("+")[0].split(">")[0]).sum()) for g in summary["group"]]
+    summary["p_placebo"] = [placebo_p(g) for g in summary["group"]]
     summary["p_BH"] = helpers.benjamini_hochberg(summary["p_t"].values)
 summary.to_csv(settings.OUT / "step6_gating_summary.csv", index=False)
 print(summary.round(4).to_string())
@@ -204,7 +236,8 @@ numbers = {"Receptor gating (A)": {"nuclei PPAR-/RXR-": int(neg.sum()),
 for _, r in summary.iterrows():
     numbers["Receptor gating (A)"][r["group"]] = (f"slope difference {r['mean_diff']:.3f} log2CPM per 10 percentile points "
                                                   f"(positive {r['mean_slope_pos']:.3f}, negative {r['mean_slope_neg']:.3f}), "
-                                                  f"{int(r['n_donors'])} donors, t {r['t']:.2f}, p {r['p_t']:.3g}, permutation p {r['p_perm']:.3g}, BH {r['p_BH']:.3g}")
+                                                  f"{int(r['n_donors'])} donors, t {r['t']:.2f}, p {r['p_t']:.3g}, permutation p {r['p_perm']:.3g}, BH {r['p_BH']:.3g}, "
+                                                  f"placebo-gate p {r['p_placebo']:.3g} ({int(r['n_placebo'])} placebo genes)")
 numbers["Variability (B)"] = {"genes in the high-PPRE set": len(top), "class counts": top["class"].value_counts().to_dict(),
                               "adjusted slope of excess variance on the score (per SD of the variance)": f"{slope_excess:.4f} per percentile point",
                               "adjusted slope of between-state share on the score": f"{slope_eta:.4f} per percentile point",
