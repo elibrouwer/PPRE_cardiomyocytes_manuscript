@@ -23,7 +23,7 @@ rng = np.random.default_rng(1)
 
 n_genes = 600
 gene_ids = [f"ENSG{i:011d}" for i in range(n_genes)]
-symbols = ["ACADVL", "HADHA", "HADHB", "CPT1B", "TNNI3", "ACTB"] + [f"GENE{i}" for i in range(6, n_genes)]
+symbols = ["ACADVL", "HADHA", "HADHB", "CPT1B", "TNNI3", "ACTB", "PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG"] + [f"GENE{i}" for i in range(12, n_genes)]
 base = rng.gamma(2.0, 0.5, n_genes) + 0.05           # mean expression of every gene
 
 states = ["vCM1.0", "vCM1.1", "vCM1.2", "vCM1.3"]
