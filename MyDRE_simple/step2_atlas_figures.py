@@ -101,6 +101,9 @@ cell_type_order = list(medians.sort_values("top_list", ascending=False).index)
 boxplot(control_score, obs["cell_type"].values, "Control genes (ACADVL, HADHA, HADHB, CPT1B)", "F_module_control_genes.pdf", cell_type_order)
 boxplot(top_score, obs["cell_type"].values, f"Top {len(top_genes):,} candidate genes ({len(top_in_atlas):,} present in the atlas)", "F_module_top_list.pdf", cell_type_order)
 medians.to_csv(settings.OUT / "module_score_median_per_celltype.csv")
+# the scores per nucleus, so that step 6 can draw the combined figure without reading the atlas again
+pd.DataFrame({"cell_type": obs["cell_type"].values, "control_score": control_score, "top_score": top_score}).to_csv(
+    settings.OUT / "atlas_module_scores.csv.gz", index=False)
 atlas.file.close()
 
 # ---------------------------------------------------------------- cardiomyocytes only
@@ -129,6 +132,7 @@ vcm.obs["score_corrected"] = residual
 numbers["depth"] = {"R2 of score on log(n_counts)": round(r_squared, 3)}
 
 vcm.obs["log_n_counts"] = log_depth
+vcm.obs[["log_n_counts", "score_raw", "score_corrected"]].to_csv(settings.OUT / "cardiomyocyte_scores.csv")   # for step 6
 # plot a random 50,000 nuclei (not all 311,000): the figure is much lighter and looks the same.
 # colour scales run from the 1st to the 99th percentile so that a few extreme nuclei do not wash out the picture
 rng_plot = np.random.default_rng(settings.SEED)
