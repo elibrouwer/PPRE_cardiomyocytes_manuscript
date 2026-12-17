@@ -1,2 +1,0 @@
-part A: 12 contrasts, 10 permuted-PWM control scores
-OK    part A: control scores on saved effects (36s)
