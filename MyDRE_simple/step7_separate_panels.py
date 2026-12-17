@@ -29,6 +29,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 # ---------------------------------------------------------------- read what steps 2 and 3 saved
 scores = pd.read_csv(settings.OUT / "atlas_module_scores.csv.gz")
 cm_scores = pd.read_csv(settings.OUT / "cardiomyocyte_scores.csv", index_col=0)
+cm_scores.index = cm_scores.index.astype(str)   # nucleus names can be plain numbers, which pandas reads as integers
 effects = pd.read_csv(settings.OUT / "cluster_effects.csv", dtype={"cluster": str})
 random_max = pd.read_csv(settings.OUT / "random_gene_sets.csv")["largest_effect_percent"].values
 vcm = sc.read_h5ad(settings.CLUSTERED)
