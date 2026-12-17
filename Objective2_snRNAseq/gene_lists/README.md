@@ -12,3 +12,14 @@ percentile, so the order of tied genes is the order in the file (highest number 
 `PPRE_sitecount_ranked_first_table.bed` (15,704 genes) is the list of the first version of the score table (calculated in Python before the R notebooks
 were finished); it was used for the first snRNA-seq run. The difference between the two tables is explained in `docs/note_score_table_versions.md`:
 14,718 genes are in both lists and 1,772 of the top 2,000 genes are in both. Keep it only to compare the two runs; use `PPRE_sitecount_ranked.bed`.
+
+## New list: `PPRE_sitecount_ranked_100bins.bed` (2026-12-17)
+
+Made by notebooks 04 and 05 of this repository after the score was changed to the percentile within 100 promoter-length groups x 3 GC groups
+(14,759 protein-coding genes expressed in cardiomyocytes, p <= 1e-4, 42 motifs, same format as above, ties keep the file order: highest score, then most sites).
+Only 879 of its top 2,000 genes are also in the top 2,000 of `PPRE_sitecount_ranked.bed` (the older list above), so the snRNA-seq results change.
+The older list and its results were not removed. To run the snRNA-seq analysis on the new list without overwriting the earlier results:
+
+```
+python run_snrnaseq_figures.py --bed gene_lists/PPRE_sitecount_ranked_100bins.bed --out Results_100bins
+```
