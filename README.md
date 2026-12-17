@@ -26,7 +26,7 @@ The R notebooks are numbered. Every notebook starts with `source(here("paths.R")
 2. `02_run_fimo_human42.sh` - FIMO scan of the 42 motifs over the human genome (MEME Suite 5.5.7; run in Linux or WSL)
 3. `03_chipseeker_fimo_analysis_human42.Rmd` - ChIPseeker annotation per motif, overlap and Jaccard heatmap (Figure 1D), H3K27ac overlap
 3b. `03b_h3k27ac_overlap_human42.Rmd` - overlap of the hits with the differential H3K27ac regions of HCM and ACM/DCM hearts (merged regions, region width, percentage of regions and base pairs, comparison with GC- and width-matched random windows, figure by database)
-4. `04_ppre_score_human42.Rmd` - number of PPRE sites per promoter and the PPRE score with an interval per gene
+4. `04_ppre_score_human42.Rmd` - number of PPRE sites per promoter and the PPRE score with an interval per gene (percentile within 100 promoter-length groups x 3 GC groups)
 5. `05_gene_lists_and_ora_human42.Rmd` - overlap with GTEx cardiomyocyte genes, Venn diagram, cPPRE-RGs list, over-representation analysis
 6. `06_motif_statistics_and_repeats_human42.Rmd` - motif properties against the number of hits (Figure 1E-G), hits in repeat elements
 7. `07_score_evaluation_human42.Rmd` - evaluation of the score: published PPRE genes, agonist response in hepatocytes (GEO), ChIP-seq binding (ChIP-Atlas), ceiling analysis. The rules were set before the analysis (`docs/score_evaluation_pre_registration_v4.md`)
@@ -84,3 +84,9 @@ The final cPPRE-RGs list is `Objective2_snRNAseq/gene_lists/PPRE_sitecount_ranke
 ## Citation and license
 
 See `CITATION.cff`. The code is released under the MIT license (`LICENSE`).
+
+**Update 2026-12-17: score now ranked within 100 promoter-length groups.** The percentile was first calculated within 10 length groups x 3 GC groups. In the longest length decile the score
+still rose with promoter length (Spearman 0.41), so long promoters were favoured. With 100 length groups x 3 GC groups this dependence is gone (0.01) and the AUROC for agonist responders
+in hepatocytes is unchanged (about 0.55). The number of sites per gene is not changed; only the reference group of the percentile. Notebooks 04 and 05 were changed (column `length_bin` instead of
+`length_decile`) and 04-07 and 11-13 were rerun. The score table `data/tables/PPRE_gene_scores_sitecount.csv` and `data/tables/PPRE_sitecount_ranked_notebook05.bed` are the new versions. The snRNA-seq
+analysis in `Objective2_snRNAseq/` and the figures that use it still have to be rerun with the new list.

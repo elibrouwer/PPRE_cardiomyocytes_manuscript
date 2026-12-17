@@ -240,30 +240,36 @@ p3c <- ggplot(r2, aes(PPRE_score_percentile, SYMBOL, colour = grp)) + geom_vline
 fig3 <- (p3a | p3b) / p3c + plot_annotation(tag_levels = "A") + plot_layout(heights = c(1, 0.8), guides = "collect") & theme(legend.position = "bottom")
 ggsave(file.path(out, "Figure3_cPPRE_RGs.png"), fig3, width = 7.2, height = 6.4, dpi = 300); ggsave(file.path(out, "Figure3_cPPRE_RGs.pdf"), fig3, width = 7.2, height = 6.4)
 
+# ---- Supplementary figure panels (larger, readable text; same colours as before)
+ths <- theme_classic(base_size = 10) + theme(legend.title = element_blank(), legend.position = "bottom", axis.text = element_text(colour = "black"))
 # ---- Supp. Fig. 3A: sites vs promoter length
-sA <- ggplot(s, aes(promoter_length / 1000, n_sites + 1)) + geom_point(colour = "grey70", size = 0.4, alpha = 0.4) + geom_smooth(method = "gam", colour = "black", se = FALSE, linewidth = 0.6) +
-  geom_point(data = ref, aes(colour = grp), size = 2) + geom_text_repel(data = ref, aes(label = SYMBOL, colour = grp), size = 2.4, show.legend = FALSE, max.overlaps = Inf, box.padding = 0.5, min.segment.length = 0) +
-  scale_colour_manual(values = cols) + scale_x_log10() + scale_y_log10() + labs(x = "Promoter length (kb, log scale)", y = "PPRE sites per promoter + 1 (log scale)") + th + theme(legend.position = "none")   # red = known PPRE-responsive, blue = PPAR/RXR gene (legend in Fig. 3)
+sA <- ggplot(s, aes(promoter_length / 1000, n_sites + 1)) + geom_point(colour = "grey70", size = 0.5, alpha = 0.4) + geom_smooth(method = "gam", colour = "black", se = FALSE, linewidth = 0.7) +
+  geom_point(data = ref, aes(colour = grp), size = 2.6) + geom_text_repel(data = ref, aes(label = SYMBOL, colour = grp), size = 3.4, fontface = "bold", show.legend = FALSE, max.overlaps = Inf, box.padding = 0.6, point.padding = 0.3, min.segment.length = 0, seed = 1) +
+  scale_colour_manual(values = cols) + scale_x_log10() + scale_y_log10() + labs(x = "Promoter length (kb, log scale)", y = "PPRE sites per promoter + 1 (log scale)") + ths + theme(legend.position = "none")
 
 # ---- Supp. Fig. 3B: share of hits in repeats per motif
 rp <- read.csv(file.path(results_dir, "hits_in_repeats_vs_expected_42.csv")); rp$motif <- factor(rp$motif, levels = rp$motif[order(rp$pct_in_repeat)])
-sB <- ggplot(rp, aes(pct_in_repeat, motif, fill = receptor)) + geom_col() + labs(x = "FIMO hits inside repeat elements (%)", y = NULL) + th +
-  theme(axis.text.y = element_text(size = 5), legend.position = "right", legend.key.size = unit(0.3, "cm"), legend.text = element_text(size = 6))
-cat(sprintf("hits in repeats: median %.1f%% (range %.1f-%.1f)\n", median(rp$pct_in_repeat), min(rp$pct_in_repeat), max(rp$pct_in_repeat)))
+sB <- ggplot(rp, aes(pct_in_repeat, motif, fill = receptor)) + geom_col(width = 0.8) + geom_vline(xintercept = rp$expected_pct[1], linetype = "dashed") + scale_fill_manual(values = c(PPARA = "#73A2E6", PPARD = "#8CB4EE", PPARG = "#B7D0F5", RXRA = "#E58C8C", RXRB = "#EDAAAA", RXRG = "#F4C9C9", "PPARA::RXRA" = "#9A86CC", "PPARG::RXRA" = "#9A86CC")) + labs(x = "FIMO hits inside repeat elements (%)", y = NULL) + ths +
+  guides(fill = guide_legend(nrow = 4)) +
+  theme(axis.text.y = element_text(size = 7), legend.position = "bottom", legend.key.size = unit(0.4, "cm"), legend.text = element_text(size = 8.5))
+cat(sprintf("hits in repeats: median %.1f%% (range %.1f-%.1f)
+", median(rp$pct_in_repeat), min(rp$pct_in_repeat), max(rp$pct_in_repeat)))
 
 # ---- Supp. Fig. 3C: ORA top 5,000 CM-expressed genes by PPRE score, default background
 go <- read.csv(file.path(results_dir, "ORA_GOBP_CM_expressed_default_universe.csv")) %>% arrange(p.adjust) %>% head(15)
 go$GeneRatioNum <- sapply(strsplit(go$GeneRatio, "/"), function(x) as.numeric(x[1]) / as.numeric(x[2]))
-go$Description <- factor(stringr::str_wrap(go$Description, 28), levels = rev(stringr::str_wrap(go$Description, 28)))
+go$Description <- factor(stringr::str_wrap(go$Description, 30), levels = rev(stringr::str_wrap(go$Description, 30)))
 sC <- ggplot(go, aes(GeneRatioNum, Description, size = Count, colour = p.adjust)) + geom_point() + scale_colour_gradient(low = "#D96C6C", high = "#4F86D9") +
-  labs(x = "Gene ratio", y = NULL, caption = "Top 5,000 CM-expressed genes by PPRE score; genome-wide background (results with the CM-expressed background in Table S5)") + th +
-  theme(legend.position = "right", plot.caption = element_text(size = 6, hjust = 0), axis.text.y = element_text(size = 6))
-supp <- (sA | sB) / sC + plot_annotation(tag_levels = "A") + plot_layout(heights = c(1, 0.9))
-ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.png"), supp, width = 7.2, height = 8, dpi = 300); ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.pdf"), supp, width = 7.2, height = 8)
+  scale_size_continuous(range = c(3, 8)) + guides(size = guide_legend(order = 1), colour = guide_colourbar(order = 2)) +
+  labs(x = "Gene ratio", y = NULL) + ths + theme(legend.position = "bottom", legend.box = "vertical", legend.key.width = unit(1.8, "cm"), legend.text = element_text(size = 11), axis.text.y = element_text(size = 12), axis.text.x = element_text(size = 11), axis.title.x = element_text(size = 13))
+cap <- "A: sites per promoter vs promoter length. B: ORA of the top 5,000 CM-expressed genes by PPRE score, genome-wide background (results with the CM-expressed background in Table S5). C: share of FIMO hits inside repeats per motif."
+supp <- ((sA / sC) + plot_layout(heights = c(1, 1.35))) | sB
+supp <- supp + plot_layout(widths = c(1, 1)) + plot_annotation(tag_levels = "A", caption = stringr::str_wrap(cap, 110), theme = theme(plot.caption = element_text(size = 8, hjust = 0), plot.tag = element_text(size = 14, face = "bold")))
+ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.png"), supp, width = 9, height = 10.5, dpi = 300); ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.pdf"), supp, width = 9, height = 10.5)
 # ---- individual panels (sub-figures) as separate files
 dir.create(file.path(out, "panels"), showWarnings = FALSE)
 panels <- list(Fig3A_gene_overlap = list(p3a, 3.6, 3.2), Fig3B_sites_per_promoter = list(p3b, 4, 3.2), Fig3C_reference_gene_percentile = list(p3c + theme(legend.position = "bottom"), 6, 3.2),
-               SuppFig3A_sites_vs_promoter_length = list(sA, 3.6, 3.6), SuppFig3B_hits_in_repeats_per_motif = list(sB, 5, 6), SuppFig3C_ORA_top5000 = list(sC, 7, 4.5))
+               SuppFig3A_sites_vs_promoter_length = list(sA, 5, 4.5), SuppFig3B_hits_in_repeats_per_motif = list(sB, 5, 8), SuppFig3C_ORA_top5000 = list(sC, 7, 7.5))
 for (n in names(panels)) { p <- panels[[n]]
   ggsave(file.path(out, "panels", paste0(n, ".png")), p[[1]], width = p[[2]], height = p[[3]], dpi = 300); ggsave(file.path(out, "panels", paste0(n, ".pdf")), p[[1]], width = p[[2]], height = p[[3]]) }
 cat("figures written to", out, "\n")

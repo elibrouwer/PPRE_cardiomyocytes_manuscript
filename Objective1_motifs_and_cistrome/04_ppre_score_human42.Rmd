@@ -126,17 +126,18 @@ print(paste0("Genes without a PPRE site: ", sum(gene_table$n_sites == 0)))
 
 # PPRE score
 
-The genes are divided in ten groups of equal size by promoter length and three groups by promoter GC content.
+The genes are divided in 100 groups of equal size by promoter length (the length bin) and three groups by promoter GC content.
 The score is the percentile of the number of sites within the group (average rank for ties).
+With ten length groups the score still rose with promoter length in the longest decile (Spearman 0.41 within that decile); with 100 groups that dependence is gone (0.01) and the AUROC for agonist responders in hepatocytes is unchanged (Claude outputs/score_fix/final_eval.txt).
 
 ```{r score}
 # equal sized groups on the quantiles (the lowest value belongs to the first group)
 make_groups <- function(x, n_groups){
   cut(x, breaks = unique(quantile(x, probs = seq(0, 1, length.out = n_groups + 1))), include.lowest = TRUE, labels = FALSE)
 }
-gene_table$length_decile <- make_groups(gene_table$promoter_length, 10)
+gene_table$length_bin <- make_groups(gene_table$promoter_length, 100)
 gene_table$gc_tertile <- make_groups(gene_table$promoter_gc, 3)
-gene_table$group <- paste(gene_table$length_decile, gene_table$gc_tertile, sep = "_")
+gene_table$group <- paste(gene_table$length_bin, gene_table$gc_tertile, sep = "_")
 
 gene_table$PPRE_score_percentile <- ave(gene_table$n_sites, gene_table$group, FUN = function(x) rank(x, ties.method = "average") / length(x) * 100)
 print(paste0("Groups: ", length(unique(gene_table$group)), ", smallest group: ", min(table(gene_table$group)), " genes, largest: ", max(table(gene_table$group))))
@@ -179,7 +180,7 @@ print(paste0("Median width of the 95% interval: ", round(median(gene_table$pct_h
 
 ```{r save-results}
 score_table <- gene_table %>%
-  dplyr::select(ENTREZID, ENSEMBL, SYMBOL, n_sites, promoter_length, promoter_gc, n_tss, length_decile, gc_tertile, PPRE_score_percentile, pct_lo, pct_hi) %>%
+  dplyr::select(ENTREZID, ENSEMBL, SYMBOL, n_sites, promoter_length, promoter_gc, n_tss, length_bin, gc_tertile, PPRE_score_percentile, pct_lo, pct_hi) %>%
   arrange(desc(PPRE_score_percentile), desc(n_sites))
 write.csv(score_table, file.path(results_dir, "PPRE_gene_scores_sitecount.csv"), row.names = FALSE)
 print(head(score_table, 10))
