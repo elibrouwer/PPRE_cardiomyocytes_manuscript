@@ -14,8 +14,8 @@ ATLAS = ROOT / "ACM_DCM_snRNAseq.h5ad"
 if not ATLAS.exists():
     ATLAS = Path("C:/Users/Eli.Brouwer/Section2_snRNAseq/ACM_DCM_snRNAseq.h5ad")
 CLUSTERED = ROOT / "Results" / "vcm_clustered.h5ad"  # made by step 1
-GENE_LIST = ROOT / "lists_p1e-4" / "PPRE_sitecount_p1e-4_ranked_CM_protein_coding.bed"   # candidate genes, columns: ensembl_genes, symbol, score
-SCORE_TABLE = ROOT / "PPRE_gene_scores_sitecount_p0.0001.csv"  # PPRE score per gene from the R pipeline, with promoter length and GC
+GENE_LIST = ROOT / "lists_100bins" / "PPRE_sitecount_100bins_ranked_CM_protein_coding.bed"   # candidate genes, columns: ensembl_genes, symbol, score
+SCORE_TABLE = ROOT / "PPRE_gene_scores_sitecount_100bins.csv"  # PPRE score per gene from the R pipeline (percentile within 100 promoter-length groups x 3 GC groups), with promoter length and GC
 CONTROL_COUNTS = ROOT / "random_motif42_gene_counts.csv"  # sites per gene for the 500 control scores (columns n_...)
 
 # output folder
