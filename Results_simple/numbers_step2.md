@@ -17,6 +17,6 @@
 - percent: 99.6
 
 ## depth
-- R2 of score on log(n_counts): 0.722
+- R2 of score on log(n_counts): 0.515
 - Spearman rho of TNNI3 with n_counts: 0.56 (p = 0.0e+00)
 - Spearman rho of ACTB with n_counts: 0.30 (p = 0.0e+00)
