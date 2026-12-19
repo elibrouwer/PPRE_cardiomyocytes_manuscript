@@ -1,0 +1,27 @@
+"""Paths and settings for the snRNA-seq analysis. Change things here and nowhere else.
+
+All paths are relative to the repository folder (the folder above snRNAseq), or to the
+folder in the environment variable SNRNA_DIR, which I use for the test run with fake data.
+"""
+import os
+from pathlib import Path
+
+ROOT = Path(os.environ.get("SNRNA_DIR", Path(__file__).resolve().parent.parent))   # the repository folder, one level above this folder
+
+# input files (the large ones are not on GitHub, see README.md)
+# whole heart atlas from CELLxGENE; another place can be given with the environment variable SNRNA_ATLAS
+ATLAS = Path(os.environ.get("SNRNA_ATLAS", ROOT / "data_external" / "ACM_DCM_snRNAseq.h5ad"))
+CLUSTERED = ROOT / "data_external" / "vcm_clustered.h5ad"  # made by step 1
+GENE_LIST = ROOT / "results" / "PPRE_sitecount_ranked.bed"   # candidate genes, columns: ensembl_genes, symbol, score (made by code/04_ppre_score_and_gene_lists.Rmd)
+SCORE_TABLE = ROOT / "results" / "PPRE_gene_scores_sitecount.csv"  # PPRE score per gene from the R pipeline (percentile within 100 promoter-length groups x 3 GC groups), with promoter length and GC
+CONTROL_COUNTS = ROOT / "data_external" / "figures_4_5" / "random_motif42_gene_counts.csv.gz"  # sites per gene for the 500 control scores (columns n_...)
+
+# output folder
+OUT = ROOT / "snRNAseq" / "results"
+
+# settings
+N_TOP = int(os.environ.get("SNRNA_N_TOP", 2000))   # genes in the "top list"
+MIN_NUCLEI = int(os.environ.get("SNRNA_MIN_NUCLEI", 100))   # a donor/cluster pseudobulk needs at least this many nuclei
+CONTROL_GENES = ["ACADVL", "HADHA", "HADHB", "CPT1B"]
+CM_LABEL = "cardiac muscle cell"
+SEED = 0

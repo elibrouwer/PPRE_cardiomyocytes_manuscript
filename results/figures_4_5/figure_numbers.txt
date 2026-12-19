@@ -1,0 +1,67 @@
+Fig4A Top 5% responders | Other hepatocyte dataset
+(label reproducibility): median 0.767 (0.756-0.778)
+Fig4A Top 5% responders | ChIP-seq peak in promoter
+(PPARG / RXRA): median 0.520 (0.496-0.580)
+Fig4A Top 5% responders | PPRE score
+(promoter sequence only): median 0.535 (0.534-0.536)
+Fig4A Top 1% responders | Other hepatocyte dataset
+(label reproducibility): median 0.862 (0.798-0.926)
+Fig4A Top 1% responders | ChIP-seq peak in promoter
+(PPARG / RXRA): median 0.546 (0.505-0.645)
+Fig4A Top 1% responders | PPRE score
+(promoter sequence only): median 0.541 (0.533-0.550)
+Fig4B PPRE score: AUROC 0.624 (0.555-0.698), 56 genes
+Fig4B Raw site count: AUROC 0.526 (0.448-0.600), 56 genes
+Fig4B Promoter length: AUROC 0.474 (0.398-0.541), 56 genes
+Fig4B Promoter GC: AUROC 0.537 (0.471-0.596), 56 genes
+Fig4C genes ranked: 19329; random motif sets: 500; shuffled copies: 5
+Fig4C Five marker genes (n = 5): real 70.4, random median 57.3 (central 95% 48.9-65.8), shuffled max 66.2, p 0.004, BH 0.009
+Fig4C Published PPRE, all evidence (n = 56): real 62.7, random median 58.0 (central 95% 54.0-61.3), shuffled max 55.2, p 0.002, BH 0.009
+Fig4C Published PPRE, strongest evidence (n = 25): real 65.5, random median 66.8 (central 95% 61.6-71.3), shuffled max 65.2, p 0.665, BH 0.689
+Fig4C PPARA activates gene expression (n = 116): real 52.9, random median 50.0 (central 95% 48.0-52.1), shuffled max 52.3, p 0.004, BH 0.009
+Fig4C Mitochondrial fatty acid oxidation (n = 36): real 65.2, random median 59.3 (central 95% 54.8-64.1), shuffled max 59.5, p 0.010, BH 0.017
+Fig4C TCA cycle (negative control) (n = 21): real 52.7, random median 50.3 (central 95% 45.6-55.0), shuffled max 52.5, p 0.176, BH 0.246
+Fig4C Respiratory chain (negative control) (n = 88): real 42.4, random median 43.6 (central 95% 39.5-47.5), shuffled max 44.7, p 0.689, BH 0.689
+Fig4D GSE17251: real AUROC 0.5462, 100 shuffled copies: mean 0.5073, max 0.5119, permutation p 0.0099
+Fig4D GSE53399: real AUROC 0.5425, 100 shuffled copies: mean 0.5056, max 0.5110, permutation p 0.0099
+Fig5A Four fatty acid oxidation genes | adipocyte: median -0.081 (2576 nuclei)
+Fig5A Four fatty acid oxidation genes | cardiomyocyte: median 0.260 (311418 nuclei)
+Fig5A Four fatty acid oxidation genes | neuron: median -0.211 (9586 nuclei)
+Fig5A Four fatty acid oxidation genes | endothelial cell: median -0.271 (115548 nuclei)
+Fig5A Four fatty acid oxidation genes | fibroblast: median -0.243 (142816 nuclei)
+Fig5A Four fatty acid oxidation genes | lymphocyte: median -0.226 (16726 nuclei)
+Fig5A Four fatty acid oxidation genes | mast cell: median -0.208 (2113 nuclei)
+Fig5A Four fatty acid oxidation genes | mural cell: median -0.252 (170281 nuclei)
+Fig5A Four fatty acid oxidation genes | myeloid cell: median -0.245 (57036 nuclei)
+Fig5A Four fatty acid oxidation genes | unlabelled: median -0.175 (52981 nuclei)
+Fig5A Top 2,000 candidate genes | adipocyte: median 0.056 (2576 nuclei)
+Fig5A Top 2,000 candidate genes | cardiomyocyte: median 0.060 (311418 nuclei)
+Fig5A Top 2,000 candidate genes | neuron: median 0.053 (9586 nuclei)
+Fig5A Top 2,000 candidate genes | endothelial cell: median 0.051 (115548 nuclei)
+Fig5A Top 2,000 candidate genes | fibroblast: median 0.053 (142816 nuclei)
+Fig5A Top 2,000 candidate genes | lymphocyte: median 0.045 (16726 nuclei)
+Fig5A Top 2,000 candidate genes | mast cell: median 0.038 (2113 nuclei)
+Fig5A Top 2,000 candidate genes | mural cell: median 0.041 (170281 nuclei)
+Fig5A Top 2,000 candidate genes | myeloid cell: median 0.057 (57036 nuclei)
+Fig5A Top 2,000 candidate genes | unlabelled: median 0.059 (52981 nuclei)
+Fig5B cardiomyocyte nuclei: 311418; R2 of score on log depth: 0.515
+Fig5C chosen cluster 5: 10.0%; 200 random sets: median 11.4%, 95th percentile 12.4%, at least as large in 200
+Fig5D contrasts within mean +- 2 SD of the controls: 10 of 12
+Fig5D arrhythmogenic RV vs normal: slope 0.004, controls 0.003 +- 0.009, z 0.2
+Fig5D dilated vs normal: slope 0.030, controls 0.019 +- 0.014, z 0.8
+Fig5D vCM1.0: slope -0.068, controls -0.061 +- 0.037, z -0.2
+Fig5D vCM1.1: slope 0.063, controls 0.057 +- 0.116, z 0.1
+Fig5D vCM1.2: slope 0.005, controls 0.010 +- 0.114, z -0.0
+Fig5D vCM1.3: slope 0.346, controls 0.291 +- 0.095, z 0.6
+Fig5D vCM2: slope -0.057, controls -0.108 +- 0.038, z 1.3
+Fig5D vCM3.0: slope 0.031, controls 0.086 +- 0.025, z -2.2
+Fig5D vCM3.1: slope -0.005, controls -0.009 +- 0.009, z 0.4
+Fig5D vCM4: slope -0.383, controls -0.364 +- 0.042, z -0.4
+Fig5D vCM5: slope 0.025, controls 0.046 +- 0.007, z -3.0
+Fig5D cluster 5 vs cluster 0: slope 0.175, controls 0.169 +- 0.048, z 0.1
+SuppA genes without promoter length/GC in the score table (left out): 0
+SuppA All expressed genes: high-score 0.78% vs matched 0.77% (p = 0.82, n = 1352)
+SuppA Well-expressed genes (mean ≥ 0.2): high-score 1.54% vs matched 1.52% (p = 0.74, n = 320)
+SuppB PPARA+/RXR+: mean slope difference -0.00056, 70 donors, BH 0.16
+SuppB PPARD+/RXR+: mean slope difference -0.00052, 64 donors, BH 0.26
+SuppB PPARG+/RXR+: mean slope difference -0.00092, 66 donors, BH 0.06

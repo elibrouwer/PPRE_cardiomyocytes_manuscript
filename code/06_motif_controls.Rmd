@@ -1,0 +1,283 @@
+---
+title: "Step 6: control motifs and the specificity test (42 motifs)"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+---
+
+This file makes the control motifs (five column-permuted copies and the reversed copy of the 42 motifs), scans them over the promoter windows (in Linux or WSL) and tests whether the hits of the real motifs lie in ChIP-seq peaks more often than the hits of the controls.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(pacman)
+p_load(here)
+source(here("paths.R"))
+```
+
+# Control motifs and promoter sequences
+
+```{r p08-setup, include=FALSE}
+p_load(universalmotif, GenomicRanges, Biostrings, BSgenome.Hsapiens.UCSC.hg38, here)
+```
+
+This file prepares the input of the specificity test of the PPRE motifs. If the hits of the PPAR/RXR motifs lie in ChIP-seq peaks because of the
+PPAR/RXR motif itself, and not only because of the nucleotide composition of the motif (GC content), motifs with the same composition but a
+shuffled order should not do as well. Two control sets are made of the 42 motifs:
+
+* **column-permuted**: the columns of the position weight matrix are put in a random order (5 different random orders, width, composition and
+  information content are the same),
+* **reversed**: the columns are put in the reverse order.
+
+All motifs (real and control) are scanned with FIMO over the promoter windows of all genes (part 2 below, run in Linux or WSL) and compared in part 3.
+
+
+## Data Input
+
+```{r p08-load-data}
+promoter_windows <- readRDS(file.path(results_dir, "promoter_windows_by_gene.rds"))   # written by 04_ppre_score_and_gene_lists.Rmd
+motifs <- read_meme(file.path(motif_dir, "PPAR_RXR_human_only_combined.meme"))         # the 42 motifs
+print(paste0("Motifs: ", length(motifs)))
+dir.create(file.path(controls_dir, "memes"), showWarnings = FALSE, recursive = TRUE)
+standard_chromosomes <- paste0("chr", c(1:22, "X", "Y"))
+```
+
+## Promoter sequences
+
+The promoter windows of all genes are merged to one set of windows (the promoter union). The name of every sequence is the chromosome and
+the start of the window, so that a FIMO hit can be placed on the genome again.
+
+```{r p08-promoter-union}
+promoter_union <- reduce(unlist(promoter_windows), ignore.strand = TRUE)
+promoter_union <- promoter_union[as.character(seqnames(promoter_union)) %in% standard_chromosomes]
+print(paste0("Promoter windows: ", length(promoter_union), ", ", format(sum(width(promoter_union)), big.mark = ","), " bp"))
+
+promoter_sequences <- getSeq(BSgenome.Hsapiens.UCSC.hg38, promoter_union)
+names(promoter_sequences) <- paste0(seqnames(promoter_union), "|", start(promoter_union) - 1)     # chromosome | start of the window (0-based)
+writeXStringSet(promoter_sequences, file.path(controls_dir, "promoter_union.fa"))
+```
+
+## Control motifs
+
+```{r p08-control-motifs}
+# a new motif with the same name, the same number of sites and the columns in another order
+reorder_columns <- function(motif, columns, suffix){
+  create_motif(motif@motif[, columns], name = paste0(motif@name, suffix), type = "PPM", nsites = motif@nsites, bkg = motif@bkg, strand = "+-")
+}
+
+write_meme(motifs, file.path(controls_dir, "memes", "real.meme"), overwrite = TRUE)
+
+# five random orders of the columns (always another order than the real motif)
+for (k in 1:5){
+  set.seed(20261010 * 10 + k)
+  permuted <- lapply(motifs, function(motif){
+    columns <- sample(ncol(motif@motif))
+    while (identical(columns, seq_len(ncol(motif@motif)))) columns <- sample(ncol(motif@motif))
+    reorder_columns(motif, columns, sprintf("__P%02d", k))
+  })
+  write_meme(permuted, file.path(controls_dir, "memes", sprintf("perm%02d.meme", k)), overwrite = TRUE)
+}
+
+# the reversed motifs
+reversed <- lapply(motifs, function(motif) reorder_columns(motif, rev(seq_len(ncol(motif@motif))), "__REV"))
+write_meme(reversed, file.path(controls_dir, "memes", "rev.meme"), overwrite = TRUE)
+print(list.files(file.path(controls_dir, "memes")))
+```
+
+Check: the composition of a motif does not change (the information content of every control motif is the same as of the real motif).
+
+```{r p08-check-controls}
+real_information <- sapply(motifs, function(m) sum(m@icscore))
+permuted_information <- sapply(read_meme(file.path(controls_dir, "memes", "perm01.meme")), function(m) sum(m@icscore))
+reversed_information <- sapply(read_meme(file.path(controls_dir, "memes", "rev.meme")), function(m) sum(m@icscore))
+print(paste0("Largest difference in total information content: permuted ", signif(max(abs(real_information - permuted_information)), 3),
+             ", reversed ", signif(max(abs(real_information - reversed_information)), 3)))
+```
+
+Next step: run the FIMO scan of the controls (the next part, in Linux or WSL), then knit this file again.
+
+# FIMO scan of the control motifs
+
+The scan is run outside R, in Linux or WSL with the MEME Suite (version 5.5.7). Run the commands below in a terminal (`bash` from the folder that holds the genome background file) and knit this file again afterwards.
+
+```{bash p09-fimo-controls, eval=FALSE}
+#!/bin/bash
+# FIMO scan of the real motifs and of their column-permuted (5 sets) and reversed copies over the promoter windows of all genes.
+# Run inside WSL / Linux with the MEME Suite (version 5.5.7) installed, after part 1 of this file.
+#
+# Input  : <controls folder>/promoter_union.fa       (promoter windows, made by part 1 of this file)
+#          <controls folder>/memes/{real,perm01,...,perm05,rev}.meme
+#          genome_bg_order0.txt                       (order-0 background of the genome, made in 02_fimo_scan.sh)
+# Output : <controls folder>/out/<set>/fimo.tsv
+#
+# Usage  : save these lines as run_fimo_controls.sh and run: bash run_fimo_controls.sh <controls folder> [background file]
+#          (for example: bash run_fimo_controls.sh data_external/controls genome_bg_order0.txt)
+set -u
+CONTROLS=${1:-data_external/controls}
+BG=${2:-genome_bg_order0.txt}
+mkdir -p "$CONTROLS/out" "$CONTROLS/logs"
+rm -f "$CONTROLS/logs/_done.txt"
+
+run_one () {
+  n="$1"
+  fimo --thresh 1e-4 --max-stored-scores 50000000 --bgfile "$BG"     --oc "$CONTROLS/out/$n" "$CONTROLS/memes/$n.meme" "$CONTROLS/promoter_union.fa" > "$CONTROLS/logs/$n.log" 2>&1
+  echo "$n exit=$?" >> "$CONTROLS/logs/_done.txt"
+}
+export -f run_one; export CONTROLS BG
+
+# the seven sets at the same time
+printf "real\nperm01\nperm02\nperm03\nperm04\nperm05\nrev\n" | xargs -P 7 -I{} bash -c 'run_one {}'
+echo ALL_DONE >> "$CONTROLS/logs/_done.txt"
+```
+
+# Specificity of the motifs against the control motifs
+
+```{r p10-setup, include=FALSE}
+p_load(data.table, dplyr, GenomicRanges, Biostrings, ggplot2, here)
+set.seed(20261023)
+```
+
+```{r p10-check-fimo-output}
+if (!file.exists(file.path(controls_dir, "out", "real", "fimo.tsv")))
+  stop("The FIMO output of the control motifs is missing: run the scan of the previous part in Linux or WSL first, then knit this file again.")
+```
+
+Question: do the FIMO hits of the PPAR/RXR motifs lie in ChIP-seq peaks of PPARG and RXRA because of the sequence the motif describes, or only
+because every hit with a strong motif score and a GC-rich surrounding is more often in open, bound chromatin?
+
+For every motif, the hits in the promoter windows are split in hits inside a ChIP-seq peak (positives) and hits outside a peak (negatives). The
+motif score of a hit (s = -log10 p, clipped to 4-12) is used to separate the two. This is done inside bands of the GC content of the
+surrounding 500 bp, so a difference in GC content cannot explain the result. The result is the AUC (0.5 = no difference). The same is done
+for 5 column-permuted copies and the reversed copy of the motif (parts 1 and 2 of this file).
+If the real motifs have a higher AUC than their controls, the signal is specific for the PPAR/RXR sequence.
+
+
+## Data Input
+
+```{r p10-load-data}
+peak_sets <- readRDS(file.path(results_dir, "chip_atlas_peak_sets.rds"))        # written by 05_score_evaluation.Rmd
+peak_sets <- peak_sets[sapply(peak_sets, length) >= 1000]                       # the six sets that are used there
+print(sapply(peak_sets, length))
+
+promoter_sequences <- readDNAStringSet(file.path(controls_dir, "promoter_union.fa"))   # written by part 1 of this file
+window_chr <- sub("\\|.*", "", names(promoter_sequences))
+window_start0 <- as.numeric(sub(".*\\|", "", names(promoter_sequences)))
+window_width <- width(promoter_sequences)
+window_offset <- c(0, cumsum(as.numeric(window_width)))[seq_along(promoter_sequences)]    # start of every window in the joined sequence
+print(paste0("Promoter windows: ", length(promoter_sequences)))
+```
+
+## GC content around every position
+
+The GC content of the surrounding is the fraction of G and C in the 500 bp around the centre of a hit (250 bp on both sides, cut off at the
+end of the promoter window). The cumulative number of G and C over all promoter windows is calculated once.
+
+```{r p10-gc-cumulative}
+joined <- as.character(unlist(promoter_sequences, use.names = FALSE))
+is_gc <- as.integer(charToRaw(joined)) %in% c(67L, 71L, 99L, 103L)       # C, G, c, g
+cumulative_gc <- c(0, cumsum(is_gc))
+rm(joined, is_gc)
+
+flank_gc <- function(window_index, centre){
+  low <- pmax(1, centre - 250)
+  high <- pmin(window_width[window_index], centre + 250)
+  (cumulative_gc[window_offset[window_index] + high + 1] - cumulative_gc[window_offset[window_index] + low]) / (high - low + 1)
+}
+```
+
+## Weighted AUC inside GC bands
+
+```{r p10-auc-function}
+# AUC of a score between hits in peaks (positive) and hits outside peaks (negative), inside bands of 10% GC; the bands are weighted by
+# the number of positive x negative pairs. Motifs with fewer than 10 hits in peaks are not used.
+banded_auc <- function(score, positive, gc, max_negatives = 300000){
+  if (sum(positive) < 10) return(NA_real_)
+  negative_index <- which(!positive)
+  if (length(negative_index) > max_negatives) negative_index <- sample(negative_index, max_negatives)
+  index <- c(which(positive), negative_index)
+  score <- score[index]; positive <- positive[index]
+  band <- cut(gc[index], breaks = seq(0, 1, 0.1), include.lowest = TRUE)
+  auc <- weight <- numeric()
+  for (b in levels(band)){
+    in_band <- band == b & !is.na(band)
+    n_pos <- as.numeric(sum(positive[in_band])); n_neg <- as.numeric(sum(!positive[in_band]))   # numeric: the product can be larger than the integer limit
+    if (n_pos < 3 || n_neg < 3) next
+    ranks <- rank(score[in_band])
+    auc <- c(auc, (sum(ranks[positive[in_band]]) - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
+    weight <- c(weight, n_pos * n_neg)
+  }
+  if (length(auc) == 0) return(NA_real_)
+  sum(auc * weight) / sum(weight)
+}
+```
+
+## Hits of every motif set
+
+```{r p10-score-sets}
+set_names <- c("real", sprintf("perm%02d", 1:5), "rev")
+auc_rows <- list()
+for (set_name in set_names){
+  hits <- fread(file.path(controls_dir, "out", set_name, "fimo.tsv"), select = c("motif_id", "sequence_name", "start", "stop", "p-value"), fill = TRUE)
+  hits <- hits[!grepl("^#", motif_id) & motif_id != "" & !is.na(`p-value`)]
+  hits[, motif := sub("__(P[0-9]+|REV)$", "", motif_id)]
+  window_index <- match(hits$sequence_name, names(promoter_sequences))
+  centre <- (hits$start + hits$stop) %/% 2                                  # position of the centre inside the window (1-based)
+  hit_points <- GRanges(window_chr[window_index], IRanges(window_start0[window_index] + centre, width = 1))
+  hits[, `:=`(score = pmin(pmax(-log10(`p-value`), 4), 12), gc = flank_gc(window_index, centre))]
+  print(paste0(set_name, ": ", format(nrow(hits), big.mark = ","), " hits"))
+
+  for (chip_name in names(peak_sets)){
+    in_peak <- overlapsAny(hit_points, peak_sets[[chip_name]], ignore.strand = TRUE)
+    by_motif <- split(seq_len(nrow(hits)), hits$motif)
+    auc <- sapply(by_motif, function(i) banded_auc(hits$score[i], in_peak[i], hits$gc[i]))
+    auc_rows[[length(auc_rows) + 1]] <- data.frame(set = set_name, chip_set = chip_name, motif = names(auc), auc = as.numeric(auc))
+  }
+  rm(hits, hit_points); gc(verbose = FALSE)
+}
+auc_table <- do.call(rbind, auc_rows)
+write.csv(auc_table, file.path(results_dir, "specificity_auc_per_motif_and_chip_set.csv"), row.names = FALSE)
+```
+
+## Real motifs against controls
+
+For every motif the median AUC over the six ChIP-seq sets is taken; the five permuted copies are averaged. Real, permuted and reversed are
+compared over the 42 motifs (paired, one-sided Wilcoxon signed-rank test, real > control).
+
+```{r p10-compare}
+per_motif <- auc_table %>%
+  group_by(set, motif) %>%
+  summarise(auc = median(auc, na.rm = TRUE), .groups = "drop") %>%
+  mutate(kind = case_when(set == "real" ~ "real", set == "rev" ~ "reversed", TRUE ~ "permuted")) %>%
+  group_by(kind, motif) %>%
+  summarise(auc = mean(auc, na.rm = TRUE), .groups = "drop") %>%
+  tidyr::pivot_wider(names_from = kind, values_from = auc) %>%
+  filter(!is.na(real))
+write.csv(per_motif, file.path(results_dir, "specificity_auc_per_motif.csv"), row.names = FALSE)
+
+compare <- function(control){
+  keep <- !is.na(per_motif[[control]])
+  test <- wilcox.test(per_motif$real[keep], per_motif[[control]][keep], paired = TRUE, alternative = "greater")
+  data.frame(control = control, n_motifs = sum(keep), median_real = median(per_motif$real[keep]), median_control = median(per_motif[[control]][keep]),
+             share_real_higher = mean(per_motif$real[keep] > per_motif[[control]][keep]), p_value = test$p.value)
+}
+specificity_table <- rbind(compare("permuted"), compare("reversed"))
+write.csv(specificity_table, file.path(results_dir, "specificity_summary.csv"), row.names = FALSE)
+print(specificity_table, digits = 3)
+```
+
+```{r p10-figure}
+plot_data <- per_motif %>% tidyr::pivot_longer(c(real, permuted, reversed), names_to = "motif set", values_to = "AUC") %>%
+  mutate(`motif set` = factor(`motif set`, levels = c("real", "permuted", "reversed")))
+figure <- ggplot(plot_data, aes(`motif set`, AUC)) +
+  geom_hline(yintercept = 0.5, linetype = "dashed") +
+  geom_boxplot(outlier.shape = NA, fill = "grey90") +
+  geom_jitter(width = 0.1, size = 1.5, alpha = 0.6) +
+  labs(x = NULL, y = "AUC, hit in ChIP-seq peak (within GC bands)") +
+  theme_classic()
+ggsave(file.path(results_dir, "specificity_auc_real_vs_controls.pdf"), figure, width = 4, height = 4)
+print(figure)
+```

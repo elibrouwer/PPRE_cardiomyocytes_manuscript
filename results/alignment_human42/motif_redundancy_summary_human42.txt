@@ -1,0 +1,12 @@
+CIS-BP models compared with the 17 JASPAR/HOCOMOCO models: 25
+best-match Pearson r: median 0.979, range 0.862-1.000
+no counterpart (r < 0.5): 0
+related, distinct (0.5-0.92): 2
+near-identical (0.92-0.999): 19
+identical (r >= 0.999): 4
+identical (r >= 0.999): PPARD M05793 = MA1550.1; PPARG M02901 = MA0066.2; RXRB M05894 = MA1555.1; RXRG M05828 = MA1556.1
+r < 0.92: RXRB M10655 (r = 0.89, RXRA.H13CORE.0.PS.A); RXRA M10652 (r = 0.86, RXRA.H13CORE.0.PS.A)
+
+Best hit of every motif among the other 41 motifs (Supplementary Fig. 1):
+median r 0.994; r >= 0.93 for 40 of 42 motifs; r < 0.93: RXRA M10652 (0.90, RXRA M08963); RXRB M10655 (0.90, RXRA M08962)
+identical pairs (r >= 0.999): 5: MA1148.1 = MA1148.2; MA1550.1 = PPARD M05793; MA0066.2 = PPARG M02901; MA1555.1 = RXRB M05894; MA1556.1 = RXRG M05828

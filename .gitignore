@@ -1,2 +1,25 @@
-*.h5ad
+# R and RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Rapp.history
+*_cache/
+*_files/
+
+# Python
 __pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# local data and results (large files are on Zenodo, see README.md)
+data_external/
+results/ChIPseeker_output/
+*.h5ad
+*.rds
+
+# system files
+.DS_Store
+Thumbs.db
+~$*
+.Rproj.user/
+Rplots.pdf

@@ -1,0 +1,571 @@
+---
+title: "Step 5: evaluation of the PPRE score (42 motifs)"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+---
+
+This file tests the PPRE score: published PPRE genes, the response of hepatocytes to a PPARα agonist (GEO), ChIP-seq binding (ChIP-Atlas), the highest AUROC a promoter score can reach, and a permutation test against 100 column-shuffled copies of the 42 motifs. The rules were set before the analysis (`docs/score_evaluation_pre_registration_v4.md`).
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(pacman)
+p_load(here)
+source(here("paths.R"))
+```
+
+# Evaluation of the score
+
+```{r p07-setup, include=FALSE}
+p_load(data.table, dplyr, tidyr, ggplot2, GenomicRanges, here)
+set.seed(20261008)
+```
+
+This file is used to test how well the PPRE score (`04_ppre_score_and_gene_lists.Rmd`) identifies genes that are bound or regulated by PPAR:RXR.
+Four things are checked, all with public human data:
+
+1. the published PPRE genes (sites from the literature that were not used to build the score),
+2. genes with a ChIP-seq peak of PPARG or RXRA in the promoter (ChIP-Atlas),
+3. the genes that respond to a PPARα agonist in human primary hepatocytes (GSE17251 and GSE53399),
+4. how well real ChIP-seq binding in the promoter (the best that a promoter score can do) and the other hepatocyte dataset predict the same responders.
+
+The rules of the tests were written down before the analysis (`docs/score_evaluation_pre_registration_v4.md`). The score has no parameters that
+were learned from data, so all genes and all chromosomes are used.
+
+
+## Data Input
+
+```{r p07-load-data}
+score_table <- read.csv(file.path(results_dir, "PPRE_gene_scores_sitecount.csv"))      # written by 04_ppre_score_and_gene_lists.Rmd
+promoter_windows <- readRDS(file.path(results_dir, "promoter_windows_by_gene.rds"))    # promoter windows of every gene, written by 04
+promoter_windows_all <- unlist(promoter_windows)                                         # one range per window, named with the Entrez gene ID
+
+# only genes with a unique gene symbol are used (the expression data are on gene symbols)
+genes <- score_table %>% filter(!(SYMBOL %in% SYMBOL[duplicated(SYMBOL)]), !is.na(SYMBOL))
+genes$log_promoter_length <- log10(genes$promoter_length)
+genes$log_n_tss <- log(genes$n_tss)
+print(paste0("Genes: ", nrow(genes), " (unique gene symbols)"))
+```
+
+## Functions
+
+```{r p07-functions}
+z <- function(x) (x - mean(x, na.rm = TRUE)) / sd(x, na.rm = TRUE)
+
+# area under the ROC curve from the ranks (Mann-Whitney), label is TRUE for the genes of interest
+auroc <- function(score, label){
+  ranks <- rank(score)
+  n_positive <- sum(label); n_negative <- sum(!label)
+  (sum(ranks[label]) - n_positive * (n_positive + 1) / 2) / (n_positive * n_negative)
+}
+
+# 95% interval: the positive and the negative genes are resampled separately (500 times)
+auroc_with_interval <- function(score, label, n_boot = 500){
+  positive <- which(label); negative <- which(!label)
+  boot_values <- numeric(n_boot)
+  for (b in 1:n_boot){
+    resampled <- c(sample(positive, length(positive), replace = TRUE), sample(negative, length(negative), replace = TRUE))
+    boot_values[b] <- auroc(score[resampled], label[resampled])
+  }
+  c(auroc = auroc(score, label), lower = unname(quantile(boot_values, 0.025)), upper = unname(quantile(boot_values, 0.975)))
+}
+
+# odds ratio per standard deviation of the score, adjusted for promoter length, GC content and number of TSSs (and expression)
+adjusted_odds_ratio <- function(score, label, covariates){
+  model_data <- data.frame(label = as.integer(label), score = z(score), covariates)
+  model <- glm(label ~ ., data = model_data, family = binomial)
+  estimate <- coef(summary(model))["score", ]
+  c(odds_ratio = unname(exp(estimate[1])), lower = unname(exp(estimate[1] - 1.96 * estimate[2])), upper = unname(exp(estimate[1] + 1.96 * estimate[2])))
+}
+
+gene_covariates <- function(d) data.frame(length = z(d$log_promoter_length), gc = z(d$promoter_gc), n_tss = z(d$log_n_tss))
+```
+
+## Published PPRE genes
+
+Experimentally characterised PPREs of human genes (reporter assays with mutation, EMSA, ChIP), graded by evidence (tier 1-3: reporter mutation plus
+EMSA or ChIP, partial evidence, weak or predicted). Sites with a position relative to the TSS inside the promoter window of the score are used.
+These sites were not used to build the score. The score is compared with the number of sites, the promoter length and the GC content.
+
+```{r p07-published-genes}
+literature <- read.csv(literature_table)
+literature <- literature[literature$tier %in% c(1, 2, 3) & literature$ref_class == "TSS" & literature$window_final == "yes", ]
+literature$symbol <- toupper(trimws(sub("\\s*\\(.*$", "", literature$Gene_symbol)))
+print(paste0("Sites: ", nrow(literature), " in ", length(unique(literature$symbol)), " genes"))
+
+genes$published <- toupper(genes$SYMBOL) %in% literature$symbol
+print(paste0("Published PPRE genes in the score table: ", sum(genes$published)))
+
+compare_scores <- list("PPRE score (percentile)" = genes$PPRE_score_percentile, "Number of sites" = genes$n_sites,
+                       "Promoter length" = genes$promoter_length, "Promoter GC" = genes$promoter_gc)
+published_rows <- list()
+for (score_name in names(compare_scores)){
+  interval <- auroc_with_interval(compare_scores[[score_name]], genes$published)
+  adjusted <- adjusted_odds_ratio(compare_scores[[score_name]], genes$published, gene_covariates(genes))
+  published_rows[[score_name]] <- data.frame(score = score_name, n_genes = sum(genes$published), t(interval), t(adjusted))
+}
+published_table <- do.call(rbind, published_rows)
+write.csv(published_table, file.path(results_dir, "evaluation_published_genes.csv"), row.names = FALSE)
+print(published_table, digits = 3)
+```
+
+## Hepatocyte response to a PPARα agonist
+
+Two datasets of human primary hepatocytes treated with a PPARα agonist (Affymetrix arrays): GSE17251 (Wy14643 versus DMSO, 24 hours, six donors) and
+GSE53399 (GW7647 10 µM versus vehicle, 24 hours, donors with both conditions). Probes are mapped to gene symbols (GPL13158 annotation, the probe with the
+highest mean expression per gene), the response is the paired t statistic (agonist versus vehicle within donor). Responders are the top 5% (and 1%) of the
+genes that are expressed (mean expression above the median).
+
+```{r p07-download-geo}
+geo_files <- c(
+  GSE17251 = "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE17nnn/GSE17251/matrix/GSE17251_series_matrix.txt.gz",
+  GSE53399 = "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE53nnn/GSE53399/matrix/GSE53399_series_matrix.txt.gz",
+  GPL13158 = "https://ftp.ncbi.nlm.nih.gov/geo/platforms/GPL13nnn/GPL13158/annot/GPL13158.annot.gz")
+for (name in names(geo_files)){
+  destination <- file.path(evaluation_dir, basename(geo_files[[name]]))
+  if (!file.exists(destination)) download.file(geo_files[[name]], destination, mode = "wb", quiet = TRUE)
+}
+```
+
+```{r p07-read-geo}
+# series matrix file: the sample titles and the expression table (already log2 transformed)
+read_series_matrix <- function(file){
+  lines <- readLines(gzfile(file))
+  titles <- gsub("\"", "", strsplit(lines[grep("^!Sample_title", lines)[1]], "\t")[[1]][-1])
+  first <- grep("^!series_matrix_table_begin", lines) + 1
+  last <- grep("^!series_matrix_table_end", lines) - 1
+  expression_table <- fread(text = paste(lines[first:last], collapse = "\n"), sep = "\t", header = TRUE)
+  expression_matrix <- as.matrix(expression_table[, -1])
+  rownames(expression_matrix) <- gsub("\"", "", expression_table[[1]])
+  colnames(expression_matrix) <- titles
+  return(expression_matrix)
+}
+
+# probe annotation of the platform: probe ID to gene symbol (first symbol if there are several)
+annotation_lines <- readLines(gzfile(file.path(evaluation_dir, "GPL13158.annot.gz")))
+annotation_table <- fread(text = paste(annotation_lines[grep("^ID\t", annotation_lines)[1]:length(annotation_lines)], collapse = "\n"),
+                          sep = "\t", quote = "", select = c("ID", "Gene symbol"))
+probe_symbol <- sub("///.*$", "", annotation_table[["Gene symbol"]])
+names(probe_symbol) <- sub("_PM", "", annotation_table$ID)                               # the probe IDs of the HT arrays carry _PM
+
+# one value per gene: the probe with the highest mean expression
+collapse_to_genes <- function(expression_matrix){
+  probe_ids <- sub("_PM", "", rownames(expression_matrix))
+  symbols <- unname(probe_symbol[probe_ids])
+  keep <- !is.na(symbols) & symbols != ""
+  expression_matrix <- expression_matrix[keep, ]; symbols <- symbols[keep]
+  best_probe <- tapply(seq_len(nrow(expression_matrix)), symbols, function(i) i[which.max(rowMeans(expression_matrix[i, , drop = FALSE]))])
+  expression_matrix <- expression_matrix[unlist(best_probe), ]
+  rownames(expression_matrix) <- names(best_probe)
+  return(expression_matrix)
+}
+
+# paired t statistic (treated versus control, same donor) and mean expression per gene
+paired_t <- function(expression_matrix, treated, control){
+  differences <- expression_matrix[, treated, drop = FALSE] - expression_matrix[, control, drop = FALSE]
+  t_value <- rowMeans(differences) / (apply(differences, 1, sd) / sqrt(ncol(differences)))
+  data.frame(symbol = rownames(expression_matrix), t = t_value, expr = rowMeans(expression_matrix))
+}
+
+# GSE17251: Wy14643 versus DMSO after 24 hours, donors 1 to 6
+matrix_17251 <- collapse_to_genes(read_series_matrix(file.path(evaluation_dir, "GSE17251_series_matrix.txt.gz")))
+response_17251 <- paired_t(matrix_17251, sprintf("Donor%d_24h_Wy", 1:6), sprintf("Donor%d_24h_DMSO", 1:6))
+
+# GSE53399: GW7647 10 uM versus 0 uM after 24 hours (samples named Hu<donor>_24hr_<dose>uM), donors with both conditions
+matrix_53399_all <- read_series_matrix(file.path(evaluation_dir, "GSE53399_series_matrix.txt.gz"))
+sample_names <- colnames(matrix_53399_all)[grepl("^Hu[0-9]+_24hr_[0-9.]+uM$", colnames(matrix_53399_all))]
+donors <- unique(sub("_.*$", "", sample_names))
+donors <- donors[paste0(donors, "_24hr_10uM") %in% sample_names & paste0(donors, "_24hr_0uM") %in% sample_names]
+print(paste0("GSE53399 donors with both conditions: ", paste(donors, collapse = ", ")))
+matrix_53399 <- collapse_to_genes(matrix_53399_all[, sample_names])
+response_53399 <- paired_t(matrix_53399, paste0(donors, "_24hr_10uM"), paste0(donors, "_24hr_0uM"))
+
+hepatocyte_data <- list("GSE17251 (Wy14643)" = response_17251, "GSE53399 (GW7647)" = response_53399)
+print(sapply(hepatocyte_data, nrow))
+```
+
+```{r p07-hepatocyte-evaluation}
+# responders: the top fraction of the expressed genes by the t statistic
+make_responders <- function(response_table, fraction, gene_table){
+  d <- merge(gene_table, response_table, by.x = "SYMBOL", by.y = "symbol")
+  d <- d[d$expr > median(d$expr), ]                                   # expressed genes: mean expression above the median
+  d$responder <- rank(-d$t) <= round(fraction * nrow(d))
+  return(d)
+}
+
+hepatocyte_rows <- list()
+for (dataset in names(hepatocyte_data)){
+  for (fraction in c(0.05, 0.01)){
+    d <- make_responders(hepatocyte_data[[dataset]], fraction, genes)
+    for (score_name in names(compare_scores)){
+      column <- c("PPRE score (percentile)" = "PPRE_score_percentile", "Number of sites" = "n_sites", "Promoter length" = "promoter_length", "Promoter GC" = "promoter_gc")[[score_name]]
+      interval <- auroc_with_interval(d[[column]], d$responder)
+      adjusted <- adjusted_odds_ratio(d[[column]], d$responder, data.frame(gene_covariates(d), expression = z(d$expr)))
+      hepatocyte_rows[[length(hepatocyte_rows) + 1]] <- data.frame(dataset = dataset, top = paste0(fraction * 100, "%"), score = score_name,
+                                                                   n_genes = nrow(d), n_responders = sum(d$responder), t(interval), t(adjusted))
+    }
+  }
+}
+hepatocyte_table <- do.call(rbind, hepatocyte_rows)
+write.csv(hepatocyte_table, file.path(results_dir, "evaluation_hepatocytes.csv"), row.names = FALSE)
+print(hepatocyte_table %>% filter(score == "PPRE score (percentile)"), digits = 3)
+```
+
+## Genes with ChIP-seq peaks in the promoter
+
+ChIP-seq peaks of PPARG and RXRA in human cells come from ChIP-Atlas (hg38, peaks with q < 1e-5, every experiment of a cell type class together).
+A gene is bound when a merged peak overlaps one of its promoter windows. The experiments that are used are saved as a table.
+
+```{r p07-chip-atlas-experiments}
+experiment_file <- file.path(evaluation_dir, "experimentList.tab")
+if (!file.exists(experiment_file)) download.file("https://chip-atlas.dbcls.jp/data/metadata/experimentList.tab", experiment_file, mode = "wb", quiet = TRUE)   # 360 MB
+
+# the table has a variable number of columns per row, so it is read in pieces and only the lines of PPARG and RXRA in hg38 are kept
+read_experiments <- function(file, antigens){
+  connection <- file(file, "r")
+  kept_lines <- character()
+  repeat {
+    lines <- readLines(connection, n = 200000)
+    if (length(lines) == 0) break
+    kept_lines <- c(kept_lines, lines[grepl(paste0("	hg38	TFs and others	(", paste(antigens, collapse = "|"), ")	"), lines)])
+  }
+  close(connection)
+  fields <- strsplit(kept_lines, "	", fixed = TRUE)
+  table <- as.data.table(do.call(rbind, lapply(fields, function(f) f[1:9])))
+  setnames(table, c("id", "genome", "track_class", "antigen", "cell_class", "cell", "cell_description", "processing_log", "title"))
+  table
+}
+experiments <- read_experiments(experiment_file, c("PPARG", "RXRA"))
+
+experiments$set <- case_when(
+  experiments$antigen == "PPARG" & experiments$cell_class == "Adipocyte" ~ "PPARG_adipocyte",
+  experiments$antigen == "PPARG" & experiments$cell_class == "Digestive tract" ~ "PPARG_digestive_tract",
+  experiments$antigen == "PPARG" & experiments$cell_class == "Liver" ~ "PPARG_liver",
+  experiments$antigen == "PPARG" & experiments$cell_class == "Cardiovascular" ~ "PPARG_cardiovascular",
+  experiments$antigen == "RXRA" & experiments$cell_class == "Liver" ~ "RXRA_liver",
+  experiments$antigen == "RXRA" & experiments$cell_class == "Breast" ~ "RXRA_breast",
+  experiments$antigen == "RXRA" ~ "RXRA_other_cells",
+  TRUE ~ NA_character_)
+experiments <- experiments[!is.na(set)]
+print(table(experiments$set))
+```
+
+```{r p07-chip-atlas-peaks}
+# peak file of one experiment (q < 1e-5), downloaded once
+read_chip_atlas_peaks <- function(experiment_id){
+  peak_file <- file.path(evaluation_dir, "peaks", paste0(experiment_id, ".05.bed"))
+  dir.create(dirname(peak_file), showWarnings = FALSE, recursive = TRUE)
+  if (!file.exists(peak_file)){
+    url <- paste0("https://chip-atlas.dbcls.jp/data/hg38/eachData/bed05/", experiment_id, ".05.bed")
+    try(download.file(url, peak_file, mode = "wb", quiet = TRUE), silent = TRUE)
+  }
+  if (!file.exists(peak_file) || file.size(peak_file) == 0) return(NULL)
+  peaks <- fread(peak_file, header = FALSE, select = 1:3)
+  GRanges(peaks$V1, IRanges(peaks$V2 + 1, peaks$V3))
+}
+
+peak_sets <- list()
+for (set_name in unique(experiments$set)){
+  set_experiments <- experiments[set == set_name]
+  print(paste0(set_name, ": ", nrow(set_experiments), " experiments"))
+  peak_list <- list()
+  for (i in 1:nrow(set_experiments)) peak_list[[i]] <- read_chip_atlas_peaks(set_experiments$id[i])
+  peak_sets[[set_name]] <- reduce(do.call(c, peak_list[!sapply(peak_list, is.null)]))       # all peaks of the set, merged
+}
+saveRDS(peak_sets, file.path(results_dir, "chip_atlas_peak_sets.rds"))           # used again in `06_motif_controls.Rmd`
+chip_sets <- data.frame(set = names(peak_sets), n_experiments = as.integer(table(experiments$set)[names(peak_sets)]), n_merged_peaks = sapply(peak_sets, length))
+print(chip_sets)
+write.csv(as.data.frame(experiments), file.path(results_dir, "chip_atlas_experiments_used.csv"), row.names = FALSE)
+```
+
+```{r p07-chip-evaluation}
+# sets with fewer than 1,000 merged peaks are too small and not used (PPARG in cardiovascular cells)
+used_sets <- chip_sets$set[chip_sets$n_merged_peaks >= 1000]
+bound_genes <- list()
+for (set_name in used_sets){
+  overlaps <- findOverlaps(peak_sets[[set_name]], promoter_windows_all, ignore.strand = TRUE)
+  bound_genes[[set_name]] <- unique(names(promoter_windows_all)[subjectHits(overlaps)])
+}
+
+chip_rows <- list()
+for (set_name in used_sets){
+  genes$bound <- as.character(genes$ENTREZID) %in% bound_genes[[set_name]]
+  interval <- auroc_with_interval(genes$PPRE_score_percentile, genes$bound)
+  adjusted <- adjusted_odds_ratio(genes$PPRE_score_percentile, genes$bound, gene_covariates(genes))
+  chip_rows[[set_name]] <- data.frame(set = set_name, n_merged_peaks = chip_sets$n_merged_peaks[chip_sets$set == set_name], n_genes_bound = sum(genes$bound), t(interval), t(adjusted))
+}
+chip_table <- do.call(rbind, chip_rows)
+write.csv(chip_table, file.path(results_dir, "evaluation_chip_binding.csv"), row.names = FALSE)
+print(chip_table, digits = 3)
+```
+
+## What a promoter score can reach at most
+
+Real ChIP-seq binding in the promoter is used as the predictor of the responders (the best a promoter score can do), and the t statistic of the other
+hepatocyte dataset is used as a predictor of the same responders (how reproducible the responders are).
+
+```{r p07-oracle}
+ceiling_rows <- list()
+for (dataset in names(hepatocyte_data)){
+  other_dataset <- setdiff(names(hepatocyte_data), dataset)
+  for (fraction in c(0.05, 0.01)){
+    d <- make_responders(hepatocyte_data[[dataset]], fraction, genes)
+    ppre_auroc <- auroc(d$PPRE_score_percentile, d$responder)
+    for (set_name in used_sets){
+      bound <- as.character(d$ENTREZID) %in% bound_genes[[set_name]]
+      ceiling_rows[[length(ceiling_rows) + 1]] <- data.frame(dataset = dataset, top = paste0(fraction * 100, "%"), predictor = "ChIP-seq binding in the promoter", detail = set_name, auroc = auroc(as.numeric(bound), d$responder))
+    }
+    # the other dataset: genes that are present in both datasets, responders defined in this dataset
+    other <- merge(d, hepatocyte_data[[other_dataset]][, c("symbol", "t")], by.x = "SYMBOL", by.y = "symbol", suffixes = c("", "_other"))
+    other$responder <- rank(-other$t) <= round(fraction * nrow(other))
+    ceiling_rows[[length(ceiling_rows) + 1]] <- data.frame(dataset = dataset, top = paste0(fraction * 100, "%"), predictor = "Other hepatocyte dataset", detail = other_dataset, auroc = auroc(other$t_other, other$responder))
+    ceiling_rows[[length(ceiling_rows) + 1]] <- data.frame(dataset = dataset, top = paste0(fraction * 100, "%"), predictor = "PPRE score", detail = "", auroc = ppre_auroc)
+  }
+}
+ceiling_table <- do.call(rbind, ceiling_rows)
+write.csv(ceiling_table, file.path(results_dir, "evaluation_ceiling.csv"), row.names = FALSE)
+
+ceiling_plot <- ggplot(ceiling_table, aes(predictor, auroc, shape = dataset)) + geom_hline(yintercept = 0.5, linetype = "dashed") +
+  geom_point(size = 2.5, position = position_jitter(width = 0.12, height = 0), colour = "#4A90E2") +
+  facet_wrap(~ top) + coord_cartesian(ylim = c(0.45, 1)) +
+  labs(x = NULL, y = "AUROC for the top responders") + theme_classic() + theme(axis.text.x = element_text(angle = 30, hjust = 1), legend.title = element_blank())
+ceiling_plot
+ggsave(file.path(results_dir, "evaluation_ceiling_auroc.pdf"), ceiling_plot, width = 7, height = 4)
+print(ceiling_table %>% group_by(top, predictor) %>% summarise(median_auroc = round(median(auroc), 3), min = round(min(auroc), 3), max = round(max(auroc), 3), .groups = "drop"))
+```
+
+# Permutation test of the score
+
+```{r p14-setup, include=FALSE}
+p_load(data.table, dplyr, ggplot2, here)
+```
+
+This file tests whether the PPRE score (`04_ppre_score_and_gene_lists.Rmd`) is more than the base composition of the motifs.
+The 42 motifs are replaced by copies in which the columns of every motif matrix are shuffled: every position keeps its own base
+frequencies, but the PPAR:RXR structure of the motif is destroyed. Each copy was scanned with FIMO (p < 1e-4, the same promoter windows
+as the real motifs), the sites were counted per gene with the same rules (hits within 10 bp are one site) and the counts were turned into
+the same percentile score, within groups of genes with a similar promoter length and GC content.
+
+The test is the AUROC of each score for the genes that respond most strongly to a PPARα agonist in human primary hepatocytes
+(top 5% of the expressed genes, GSE17251 and GSE53399). If the real motifs have a higher AUROC than all 100 shuffled copies, the
+permutation p is (1 + 0) / (1 + 100) = 0.0099, the smallest value that 100 copies can give.
+
+Rules fixed before the run: the primary outcome is the AUROC for the top 5% responders (mean log2 fold change over the donors) among the
+genes expressed in both datasets; the p value is (1 + number of copies with an AUROC at least as high as the real motifs) / (1 + number of copies).
+The score is the one of `04_ppre_score_and_gene_lists.Rmd`: 100 promoter-length groups x 3 GC groups.
+
+Two things to know:
+
+* The responders are defined differently from `05_score_evaluation.Rmd` (there: paired t statistic and the expression median within each dataset; here: mean
+  log2 fold change and genes expressed in both datasets). The numbers of the two notebooks are therefore close but not identical.
+* The input table `data/tables/site_counts_real_and_shuffled_motifs.csv.gz` (sites per gene for the real motifs, the 100 shuffled copies, the 5
+  earlier column-permuted copies and the reversed copy) is the output of the FIMO scans in WSL (`make_shuffles.py`, `run_shuffles.sh`,
+  `count_sites.py`, `count_compact.py`). The scans are not repeated here.
+
+
+## Data Input
+
+### Site counts per gene
+
+```{r p14-load-counts}
+site_counts <- fread(here("data", "tables", "site_counts_real_and_shuffled_motifs.csv.gz"), colClasses = c(ENTREZID = "character"))
+shuffled_sets <- sprintf("s%03d", 1:100)                     # 100 column-shuffled copies of the 42 motifs
+earlier_sets <- sprintf("perm%02d", 1:5)                     # 5 column-permuted copies made earlier (`06_motif_controls.Rmd`)
+set_names <- c("real", shuffled_sets, earlier_sets, "rev")   # "rev" is the reversed copy
+stopifnot(all(set_names %in% names(site_counts)))
+print(paste0("Genes: ", nrow(site_counts), "; motif sets: ", length(set_names)))
+print(summary(rowSums(site_counts[, ..shuffled_sets]) / 100))
+print(paste0("Sites per gene, mean: real ", round(mean(site_counts$real), 1), ", shuffled copies ", round(mean(as.matrix(site_counts[, ..shuffled_sets])), 1)))
+```
+
+### Hepatocyte data
+
+```{r p14-download-geo}
+geo_files <- c(
+  GSE17251 = "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE17nnn/GSE17251/matrix/GSE17251_series_matrix.txt.gz",
+  GSE53399 = "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE53nnn/GSE53399/matrix/GSE53399_series_matrix.txt.gz",
+  GPL13158 = "https://ftp.ncbi.nlm.nih.gov/geo/platforms/GPL13nnn/GPL13158/annot/GPL13158.annot.gz")
+for (name in names(geo_files)){
+  destination <- file.path(evaluation_dir, basename(geo_files[[name]]))
+  if (!file.exists(destination)) download.file(geo_files[[name]], destination, mode = "wb", quiet = TRUE)
+}
+```
+
+```{r p14-read-geo}
+# series matrix file: the sample titles and the expression table (log2 transformed if the values are not yet)
+read_series_matrix <- function(file){
+  lines <- readLines(gzfile(file))
+  titles <- gsub("\"", "", strsplit(lines[grep("^!Sample_title", lines)[1]], "\t")[[1]][-1])
+  first <- grep("^!series_matrix_table_begin", lines) + 1
+  last <- grep("^!series_matrix_table_end", lines) - 1
+  expression_table <- fread(text = paste(lines[first:last], collapse = "\n"), sep = "\t", header = TRUE)
+  expression_matrix <- as.matrix(expression_table[, -1])
+  rownames(expression_matrix) <- gsub("\"", "", expression_table[[1]])
+  colnames(expression_matrix) <- titles
+  if (max(expression_matrix, na.rm = TRUE) > 100) expression_matrix <- log2(expression_matrix + 1)
+  return(expression_matrix)
+}
+
+# probe annotation of the platform: probe ID to gene symbol; probes with several symbols (///) or none are not used
+annotation_lines <- readLines(gzfile(file.path(evaluation_dir, "GPL13158.annot.gz")))
+annotation_lines <- annotation_lines[grep("^ID\t", annotation_lines)[1]:length(annotation_lines)]
+annotation_lines <- annotation_lines[!startsWith(annotation_lines, "!")]
+annotation_table <- fread(text = paste(annotation_lines, collapse = "\n"), sep = "\t", quote = "", select = c("ID", "Gene symbol"), fill = TRUE)
+annotation_table <- annotation_table[`Gene symbol` != "" & !is.na(`Gene symbol`) & !grepl("///", `Gene symbol`, fixed = TRUE)]
+symbol_by_probe <- setNames(annotation_table$`Gene symbol`, annotation_table$ID)                                 # GSE53399
+symbol_by_short_probe <- setNames(annotation_table$`Gene symbol`, sub("_PM", "", annotation_table$ID, fixed = TRUE))   # GSE17251: probe IDs without _PM
+symbol_by_short_probe <- symbol_by_short_probe[!duplicated(names(symbol_by_short_probe))]
+
+# one value per gene: the probe with the highest mean expression
+collapse_to_genes <- function(expression_matrix, symbol_of_probe){
+  symbols <- unname(symbol_of_probe[rownames(expression_matrix)])
+  keep <- !is.na(symbols)
+  expression_matrix <- expression_matrix[keep, , drop = FALSE]; symbols <- symbols[keep]
+  probe_mean <- rowMeans(expression_matrix, na.rm = TRUE)
+  best_probe <- tapply(seq_along(symbols), symbols, function(i) i[which.max(probe_mean[i])])
+  collapsed <- expression_matrix[unlist(best_probe), , drop = FALSE]
+  rownames(collapsed) <- names(best_probe)
+  return(collapsed)
+}
+
+# GSE17251: Wy14643 versus DMSO after 24 hours, donors 1 to 6
+matrix_17251 <- collapse_to_genes(read_series_matrix(file.path(evaluation_dir, "GSE17251_series_matrix.txt.gz")), symbol_by_short_probe)
+change_17251 <- sapply(1:6, function(i) matrix_17251[, sprintf("Donor%d_24h_Wy", i)] - matrix_17251[, sprintf("Donor%d_24h_DMSO", i)])
+
+# GSE53399: GW7647 10 uM versus 0 uM after 24 hours (samples named Hu<donor>_24hr_<dose>uM), donors with both conditions
+matrix_53399 <- collapse_to_genes(read_series_matrix(file.path(evaluation_dir, "GSE53399_series_matrix.txt.gz")), symbol_by_probe)
+donors <- sort(unique(sub("_[^_]+_[^_]+$", "", colnames(matrix_53399))))
+donors <- donors[paste0(donors, "_24hr_10uM") %in% colnames(matrix_53399) & paste0(donors, "_24hr_0uM") %in% colnames(matrix_53399)]
+print(paste0("GSE53399 donors with both conditions: ", paste(donors, collapse = ", ")))
+change_53399 <- sapply(donors, function(d) matrix_53399[, paste0(d, "_24hr_10uM")] - matrix_53399[, paste0(d, "_24hr_0uM")])
+
+log_fold_change <- list(GSE17251 = change_17251, GSE53399 = change_53399)
+print(sapply(log_fold_change, nrow))
+```
+
+## Genes used
+
+Only genes with a unique gene symbol that are present in both datasets are used. The expressed genes are those whose mean expression
+(rank in each dataset, averaged over the two datasets) is above the median.
+
+```{r p14-genes-used}
+symbol_ok <- !is.na(site_counts$SYMBOL) & site_counts$SYMBOL != ""
+unique_symbol <- symbol_ok & !(duplicated(site_counts$SYMBOL) | duplicated(site_counts$SYMBOL, fromLast = TRUE))
+genes_in_both <- intersect(intersect(rownames(change_17251), rownames(change_53399)), site_counts$SYMBOL[unique_symbol])
+
+mean_expression_rank <- function(expression_matrix) rank(rowMeans(expression_matrix[genes_in_both, , drop = FALSE], na.rm = TRUE)) / length(genes_in_both)
+expression_rank <- (mean_expression_rank(matrix_17251) + mean_expression_rank(matrix_53399)) / 2
+used_genes <- genes_in_both[expression_rank > median(expression_rank)]
+used_rows <- match(used_genes, site_counts$SYMBOL)           # row of every used gene in the site-count table
+print(paste0("Genes expressed in both datasets and in the score table: ", length(used_genes)))
+
+# responders: the top 5% of these genes by the mean log2 fold change over the donors
+top_fraction <- 0.05
+responders <- lapply(log_fold_change, function(change){
+  mean_change <- rowMeans(change[used_genes, , drop = FALSE], na.rm = TRUE)
+  rank(-mean_change, ties.method = "first") <= round(top_fraction * length(mean_change))
+})
+print(sapply(responders, sum))
+```
+
+## Score of every motif set
+
+The count of every gene is turned into a percentile within its group of genes of similar promoter length (100 quantile groups) and GC content
+(three quantile groups), as in `04_ppre_score_and_gene_lists.Rmd`.
+
+```{r p14-percentiles}
+n_length_groups <- 100
+# group edges are quantiles of all genes
+quantile_group <- function(x, n_groups){
+  edges <- unique(quantile(x, probs = seq(0, 1, length.out = n_groups + 1), names = FALSE))
+  cut(x, breaks = edges, include.lowest = TRUE, labels = FALSE)
+}
+
+# the counts are made numeric first: data.table would otherwise round the percentiles to whole numbers (the columns are integer)
+percentiles <- as.data.table(lapply(site_counts[, ..set_names], as.numeric))
+percentiles[, stratum := paste(quantile_group(site_counts$promoter_length, n_length_groups), quantile_group(site_counts$promoter_gc, 3))]
+percentiles[, (set_names) := lapply(.SD, function(counts) 100 * frank(counts, ties.method = "average") / length(counts)), by = stratum, .SDcols = set_names]
+percentiles[, stratum := NULL]
+```
+
+### Length dependence
+
+Check that the score of the real motifs does not depend on the promoter length among the longest promoters (the longest decile).
+
+```{r p14-length-bias}
+promoter_length <- site_counts$promoter_length
+longest_decile <- promoter_length >= quantile(promoter_length, 0.9)
+longest_tenth <- longest_decile & promoter_length >= quantile(promoter_length[longest_decile], 0.9)       # the longest tenth of the longest decile
+shortest_tenth <- longest_decile & promoter_length <= quantile(promoter_length[longest_decile], 0.1)
+
+length_bias <- data.frame(length_groups = n_length_groups,
+                          spearman_score_length_longest_decile = cor(percentiles$real[longest_decile], promoter_length[longest_decile], method = "spearman"),
+                          mean_percentile_longest_tenth = mean(percentiles$real[longest_tenth]),
+                          mean_percentile_shortest_tenth = mean(percentiles$real[shortest_tenth]))
+write.csv(length_bias, file.path(results_dir, "score_permutation_length_bias.csv"), row.names = FALSE)
+print(length_bias, digits = 3)
+```
+
+## Permutation test
+
+```{r p14-permutation-test}
+# area under the ROC curve from the ranks (Mann-Whitney), label is TRUE for the responders
+auroc <- function(score, label){
+  ranks <- rank(score)
+  n_positive <- sum(label); n_negative <- sum(!label)
+  (sum(ranks[label]) - n_positive * (n_positive + 1) / 2) / (n_positive * n_negative)
+}
+
+set_kind <- c(real = "real", setNames(rep("shuffled", 100), shuffled_sets), setNames(rep("permuted_earlier", 5), earlier_sets), rev = "reversed")
+
+scores <- percentiles[used_rows]
+auroc_table <- do.call(rbind, lapply(names(responders), function(dataset){
+  data.frame(length_groups = n_length_groups, dataset = dataset, set = set_names, kind = unname(set_kind[set_names]),
+             auroc = vapply(set_names, function(set) auroc(scores[[set]], responders[[dataset]]), numeric(1)))
+}))
+rownames(auroc_table) <- NULL
+write.csv(auroc_table, file.path(results_dir, "score_permutation_auroc_per_set.csv"), row.names = FALSE)
+
+# permutation p = (1 + number of shuffled copies with an AUROC at least as high as the real motifs) / (1 + number of copies)
+permutation_summary <- auroc_table %>%
+  group_by(length_groups, dataset) %>%
+  summarise(real = auroc[kind == "real"],
+            n_shuffled = sum(kind == "shuffled"),
+            shuffled_min = min(auroc[kind == "shuffled"]), shuffled_mean = mean(auroc[kind == "shuffled"]),
+            shuffled_sd = sd(auroc[kind == "shuffled"]), shuffled_max = max(auroc[kind == "shuffled"]),
+            gap = real - shuffled_mean,
+            n_shuffled_at_least_real = sum(auroc[kind == "shuffled"] >= real),
+            p_permutation = (1 + n_shuffled_at_least_real) / (1 + n_shuffled),
+            n_all_controls_below_real = sum(auroc[kind != "real"] < real), n_all_controls = sum(kind != "real"),
+            .groups = "drop")
+write.csv(permutation_summary, file.path(results_dir, "score_permutation_summary.csv"), row.names = FALSE)
+print(as.data.frame(permutation_summary), digits = 3)
+```
+
+## Figure
+
+```{r p14-figure}
+shuffled_auroc <- auroc_table %>% filter(kind == "shuffled")
+labels <- permutation_summary %>%
+  mutate(label = sprintf("real %.3f\nshuffled mean %.3f\nshuffled max %.3f\np = %.3f (1/%d)", real, shuffled_mean, shuffled_max, p_permutation, n_shuffled + 1))
+
+figure <- ggplot(shuffled_auroc, aes(auroc)) +
+  geom_vline(xintercept = 0.5, linetype = "dotted", colour = "grey50") +
+  geom_histogram(binwidth = 0.001, boundary = 0.5, fill = "white", colour = "grey50", linewidth = 0.3) +
+  geom_vline(data = labels, aes(xintercept = real), colour = "#2a6fc9", linewidth = 0.8) +
+  geom_text(data = labels, aes(x = 0.517, y = Inf, label = label), hjust = 0, vjust = 1.1, size = 2.6, lineheight = 0.95) +
+  facet_wrap(~ dataset, nrow = 1, scales = "free_y") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
+  coord_cartesian(xlim = c(0.495, 0.553)) +
+  labs(x = "AUROC for the top 5% responders (0.5 = chance)", y = "Shuffled motif sets",
+       title = "Real motifs (blue line) against 100 column-shuffled copies of the 42 motifs (grey)") +
+  theme_classic() + theme(strip.background = element_blank(), strip.text = element_text(face = "bold", hjust = 0))
+ggsave(file.path(results_dir, "score_permutation_test.pdf"), figure, width = 180, height = 62, units = "mm")
+ggsave(file.path(results_dir, "score_permutation_test.png"), figure, width = 180, height = 62, units = "mm", dpi = 300, bg = "white")
+print(figure)
+```

@@ -1,42 +1,75 @@
-# snRNA-seq analysis of the PPRE candidate genes (MyDRE)
+# PPRE_cardiomyocytes_manuscript
 
-Everything that is run on MyDRE is in `MyDRE_simple/`. Open `MyDRE_simple/run_snrna_analysis.ipynb` in JupyterLab and run the cells from top to bottom
-(each step is a separate python file, so memory is released after every step). Paths and settings are in `MyDRE_simple/settings.py`.
+Code for the manuscript **"A comprehensive atlas of predicted human PPRE sites and a transparent gene score, with a descriptive
+analysis in cardiomyocytes"** (Brouwer, van der Wilt, van der Wiel, et al.).
 
-```
-git pull
-# JupyterLab: MyDRE_simple/run_snrna_analysis.ipynb
-```
+The project predicts where the PPAR:RXR heterodimer can bind in the human genome (PPREs) with 42 human motifs, ranks genes by the number of PPRE sites in
+their promoter (the PPRE score), tests that score, and looks at the genes with a high score in cardiomyocytes of healthy and diseased hearts
+(single-nucleus RNA-seq).
 
-| Step | File | What it does |
-|---|---|---|
-| 1 | `step1_cluster_cardiomyocytes.py` | clusters the ventricular cardiomyocytes (skipped if `Results/vcm_clustered.h5ad` exists) |
-| 2 | `step2_atlas_figures.py` | atlas figures and depth numbers |
-| 3 | `step3_cluster_tests.py` | cluster effects, per-gene test, random gene sets, re-clustering |
-| 4 | `step4_gene_level_tests.py` | gene-level slopes against 500 control scores |
-| 5 | `step5_celltype_checks.py` | cell-type checks (adipocytes) |
-| 6 | `step6_receptor_gating_and_variability.py` | receptor gating and variability |
-| 7 | `step7_separate_panels.py` | separate Figure 3 panels |
-| 8 | `step8_receptor_positive_genes.py` | high-PPRE genes in receptor-positive and -negative nuclei |
+The PPRE score is the number of PPRE sites in the promoter (FIMO p < 1e-4, from 3 kb upstream to 1 kb downstream of the TSS, hits within 10 bp count as one site),
+as a percentile among genes of a similar promoter length (100 groups) and GC content (3 groups).
 
-Output goes to `Results_simple/`. `make_fake_data.py` makes a small fake atlas to test that the code runs (`python make_fake_data.py fake_data`, see its header).
+## Folders
 
-## Input files (in this folder)
-
-| File | Content |
+| Folder / file | Content |
 |---|---|
-| `PPRE_gene_scores_sitecount_100bins.csv` | PPRE score per gene: sites per promoter (`n_sites`), promoter length and GC, `length_bin`, `gc_tertile`, `PPRE_score_percentile`, 95% interval |
-| `lists_100bins/PPRE_sitecount_100bins_ranked_CM_protein_coding.bed` | candidate genes (protein coding, expressed in cardiomyocytes), ranked by the score; ties keep the file order |
-| `random_motif42_gene_counts.csv` | sites per gene for the 500 control scores (made with `random_motif_null/`) |
-| `ACM_DCM_snRNAseq.h5ad` | the atlas, not in this repository (path in `settings.py`) |
+| `code/` | The seven steps of the analysis (R Markdown and one shell script), numbered in the order to run them |
+| `snRNAseq/` | Step 8, the snRNA-seq analysis of the top-scoring genes in the heart atlas (Python, run on MyDRE) and its results; see `snRNAseq/README.md` |
+| `data/` | Small input data: the 42 motifs (`motifs/`), motif and literature tables (`tables/`), the shuffled-motif site counts (`controls/`) and the Reactome gene sets |
+| `results/` | Result tables and figures written by the steps. The final gene score table is `results/PPRE_gene_scores_sitecount.csv` and the ranked gene list is `results/PPRE_sitecount_ranked.bed` |
+| `docs/` | Rules set before the evaluation of the score (pre-registration) and notes |
+| `environment/` | R and Python package versions |
+| `paths.R` | All file locations and settings, sourced by every R step |
 
-## The score
+## Order to run
 
-Number of PPRE sites per gene promoter (42 human PPAR/RXR motifs, FIMO p <= 1e-4, -3000 to +1000 bp of a TSS, hits within 10 bp merged into one site),
-as a percentile among genes of similar promoter: 100 groups of equal size by promoter length x 3 groups by GC content.
-Since 2026-12-17 the length groups are 100 instead of 10: in the longest length decile the score still rose with promoter length (Spearman 0.41 within that decile);
-with 100 groups that dependence is gone (0.01) and the AUROC for agonist responders in hepatocytes is unchanged. The number of sites per gene did not change.
-The table and list are made by notebooks 04 and 05 of the `publication` branch (the R pipeline).
+Every R step starts with `source(here("paths.R"))`, so no path has to be changed inside a step. Knit the files in RStudio, or run them with
+`rmarkdown::render("code/03_motif_hits.Rmd")`.
 
-Known limitation: `random_motif42_gene_counts.csv` was counted on the earlier (Ensembl) promoter windows, the score on the UCSC windows of the R pipeline.
-Before 2026-12-17 the files in this folder were `PPRE_gene_scores_sitecount_p0.0001.csv` (10 length groups) and `lists_p1e-4/`; they are in the git history (tag `voor-opruiming-2026-12-17`).
+| Step | File | What it does | Figures / tables |
+|---|---|---|---|
+| 1 | `code/01_motif_alignment.Rmd` | alignment of the 42 motifs, consensus logos | Figure 1B and the supplementary figure with the aligned motif logos |
+| 2 | `code/02_fimo_scan.sh` | FIMO scan of the motifs over the human genome (MEME Suite 5.5.7; Linux or WSL) | |
+| 3 | `code/03_motif_hits.Rmd` | ChIPseeker annotation of the hits, overlap between motifs, overlap with H3K27ac regions, motif statistics, hits in repeats | Figure 1D-G and the supplementary figure on motif characteristics |
+| 4 | `code/04_ppre_score_and_gene_lists.Rmd` | PPRE sites per promoter and the PPRE score, overlap with GTEx cardiomyocyte genes, the cPPRE-RGs list, over-representation analysis, Tables S3 and S4 | Figure 3 and its supplement, Tables S3 and S4 |
+| 5 | `code/05_score_evaluation.Rmd` | evaluation of the score: published PPRE genes, hepatocyte response to a PPARα agonist (GEO), ChIP-seq binding (ChIP-Atlas), ceiling analysis, permutation test with 100 shuffled copies of the motifs | tables for Figure 4 |
+| 6 | `code/06_motif_controls.Rmd` | control motifs (5 column-permuted copies and the reversed copy), FIMO scan of the controls (Linux or WSL), specificity test | specificity figure (`results/specificity_auc_real_vs_controls.pdf`) |
+| 7 | `code/07_figures_and_numbers.Rmd` | figures 1, 4 and 5, the overview figure and the supplementary figures; the numbers quoted in the Results | Figure 1 panels, overview panels, Figures 4 and 5 and their supplements (`results/figures_4_5/`) |
+| 8 | `snRNAseq/run_snrna_analysis.ipynb` | snRNA-seq analysis of the top-scoring genes in the heart atlas (8 python files) | tables and figures in `snRNAseq/results/` |
+
+The scripts that made the 500 random-motif control scores are in `code/random_motif_null/` (see the README there).
+Step 6 stops with a message if the FIMO output of the control motifs is missing: run the scan in the middle of that file (Linux or WSL) and knit it again.
+Step 7 needs the R package `ragg` and reads the tables of step 8 from `snRNAseq/results/`.
+
+## Input data that is not on GitHub
+
+Put the files below in `data_external/` (or set the paths in `paths.R`, or the environment variable of the same name as the setting, for example `PPRE_FIMO_DIR`).
+
+| File | Source |
+|---|---|
+| FIMO output of step 2 (`FIMO_results_human42_unmasked/`, about 45.7 million hits) | made by `02_fimo_scan.sh`; the tables are also on Zenodo (DOI will be added) |
+| Human genome, GRCh38 primary assembly | Ensembl (`Homo_sapiens.GRCh38.dna.primary_assembly.fa`) |
+| GTEx cardiomyocyte gene lists (`GTEx_non_zeros_ensembl.csv`, `GTEx_non_zeros_prt_coding.csv`, `GTEx_8_genes.csv`) | exported from the GTEx 8-tissue snRNA-seq atlas (`GTEx_8_tissues_snRNAseq_atlas_071421.public_obs.h5ad`) |
+| Differential H3K27ac regions of HCM and ACM/DCM (PLN) hearts, `hg19ToHg38.over.chain` | supplementary tables of the original publications, UCSC |
+| UCSC RepeatMasker hg38 | downloaded by step 3 |
+| GEO series matrix files (GSE17251, GSE53399), ChIP-Atlas peak files | downloaded by step 5 |
+| snRNA-seq atlas of ACM/DCM hearts (`ACM_DCM_snRNAseq.h5ad`) | CELLxGENE data portal (January 2026) |
+| Three large tables of step 7 (`atlas_module_scores.csv.gz`, `cardiomyocyte_scores.csv`, `random_motif42_gene_counts.csv.gz`; 47 MB) | `data_external/figures_4_5/` (or `PPRE_FIGDATA_DIR`); the Zenodo archive will contain them (DOI will be added) |
+
+## Software
+
+R 4.5.2 and the packages in `environment/R_packages.csv` (step 7 was run with R 4.4.2); MEME Suite 5.5.7 (FIMO); Python 3.12 with the packages in
+`environment/requirements_snRNAseq.txt` for the snRNA-seq analysis.
+
+## Open points
+
+* The experimental source of the 25 CIS-BP motifs (Supplementary Table S1) is not documented.
+* `data/controls/site_counts_real_shuffled.csv.gz` (Figure 4C) and the site counts of the 100 shuffled copies (`data/tables/site_counts_real_and_shuffled_motifs.csv.gz`, step 5) come from
+  FIMO scans of the promoter windows whose scripts (`make_shuffles.py`, `run_shuffles.sh`, `count_sites.py`, `count_compact.py`) are not in this repository yet.
+* The 500 random-motif control scores (`random_motif42_gene_counts.csv.gz`) were counted on the earlier (Ensembl) promoter windows, the score on the UCSC windows of step 4.
+* The snRNA-seq analysis (step 8) needs the atlas file and is not run by the R steps; it was not re-run for this layout (only the code was tested on fake data).
+
+## Citation and license
+
+See `CITATION.cff`. The code is released under the MIT license (`LICENSE`).

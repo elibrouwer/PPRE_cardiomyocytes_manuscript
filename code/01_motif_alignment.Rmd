@@ -1,0 +1,562 @@
+---
+title: "PPAR/RXR Motif Alignment (42 human-source motifs)"
+author: "Eli Brouwer"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+---
+
+This replaces `Objective1_motif_alignment_CISBP_additions.Rmd` for the final run. The motif set is
+the 42 human-source PPAR/RXR position weight matrices (11 JASPAR 2026, 6 HOCOMOCO CORE, 25 CIS-BP 3.10)
+selected in `data/motifs/` (mouse-derived and unclear-species motifs were excluded).
+The plotting, canvas and export functions are reused from the earlier script; what changed is
+
+* the loader (one combined MEME file, selected by `motif_inventory_human_only.csv`),
+* the display order (derived from the inventory instead of typed by hand), and
+* the manual alignment table: start column and orientation are now **derived by rule** for every
+  motif (see below) and validated against the hand-curated table for the 15 motifs that both
+  sets share.
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+library(tools)
+library(DiffLogo)
+library(TFBSTools)
+library(motifStack)
+library(Cairo)
+library(universalmotif)
+library(gridExtra)
+library(grid)
+```
+
+```{r set-directory}
+# The motif files are part of this repository (data/motifs), all paths are set in paths.R
+source(here::here("paths.R"))
+output_directory <- file.path(results_dir, "alignment_human42")
+meme_export_directory <- file.path(output_directory, "meme_export")
+dir.create(meme_export_directory, recursive = TRUE, showWarnings = FALSE)
+```
+
+# Load the 42 motifs
+
+```{r load}
+inv <- read.csv(file.path(motif_dir, "motif_inventory_human_only.csv"),
+                check.names = FALSE, fileEncoding = "UTF-8-BOM", stringsAsFactors = FALSE)
+pfm_list <- importMatrix(file.path(motif_dir, "PPAR_RXR_human_only_combined.meme"))
+names(pfm_list) <- sapply(pfm_list, function(m) m@name)
+stopifnot(setequal(names(pfm_list), inv$motif_id), nrow(inv) == 42)
+
+# display order: heterodimers, then PPARA, PPARD, PPARG, RXRA, RXRB, RXRG;
+# within a group JASPAR, HOCOMOCO, CIS-BP
+group_of <- ifelse(inv$category == "PPAR:RXR heterodimer", "BOTH", toupper(inv$name))
+group_rank <- match(group_of, c("BOTH", "PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG"))
+db_rank <- match(sub(" .*", "", inv$database), c("JASPAR", "HOCOMOCO", "CIS-BP"))
+inv <- inv[order(group_rank, db_rank, inv$motif_id), ]
+inv$Family <- ifelse(grepl("::", inv$name), "BOTH", ifelse(grepl("^PPAR", toupper(inv$name)), "PPAR", "RXR"))
+
+# motifs that were not part of the earlier 30-motif run get a trailing "*"
+new_names <- inv$motif_id[inv$status == "NEW"]
+pfm_list <- pfm_list[inv$motif_id]
+```
+
+# Reference PPRE motif
+
+A canonical PPRE (DR1) motif is the template: `AAAT`-`CAGGTCA`-`A`-`AGGTCA`, PPAR half-site under
+columns 6-11 and RXR half-site under columns 13-18.
+
+```{r ppre-reference-motif}
+PPRE_mat <- matrix(c(
+  1,1,1,0,0,1,0,0,0,0,1,1,1,0,0,0,0,1,  # A
+  0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,1,0,  # C
+  0,0,0,0,0,0,1,1,0,0,0,0,0,1,1,0,0,0,  # G
+  0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,1,0,0   # T
+), nrow = 4, byrow = TRUE)
+rownames(PPRE_mat) <- c("A", "C", "G", "T")
+ppre_motif <- new("pfm", mat = PPRE_mat, name = "PPRE motif")
+```
+
+# Rule-based manual alignment
+
+The earlier `manual_alignment` table was typed by hand (start column and reverse-complement flag per
+motif, anchored on the `AGGTCA`-like core). For 42 motifs this is done by rule instead:
+
+1. score every 6-mer window against `RGGTCA` (probability mass on the allowed bases, averaged over
+   the six positions) on both strands;
+2. call half-sites (score >= 0.6, non-overlapping);
+3. orient the motif so that as many half-sites as possible read `RGGTCA` on the plus strand
+   (ties keep the stored orientation);
+4. anchor the **first** half-site of PPAR motifs and heterodimers under canvas column 6 and the
+   **last** half-site of RXR motifs under column 13 (the two boxes of the PPRE template);
+5. shift the whole canvas so that the smallest start column is 1.
+
+```{r rule-based-alignment}
+normalize_matrix <- function(mat) {
+  mat <- mat[c("A", "C", "G", "T"), , drop = FALSE]
+  mat[is.na(mat)] <- 0
+  totals <- colSums(mat)
+  informative <- totals > 0
+  if (any(informative)) mat[, informative] <- sweep(mat[, informative, drop = FALSE], 2, totals[informative], "/")
+  mat
+}
+reverse_complement_matrix <- function(mat) {
+  mat <- mat[c("T", "G", "C", "A"), ncol(mat):1, drop = FALSE]
+  rownames(mat) <- c("A", "C", "G", "T")
+  mat
+}
+place_on_canvas <- function(mat, start, canvas_width) {
+  end <- start + ncol(mat) - 1
+  if (start < 1 || end > canvas_width) stop("Motif does not fit on canvas: ", start, "-", end)
+  canvas <- matrix(0, 4, canvas_width, dimnames = list(c("A", "C", "G", "T"), seq_len(canvas_width)))
+  canvas[, start:end] <- mat
+  canvas
+}
+
+allowed <- rbind(c(1,0,1,0), c(0,0,1,0), c(0,0,1,0), c(0,0,0,1), c(0,1,0,0), c(1,0,0,0))  # R G G T C A
+half_site_scores <- function(mat) {
+  w <- ncol(mat)
+  if (w < 6) return(numeric(0))
+  vapply(seq_len(w - 5), function(i) mean(vapply(1:6, function(k) sum(mat[, i + k - 1] * allowed[k, ]), 0)), 0)
+}
+call_half_sites <- function(mat, threshold = 0.6) {
+  s <- half_site_scores(mat)
+  cand <- which(s >= threshold)
+  cand <- cand[order(-s[cand])]
+  kept <- integer(0)
+  for (p in cand) if (all(abs(p - kept) >= 6)) kept <- c(kept, p)
+  sort(kept)
+}
+
+rule_alignment <- function(motif_id, family) {
+  mat <- normalize_matrix(pfm_list[[motif_id]]@mat)
+  plus <- call_half_sites(mat)
+  minus <- call_half_sites(reverse_complement_matrix(mat))
+  use_rc <- length(minus) > length(plus) ||
+    (length(minus) == length(plus) && length(plus) > 0 &&
+       max(half_site_scores(reverse_complement_matrix(mat))) > max(half_site_scores(mat)) + 0.02)
+  sites <- if (use_rc) minus else plus
+  confident <- length(sites) > 0
+  if (!confident) {                       # fall back to the best-scoring window on either strand
+    s_plus <- half_site_scores(mat); s_rc <- half_site_scores(reverse_complement_matrix(mat))
+    use_rc <- max(s_rc) > max(s_plus)
+    sites <- which.max(if (use_rc) s_rc else s_plus)
+  }
+  anchor_site <- if (family == "RXR") tail(sites, 1) else sites[1]
+  anchor_col <- if (family == "RXR") 13 else 6
+  data.frame(Motif_name = motif_id, Start = anchor_col - anchor_site + 1, Reverse_complement = use_rc,
+             Family = family, n_half_sites = length(sites), confident = confident, stringsAsFactors = FALSE)
+}
+
+manual_alignment <- do.call(rbind, Map(rule_alignment, inv$motif_id, inv$Family))
+rownames(manual_alignment) <- NULL
+shift <- 1 - min(c(manual_alignment$Start, 1))   # also keeps the PPRE reference (starts at column 1) on the canvas
+manual_alignment$Start_unshifted <- manual_alignment$Start
+manual_alignment$Start <- manual_alignment$Start + shift
+cat("canvas shift applied:", shift, "columns\n")
+cat("motifs without a confident half-site call:", sum(!manual_alignment$confident), "\n")
+write.csv(manual_alignment, file.path(output_directory, "manual_alignment_human42.csv"), row.names = FALSE)
+manual_alignment
+```
+
+## Check against the hand-curated table (15 shared motifs)
+
+```{r validate-vs-hand}
+hand <- data.frame(
+  Motif_name = c("MA1148.1","MA1148.2","MA0065.1","MA1550.1","MA1550.2","MA0066.1","MA0066.2",
+                 "RXRA.H13CORE.0.PS.A","RXRA.H13CORE.2.SM.B","RXRB.H13CORE.0.P.C","RXRB.H13CORE.1.SM.B",
+                 "MA0855.1","MA1555.1","MA0856.1","MA1556.1"),
+  Start_hand = c(2,2,2,4,5,4,5,10,5,6,4,5,12,5,12),
+  RC_hand = c(rep(FALSE, 12), TRUE, FALSE, FALSE), stringsAsFactors = FALSE)
+cmp <- merge(hand, manual_alignment[, c("Motif_name", "Start_unshifted", "Reverse_complement")], by = "Motif_name")
+cmp$start_agrees <- cmp$Start_hand == cmp$Start_unshifted
+cmp$rc_agrees <- cmp$RC_hand == cmp$Reverse_complement
+cmp
+cat(sum(cmp$start_agrees), "of", nrow(cmp), "start columns and", sum(cmp$rc_agrees), "of", nrow(cmp),
+    "orientations reproduce the hand-curated table\n")
+write.csv(cmp, file.path(output_directory, "manual_alignment_validation_vs_hand_curated.csv"), row.names = FALSE)
+```
+
+# Unsupervised alignment (pre-oriented)
+
+`DNAmotifAlignment()` is run with `threshold = 0.5` (information-content cutoff for the columns that
+drive the alignment) and `minimalConsensus = 0` (no minimum; values 0 to 5 give identical alignments, 6 and above are worse). The aligner may also reverse-complement motifs
+(`revcomp = TRUE`), but its choice depends on the order in which the motifs are passed in: with the
+same 42 motifs and threshold 0.5 a run in display order flipped 8 motifs (half-sites in the 3 most
+common columns: 64%, consensus information content 3.1 bits), a run in sheet order flipped 1 (91%, 6.3 bits),
+and random orders gave 1 to 10 flips (3.9 to 4.3 bits). The motifs are therefore oriented first with the
+half-site rule below and the aligner is run with `revcomp = FALSE`. With this setup and `minimalConsensus = 0`
+the alignment is identical for thresholds 0.3, 0.4 and 0.5 (canvas width 37, 85% of half-sites in the 3 most common
+columns, 5.3 bits) and worse at 0.2 and at 0.6 and above (`alignment_human42/alignment_threshold_test_mc0_vs_mc6.csv`),
+so 0.5 is kept.
+
+
+```{r motif-alignment, fig.keep = 'none'}
+oriented_pfms <- pfm_list
+for (i in seq_len(nrow(manual_alignment))) {
+  if (manual_alignment$Reverse_complement[i]) {
+    id <- manual_alignment$Motif_name[i]
+    oriented_pfms[[id]]@mat <- reverse_complement_matrix(oriented_pfms[[id]]@mat)
+  }
+}
+all_pfms <- c(oriented_pfms, list(`PPRE motif` = ppre_motif))
+aligned_motifs <- DNAmotifAlignment(all_pfms, threshold = 0.5, minimalConsensus = 0,
+                                    revcomp = rep(FALSE, length(all_pfms)))
+strip_rc <- function(x) sub("\\(RC\\)$", "", x)
+motif_names <- sapply(aligned_motifs, function(m) m@name)
+indices <- match(strip_rc(c("PPRE motif", inv$motif_id)), strip_rc(motif_names))
+stopifnot(!any(is.na(indices)))
+aligned_motifs_order <- rev(aligned_motifs[indices])
+# The reference PPRE motif is appended to the alignment as an extra motif and ends up at the left edge of the canvas, 14 columns
+# away from the other motifs. Move it to the offset where it agrees best with the average of the 42 aligned motifs,
+# so that its two AGGTCA half-sites sit above those of the motifs below.
+ppre_idx <- which(strip_rc(sapply(aligned_motifs_order, function(m) m@name)) == "PPRE motif")
+canvas_cols <- ncol(aligned_motifs_order[[1]]@mat); ppre_cols <- ncol(ppre_motif@mat)
+mean_others <- Reduce(`+`, lapply(aligned_motifs_order[-ppre_idx], function(m) m@mat)) / (length(aligned_motifs_order) - 1)
+ppre_core <- aligned_motifs_order[[ppre_idx]]@mat[, seq_len(ppre_cols)]
+placed <- lapply(0:(canvas_cols - ppre_cols), function(d) {
+  m <- matrix(0.25, 4, canvas_cols, dimnames = list(rownames(mean_others), NULL)); m[, d + seq_len(ppre_cols)] <- ppre_core; m })
+ppre_shift <- which.max(vapply(placed, function(m) cor(as.vector(m), as.vector(mean_others)), 0)) - 1
+aligned_motifs_order[[ppre_idx]]@mat <- placed[[ppre_shift + 1]]
+cat("PPRE motif moved", ppre_shift, "columns to the right on the MotifStack canvas
+")
+
+# per-motif stack (same layout plotMotifLogoStack uses)
+motif_stack_plot <- function(pfms, ...) {
+  n <- length(pfms); ht <- 1 / n; y0 <- 0.5 * ht; plot <- gList()
+  for (i in seq_len(n)) {
+    m <- pfms[[i]]
+    logo <- plotMotifLogo(pfm = m, motifName = m@name, p = m@background, colset = m@color,
+                          xlab = NA, newpage = FALSE, draw = FALSE,
+                          margins = c(1.5, 4.1, 1.1, 0.1), ...)
+    plot <- gList(plot, gTree(children = gList(logo), vp = viewport(y = y0, height = ht)))
+    y0 <- y0 + ht
+  }
+  plot
+}
+
+dev.control("enable")
+grid.newpage()
+grid.draw(motif_stack_plot(aligned_motifs_order, fontsize = 3, yaxis = FALSE, ylab = "", font = "Arial"))
+recorded_alignment_plot <- recordPlot()
+# page size chosen so that the letters have the same size (column pitch and row height) as in the manual stack below
+pdf(file.path(output_directory, "aligned_motifs_human42_threshold0.5_preoriented.pdf"), width = 20.3, height = 34)
+replayPlot(recorded_alignment_plot)
+dev.off()
+```
+
+```{r plot-alignment, fig.width=20, fig.height=40}
+grid.newpage()
+grid.draw(motif_stack_plot(aligned_motifs_order, fontsize = 3, yaxis = FALSE, ylab = "", font = "Arial"))
+```
+
+```{r manual-consensus}
+motifs_by_name <- pfm_list
+canvas_width <- max(manual_alignment$Start + vapply(manual_alignment$Motif_name, function(n) ncol(motifs_by_name[[n]]@mat), 0) - 1)
+manual_aligned_matrices <- lapply(seq_len(nrow(manual_alignment)), function(i) {
+  mat <- normalize_matrix(motifs_by_name[[manual_alignment$Motif_name[i]]]@mat)
+  if (manual_alignment$Reverse_complement[i]) mat <- reverse_complement_matrix(mat)
+  place_on_canvas(mat, manual_alignment$Start[i], canvas_width)
+})
+names(manual_aligned_matrices) <- manual_alignment$Motif_name
+
+# coverage-aware consensus, keeping columns covered by at least half of the motifs
+n_motifs <- length(manual_aligned_matrices)
+consensus_matrix <- matrix(0, 4, canvas_width, dimnames = list(c("A","C","G","T"), seq_len(canvas_width)))
+position_coverage <- numeric(canvas_width)
+for (position in seq_len(canvas_width)) {
+  contributing <- vapply(manual_aligned_matrices, function(m) sum(m[, position]) > 0, logical(1))
+  position_coverage[position] <- sum(contributing)
+  if (any(contributing))
+    consensus_matrix[, position] <- rowMeans(vapply(manual_aligned_matrices[contributing], function(m) m[, position], numeric(4)))
+}
+keep <- position_coverage >= ceiling(n_motifs / 2)
+manual_consensus <- consensus_matrix[, keep, drop = FALSE]
+manual_consensus <- sweep(manual_consensus, 2, colSums(manual_consensus), "/")
+colnames(manual_consensus) <- seq_len(ncol(manual_consensus))
+manual_pfm <- new("pfm", mat = manual_consensus, name = "Consensus from rule-based alignment")
+```
+
+```{r manual-stack, fig.width=14, fig.height=34}
+# Every motif is drawn on the shared canvas at its rule-derived start column (unoccupied columns are
+# drawn as a uniform 0.25 background, i.e. blank), so the AGGTCA half-sites stack in the same columns.
+canvas_to_pfm <- function(mat, name) {
+  mat[, colSums(mat) == 0] <- 0.25
+  new("pfm", mat = mat, name = name)
+}
+ppre_on_canvas <- place_on_canvas(normalize_matrix(PPRE_mat), 1 + shift, canvas_width)  # PPAR box at column 6 + shift
+stack_pfms <- c(
+  list(`PPRE motif` = canvas_to_pfm(ppre_on_canvas, "PPRE motif")),
+  lapply(manual_alignment$Motif_name, function(id)
+    canvas_to_pfm(manual_aligned_matrices[[id]], id))
+)
+dev.control("enable")
+plotMotifLogoStack(rev(stack_pfms), fontsize = 3, yaxis = FALSE, ylab = "", font = "Arial")
+recorded_manual_plot <- recordPlot()
+# saved as its own file (same record/replay approach as the unsupervised stack above)
+pdf(file.path(output_directory, "manual_alignment_human42_stack.pdf"), width = 14, height = 34)
+replayPlot(recorded_manual_plot)
+dev.off()
+```
+
+```{r unsupervised-consensus}
+aligned_names <- sapply(aligned_motifs, function(m) m@name)
+unsupervised_idx <- match(strip_rc(manual_alignment$Motif_name), strip_rc(aligned_names))
+stopifnot(!any(is.na(unsupervised_idx)))
+unsupervised_mats <- lapply(aligned_motifs[unsupervised_idx], function(m) m@mat)
+common_width <- unique(vapply(unsupervised_mats, ncol, integer(1)))
+stopifnot(length(common_width) == 1)
+unsupervised_stack <- array(NA_real_, dim = c(4, common_width, length(unsupervised_mats)))
+for (i in seq_along(unsupervised_mats)) unsupervised_stack[, , i] <- unsupervised_mats[[i]]
+unsupervised_consensus <- apply(unsupervised_stack, c(1, 2), mean, na.rm = TRUE)
+unsupervised_consensus[is.nan(unsupervised_consensus)] <- 0.25
+unsupervised_consensus <- sweep(unsupervised_consensus, 2, colSums(unsupervised_consensus), "/")
+rownames(unsupervised_consensus) <- c("A", "C", "G", "T")
+unsupervised_pfm <- new("pfm", mat = unsupervised_consensus, name = "Consensus from unsupervised alignment")
+```
+
+# PPRE architecture validation figure
+
+```{r ppre-comparison-figure, fig.width=10, fig.height=12}
+ppre_pfm <- new("pfm", mat = normalize_matrix(PPRE_mat), name = "PPRE motif")
+ppre_reference_grob <- grid::grid.grabExpr({
+  plotMotifLogo(pfm = ppre_pfm, motifName = "", p = ppre_pfm@background, colset = ppre_pfm@color,
+                yaxis = TRUE, ylab = "Information content", xlab = NA, margins = c(1.5, 4.1, 6.5, 1.0), newpage = FALSE)
+  left_frac <- 0.10; right_frac <- 0.98; col_width <- (right_frac - left_frac) / 18
+  ppar_box <- left_frac + c(5, 11) * col_width
+  rxr_box  <- left_frac + c(12, 18) * col_width
+  for (box in list(ppar_box, rxr_box))
+    grid.rect(x = unit(mean(box), "npc"), y = unit(0.44, "npc"), width = unit(diff(box), "npc"),
+              height = unit(0.88, "npc"), gp = gpar(col = "red", fill = NA, lwd = 2))
+  grid.text("PPRE motif", x = unit(0.5, "npc"), y = unit(1, "npc"), just = c("center", "top"), gp = gpar(fontsize = 10))
+  grid.text("PPAR motif", x = unit(mean(ppar_box), "npc"), y = unit(0.90, "npc"), just = c("center", "bottom"),
+            gp = gpar(fontface = "bold", fontsize = 11))
+  grid.text("RXR motif", x = unit(mean(rxr_box), "npc"), y = unit(0.90, "npc"), just = c("center", "bottom"),
+            gp = gpar(fontface = "bold", fontsize = 11))
+})
+# Both consensus logos are drawn on the same canvas (same number of columns), so a column has the same width in both
+# panels. The rule-based consensus is shifted along the unsupervised one to the offset where the two agree best
+# (probability overlap weighted by the information content of the rule-based consensus).
+rownames(manual_pfm@mat) <- rownames(unsupervised_pfm@mat) <- c("A", "C", "G", "T")
+manual_ic <- 2 + colSums(manual_pfm@mat * log2(manual_pfm@mat))
+possible_offsets <- 0:(ncol(unsupervised_pfm@mat) - ncol(manual_pfm@mat))
+offset_fit <- vapply(possible_offsets, function(o)
+  sum(manual_ic * colSums(manual_pfm@mat * unsupervised_pfm@mat[, o + seq_len(ncol(manual_pfm@mat))])), 0)
+manual_offset <- possible_offsets[which.max(offset_fit)]
+canvas_columns <- ncol(unsupervised_pfm@mat)
+pad_to_canvas <- function(pfm, offset) {
+  # perfectly uniform columns get a tiny non-uniform signal (invisible) because plotMotifLogo drops uniform edge columns
+  padded <- matrix(c(0.25 + 1e-4, 0.25, 0.25, 0.25 - 1e-4), nrow = 4, ncol = canvas_columns, dimnames = list(c("A", "C", "G", "T"), NULL))
+  padded[, offset + seq_len(ncol(pfm@mat))] <- pfm@mat
+  uniform <- apply(padded, 2, function(x) all(abs(x - 0.25) < 1e-9))
+  padded[, uniform] <- c(0.25 + 1e-4, 0.25, 0.25, 0.25 - 1e-4)
+  colnames(padded) <- seq_len(canvas_columns)
+  new("pfm", mat = padded, name = pfm@name)
+}
+manual_pfm_padded <- pad_to_canvas(manual_pfm, manual_offset)
+unsupervised_pfm_padded <- pad_to_canvas(unsupervised_pfm, 0)
+# drop the leading and trailing columns that are empty in both panels (same columns removed from both, so the scale stays equal)
+shared_ic <- function(p) 2 + colSums(p@mat * log2(p@mat))
+informative <- which(shared_ic(manual_pfm_padded) > 0.01 | shared_ic(unsupervised_pfm_padded) > 0.01)
+shown_columns <- max(1, min(informative) - 1):min(canvas_columns, max(informative) + 1)
+trim_canvas <- function(p) { m <- p@mat[, shown_columns]; colnames(m) <- seq_along(shown_columns); new("pfm", mat = m, name = p@name) }
+manual_pfm_padded <- trim_canvas(manual_pfm_padded)
+unsupervised_pfm_padded <- trim_canvas(unsupervised_pfm_padded)
+panel2_grob <- grid::grid.grabExpr(plotMotifLogo(manual_pfm_padded, motifName = "Consensus from manual alignment",
+                                                 ylab = "Information content", margins = c(4.1, 4.1, 2.1, 0.1)))
+panel3_grob <- grid::grid.grabExpr(plotMotifLogo(unsupervised_pfm_padded, motifName = "Consensus from unsupervised alignment",
+                                                 ylab = "Information content", margins = c(4.1, 4.1, 2.1, 0.1)))
+pdf(file.path(output_directory, "PPRE_architecture_validation_human42_preoriented.pdf"), width = 7.2, height = 6)
+grid.arrange(ppre_reference_grob, panel2_grob, panel3_grob, ncol = 1, heights = c(1.3, 1, 1))
+dev.off()
+grid.arrange(ppre_reference_grob, panel2_grob, panel3_grob, ncol = 1, heights = c(1.3, 1, 1))
+```
+
+# Consensus logos for the manuscript (Supplementary Fig. 2A / Fig. 1B)
+
+Compact version of the comparison above: only the informative columns are shown, the two logos share the column
+scale and the y-axis, and the PPAR and RXR half-sites (AGGTCA) are boxed, so that the start of the motif is visible
+in both panels. Column 1 is the first column of the trimmed canvas.
+
+```{r consensus-figure-clean, fig.width=7, fig.height=4.6}
+# half-sites of the rule-based consensus (columns 2-7 and 9-14 of its 15 columns), moved to the plotted columns
+informative_cols <- which(shared_ic(manual_pfm_padded) > 0.05)
+compact_columns <- max(1, min(informative_cols) - 1):min(ncol(manual_pfm_padded@mat), max(informative_cols) + 1)
+make_consensus_figure <- function(columns, file) {
+  clean_pfm <- function(p, title) {
+    m <- p@mat[, columns]; colnames(m) <- seq_along(columns); new("pfm", mat = m, name = title)
+  }
+  manual_clean <- clean_pfm(manual_pfm_padded, "Manual alignment")
+  unsupervised_clean <- clean_pfm(unsupervised_pfm_padded, "Unsupervised alignment (MotifStack)")
+  manual_start <- manual_offset - (min(shown_columns) - 1) - (min(columns) - 1)
+  half_sites <- list(PPAR = manual_start + c(2, 7), RXR = manual_start + c(9, 14))
+  column_width <- (0.995 - 0.105) / ncol(manual_clean@mat)       # logo columns span 0.105-0.995 of the panel width
+  logo_panel <- function(pfm, panel_letter, x_label) {
+    grid::grid.grabExpr({
+      plotMotifLogo(pfm, motifName = "", ylab = "Information content", xlab = x_label, margins = c(3.6, 4.1, 1.8, 0.1), newpage = FALSE)
+      for (site in names(half_sites)) {
+        box <- 0.105 + (half_sites[[site]] - c(1, 0)) * column_width
+        grid.rect(x = unit(mean(box), "npc"), y = unit(0.49, "npc"), width = unit(diff(box), "npc"), height = unit(0.70, "npc"),
+                  gp = gpar(col = "red", fill = NA, lwd = 1.6))
+        if (panel_letter == "A")
+          grid.text(paste(site, "half-site"), x = unit(mean(box), "npc"), y = unit(0.985, "npc"), just = c("center", "top"),
+                    gp = gpar(fontface = "bold", fontsize = 9))
+      }
+      grid.text(paste(panel_letter, " ", pfm@name), x = unit(0.005, "npc"), y = unit(0.985, "npc"), just = c("left", "top"),
+                gp = gpar(fontface = "bold", fontsize = 9.5))
+    })
+  }
+  draw <- function() grid.arrange(logo_panel(manual_clean, "A", NA), logo_panel(unsupervised_clean, "B", "Position"), ncol = 1)
+  pdf(file.path(output_directory, file), width = 7, height = 4.6)
+  draw()
+  dev.off()
+  draw()
+}
+# compact version (informative columns only) and a version with the full tails of both consensus sequences
+make_consensus_figure(seq_len(ncol(manual_pfm_padded@mat)), "consensus_manual_vs_unsupervised_human42_full_tails.pdf")
+make_consensus_figure(compact_columns, "consensus_manual_vs_unsupervised_human42.pdf")
+```
+
+# Redundancy of the 42-motif collection
+
+The motifs come from three databases and several experimental platforms, so some models describe the same binding specificity.
+Similarity of two motifs is the highest Pearson correlation between their probability matrices over all relative shifts (overlap of at least 6 columns)
+and both orientations of the second motif. Both motifs are placed on a common canvas and columns that one motif does not cover are filled with the
+uniform background (0.25), so that a half-site motif does not match a full DR1 model. Every CIS-BP model is compared with the 17 JASPAR and HOCOMOCO models
+(Supplementary Table S1; the "r" quoted in the Results). Redundant models do not change the PPRE score, because hits within 10 bp are merged into one site.
+
+```{r motif-redundancy, fig.keep = 'none'}
+# Redundancy of the 42-motif collection: pairwise PWM similarity and the best JASPAR/HOCOMOCO match of every CIS-BP model.
+# Similarity of two motifs = highest Pearson correlation between their probability matrices (4 x width) over all relative shifts
+# (overlap of at least 6 columns) and both orientations of the second motif, on the full canvas of both motifs (uncovered columns = 0.25).
+library(ggplot2)
+
+ppm_of <- function(m) { x <- as.matrix(m@mat); x <- sweep(x, 2, colSums(x), "/"); dimnames(x) <- list(c("A", "C", "G", "T"), NULL); x }
+revcomp_ppm <- function(x) { y <- x[4:1, ncol(x):1, drop = FALSE]; dimnames(y) <- dimnames(x); y }
+ppm <- lapply(pfm_list, ppm_of)
+short <- function(x) sub("_3\\.10$", "", sub("^(PPAR[ADG]|RXR[ABG])_", "\\1 ", x))
+
+best_shift <- function(a, b) {
+  # full-length comparison: both motifs are placed on a common canvas (shifted by d, second motif also in reverse complement) and
+  # columns that one motif does not cover are filled with the uniform background 0.25, so a half-site does not match a full DR1 model
+  wa <- ncol(a); wb <- ncol(b); min_ov <- 6
+  best <- list(r = -Inf, strand = NA, shift = NA)
+  for (st in c("+", "-")) {
+    bb <- if (st == "+") b else revcomp_ppm(b)
+    for (d in (-(wb - min_ov)):(wa - min_ov)) {                      # column j of b sits on column j + d of a
+      lo <- min(1, 1 + d); hi <- max(wa, wb + d); L <- hi - lo + 1
+      A <- matrix(0.25, 4, L); B <- matrix(0.25, 4, L)
+      A[, 1:wa - lo + 1] <- a; B[, 1:wb + d - lo + 1] <- bb
+      r <- suppressWarnings(cor(as.vector(A), as.vector(B)))
+      if (!is.na(r) && r > best$r) best <- list(r = r, strand = st, shift = d)
+    }
+  }
+  best
+}
+
+ids <- names(ppm); n <- length(ids)
+S <- matrix(NA_real_, n, n, dimnames = list(ids, ids)); STR <- S; SH <- S
+for (i in seq_len(n)) for (j in i:n) {
+  b <- best_shift(ppm[[i]], ppm[[j]]); S[i, j] <- S[j, i] <- b$r
+  STR[i, j] <- STR[j, i] <- ifelse(b$strand == "+", 1, -1); SH[i, j] <- b$shift; SH[j, i] <- -b$shift
+}
+write.csv(round(S, 4), file.path(output_directory, "motif_pairwise_similarity_human42.csv"))
+
+# ---- best JASPAR/HOCOMOCO match of each CIS-BP model ------------------------------------------------------------------------
+db <- setNames(sub(" .*", "", inv$database), inv$motif_id)[ids]
+ref <- ids[db %in% c("JASPAR", "HOCOMOCO")]; cb <- ids[db == "CIS-BP"]
+stopifnot(length(ref) == 17, length(cb) == 25)
+bm <- do.call(rbind, lapply(cb, function(m) { s <- S[m, ref]; k <- which.max(s)
+  data.frame(motif = m, best_match = ref[k], best_match_db = db[ref[k]], r = unname(s[k]), strand = STR[m, ref[k]], stringsAsFactors = FALSE) }))
+bm$class <- cut(bm$r, c(-Inf, 0.5, 0.92, 0.999, Inf), labels = c("no counterpart (r < 0.5)", "related, distinct (0.5-0.92)", "near-identical (0.92-0.999)", "identical (r >= 0.999)"), right = FALSE)
+bm <- bm[order(-bm$r), ]
+write.csv(bm, file.path(output_directory, "cisbp25_best_match_to_jaspar_hocomoco.csv"), row.names = FALSE)
+summary_txt <- c(sprintf("CIS-BP models compared with the %d JASPAR/HOCOMOCO models: %d", length(ref), nrow(bm)),
+  sprintf("best-match Pearson r: median %.3f, range %.3f-%.3f", median(bm$r), min(bm$r), max(bm$r)),
+  paste0(names(table(bm$class)), ": ", as.integer(table(bm$class))),
+  sprintf("identical (r >= 0.999): %s", paste(sprintf("%s = %s", short(bm$motif[bm$r >= 0.999]), bm$best_match[bm$r >= 0.999]), collapse = "; ")),
+  sprintf("r < 0.92: %s", paste(sprintf("%s (r = %.2f, %s)", short(bm$motif[bm$r < 0.92]), bm$r[bm$r < 0.92], bm$best_match[bm$r < 0.92]), collapse = "; ")))
+writeLines(summary_txt, file.path(output_directory, "motif_redundancy_summary_human42.txt")); cat(summary_txt, sep = "
+")
+
+# ---- figure (Supplementary Fig. 1): lower triangle in the style of the Jaccard heatmap (Figure 1D) ------------------------
+receptor_levels <- c("PPARA:RXRA", "PPARG:RXRA", "PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG")
+short_label <- function(id) {
+  id <- sub("^(RXR[ABG])[.]H13CORE[.]", "H13.", id)       # HOCOMOCO: RXRA.H13CORE.0.PS.A -> H13.0.PS.A
+  sub("^[A-Z]+_(M[0-9]+)_3[.]10$", "\\1", id)             # CIS-BP: RXRA_M05883_3.10 -> M05883
+}
+db_short <- c("JASPAR 2026" = "JASPAR", "HOCOMOCO v13/v14 CORE" = "HOCOMOCO", "CIS-BP 3.10" = "CIS-BP")
+motif_info <- data.frame(motif = inv$motif_id, receptor = factor(gsub("::", ":", inv$name), levels = receptor_levels),
+  database = factor(db_short[inv$database], levels = c("JASPAR", "HOCOMOCO", "CIS-BP")), stringsAsFactors = FALSE)
+motif_info <- motif_info[motif_info$motif %in% ids, ]
+motif_info <- motif_info[order(motif_info$receptor, motif_info$database, motif_info$motif), ]
+motif_info$index <- seq_len(nrow(motif_info)); motif_info$label <- short_label(motif_info$motif)
+n_motifs <- nrow(motif_info); m <- S[motif_info$motif, motif_info$motif]
+
+cells <- expand.grid(col = seq_len(n_motifs), row = seq_len(n_motifs)); cells <- cells[cells$row > cells$col, ]
+cells$value <- m[cbind(cells$row, cells$col)]
+diagonal <- data.frame(i = seq_len(n_motifs))
+group_size <- table(motif_info$receptor); group_size <- group_size[group_size > 0]
+groups <- data.frame(receptor = names(group_size), end = cumsum(as.integer(group_size)))
+groups$start <- c(1, head(groups$end, -1) + 1); groups$mid <- (groups$start + groups$end) / 2
+triangles <- do.call(rbind, lapply(seq_len(nrow(groups)), function(g) with(groups[g, ],
+  data.frame(receptor = receptor, x = c(start, start, end + 1) - 0.5, y = c(start, end + 1, end + 1) - 0.5))))
+db_colours <- c(JASPAR = "#4DAF4A", HOCOMOCO = "#E4572E", "CIS-BP" = "#3A7DBF")
+
+# highest r of every motif with any of the other 41 motifs: printed after its name in the figure, bold below 0.93
+S_off <- S; diag(S_off) <- NA
+best_hit <- vapply(ids, function(i) { v <- S_off[i, ]; names(v)[which.max(v)] }, character(1))
+br <- S_off[cbind(ids, best_hit)]
+motif_info$best_r <- br[match(motif_info$motif, ids)]
+motif_info$label_r <- sprintf("%s  %.3f", motif_info$label, motif_info$best_r)
+motif_info$face <- ifelse(motif_info$best_r < 0.93, "bold", "plain")
+# numbers for the text (best hit of every motif among the other 41 motifs; the same r as printed in the figure)
+id_pairs <- which(S_off >= 0.999 & upper.tri(S_off), arr.ind = TRUE)
+cat(c("", "Best hit of every motif among the other 41 motifs (Supplementary Fig. 1):",
+  sprintf("median r %.3f; r >= 0.93 for %d of %d motifs; r < 0.93: %s", median(br), sum(br >= 0.93), length(br),
+          paste(sprintf("%s (%.2f, %s)", short(ids[br < 0.93]), br[br < 0.93], short(best_hit[br < 0.93])), collapse = "; ")),
+  sprintf("identical pairs (r >= 0.999): %d: %s", nrow(id_pairs), paste(sprintf("%s = %s", short(ids[id_pairs[, 1]]), short(ids[id_pairs[, 2]])), collapse = "; "))),
+  file = file.path(output_directory, "motif_redundancy_summary_human42.txt"), sep = "
+", append = TRUE)
+
+redundancy_figure <- ggplot() +
+  geom_tile(data = cells, aes(col, row, fill = value), colour = "white", linewidth = 0.12) +
+  geom_tile(data = diagonal, aes(i, i), fill = "grey80", colour = "white", linewidth = 0.12) +
+  geom_polygon(data = triangles, aes(x, y, group = receptor), fill = NA, colour = "black", linewidth = 0.3) +
+  geom_text(data = motif_info, aes(index + 1.1, index, label = label_r, fontface = face), hjust = 0, size = 2.2) +
+  geom_point(data = motif_info, aes(x = -0.2, y = index, colour = database), shape = 15, size = 1.9) +
+  geom_text(data = groups, aes(x = -1.1, y = mid, label = receptor), hjust = 1, size = 2.8, fontface = "bold") +
+  annotate("text", x = 31, y = 14.5, label = "Number after each name:\nhighest r with any other model\n(bold: below 0.93)",
+           hjust = 0, vjust = 1, size = 2.3, lineheight = 1) +
+  scale_colour_manual(values = db_colours, name = "Motif database", guide = guide_legend(override.aes = list(size = 3))) +
+  scale_fill_gradientn(colours = c("#F7FBFF", "#C6DBEF", "#6BAED6", "#2171B5", "#08306B"), limits = c(0, 1), breaks = c(0, 0.5, 1), name = "Pearson r
+(best shift)",
+                       guide = guide_colourbar(barwidth = 0.5, barheight = 5, ticks.colour = "black", ticks.linewidth = 0.3)) +
+  scale_y_reverse(expand = expansion(add = 0.5)) + scale_x_continuous(expand = expansion(add = 0.5), limits = c(-8, n_motifs + 9)) +
+  coord_fixed(clip = "off") + theme_void(base_size = 8) +
+  theme(legend.position = "inside", legend.position.inside = c(0.80, 0.80), legend.box = "horizontal", legend.title = element_text(size = 7, face = "bold"), legend.text = element_text(size = 6.5))
+ggsave(file.path(output_directory, "motif_redundancy_human42.pdf"), redundancy_figure, width = 7.2, height = 5.6)
+ggsave(file.path(output_directory, "motif_redundancy_human42.png"), redundancy_figure, width = 7.2, height = 5.6, dpi = 300)
+```
+
+# Export MEME files for FIMO
+
+The batch files used for the FIMO run itself were written directly from the combined MEME file
+(`FIMO_batches/`); the export below regenerates them through `convert_type()`/`write_meme()`, as in
+the earlier pipeline, plus the two single-motif scanners (canonical PPRE, consensus of all 42).
+
+```{r pfm-to-meme}
+meme_list <- lapply(pfm_list, function(p) convert_type(motifs = p, type = "PPM"))
+starts <- seq(1, length(meme_list), by = 4)
+for (s in starts) {
+  e <- min(s + 3, length(meme_list))
+  write_meme(meme_list[s:e], file.path(meme_export_directory, sprintf("RXR_PPAR_human42_files_%d_%d.meme", s, e)), overwrite = TRUE)
+}
+ppre_for_export <- ppre_motif; ppre_for_export@name <- "PPRE_canonical"
+consensus_for_export <- manual_pfm; consensus_for_export@name <- "PPRE_consensus_all42"
+write_meme(convert_type(motifs = ppre_for_export, type = "PPM"), file.path(meme_export_directory, "PPRE_canonical_motif.meme"), overwrite = TRUE)
+write_meme(convert_type(motifs = consensus_for_export, type = "PPM"), file.path(meme_export_directory, "PPRE_consensus_all42_motif.meme"), overwrite = TRUE)
+list.files(meme_export_directory)
+```

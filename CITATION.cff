@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this code or the PPRE hit and gene score tables, please cite the manuscript below."
+title: "Code for: A comprehensive atlas of predicted human PPRE sites and a transparent gene score, with a descriptive analysis in cardiomyocytes"
+type: software
+authors:
+  - family-names: Brouwer
+    given-names: Eli
+  - family-names: van der Wilt
+    given-names: C. Nina
+  - family-names: van der Wiel
+    given-names: Tim
+  - family-names: Gommers
+    given-names: Demi
+  - family-names: Bruchou
+    given-names: Cleophee H.H.
+  - family-names: Topouzidou
+    given-names: Konstantina
+  - family-names: Schurgers
+    given-names: Leon J.
+  - family-names: van Steenbeek
+    given-names: Frank G.
+  - family-names: Veltrop
+    given-names: Rogier J.A.
+  - family-names: Harakalova
+    given-names: Magdalena
+license: MIT
+repository-code: "https://github.com/elibrouwer/PPRE_cardiomyocytes_manuscript"
+# doi: add the Zenodo DOI of the tagged release here
+# version: add the release tag here

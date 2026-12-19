@@ -1,0 +1,8 @@
+A: high-PPRE genes with mean log expression >= 0.2: 320; state-variable 55, constitutive 35, intermediate 230
+A: cut-offs (lowest / highest third): excess variance 0.00163 / 0.01322; between-state share 0.78% / 1.53%
+A: between-state share of the state-variable genes: median 2.38%, maximum 7.56%; constitutive: median 0.56%
+A: excess variance below zero (variance under the trend): 90 genes, minimum -1.012 (all genes are plotted)
+A: genes labelled: LRMDA, FNIP2, RRAD, ATP2B4, CKM, MYH6, GTF2I, SEPTIN2, RAD23B
+B: state-variable: 55 genes, median effect -0.017, BH < 0.05 in 33 (20 higher in receptor-positive nuclei)
+B: constitutive: 35 genes, median effect 0.056, BH < 0.05 in 17 (17 higher in receptor-positive nuclei)
+B: other genes: 17514 genes, median effect 0.043, BH < 0.05 in 3920 (3288 higher in receptor-positive nuclei)
