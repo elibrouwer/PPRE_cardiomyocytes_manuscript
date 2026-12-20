@@ -24,7 +24,8 @@ N_PERMUTATIONS = 1000
 MIN_DONORS = 5
 MIN_DETECTED = 0.20     # a gene must have at least 1 CPM in 20% of the pseudobulks
 
-settings.OUT.mkdir(parents=True, exist_ok=True)
+OUT = settings.OUT / "step4_gene_level_tests"      # every step has its own folder in snRNAseq/results
+OUT.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(settings.SEED)
 
 # ---------------------------------------------------------------- data
@@ -168,7 +169,7 @@ for name, (t, n_donors, shuffle) in contrasts.items():
 
 result = pd.DataFrame(rows)
 result["permutation_p_BH"] = helpers.benjamini_hochberg(result["permutation_p"])
-result.to_csv(settings.OUT / "gene_level_slopes.csv", index=False)
+result.to_csv(OUT / "gene_level_slopes.csv", index=False)
 
 # ---------------------------------------------------------------- numbers for the text
 within = result[result["z_vs_controls"].abs() <= 2]
@@ -178,5 +179,5 @@ numbers = {
     "contrasts": {r.contrast: f"slope {r.slope_PPRE:.3f}, controls {r.controls_mean:.3f} +- {r.controls_sd:.3f}, z = {r.z_vs_controls:.1f}, rank p = {r.rank_p_vs_controls:.3f}"
                   for r in result.itertuples()},
 }
-helpers.write_numbers(settings.OUT / "numbers_step4.md", "Gene-level tests", numbers)
-print("done, see", settings.OUT)
+helpers.write_numbers(OUT / "numbers_step4.md", "Gene-level tests", numbers)
+print("done, see", OUT)

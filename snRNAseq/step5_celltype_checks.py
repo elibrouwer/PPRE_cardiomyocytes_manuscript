@@ -31,7 +31,8 @@ MIN_NUCLEI_PER_DONOR = 20
 CHUNK = 50000
 ADIPOCYTE = "adipocyte"
 
-settings.OUT.mkdir(parents=True, exist_ok=True)
+OUT = settings.OUT / "step5_celltype_checks"      # every step has its own folder in snRNAseq/results
+OUT.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(settings.SEED)
 _, top_genes = helpers.read_gene_lists()
 
@@ -134,9 +135,9 @@ if ADIPOCYTE in per_donor["cell_type"].values and settings.CM_LABEL in per_donor
         paired = {"donors with both": len(wide), "adipocyte higher in": f"{int((wide[ADIPOCYTE] > wide[settings.CM_LABEL]).sum())} donors",
                   "Wilcoxon p": f"{stats.wilcoxon(wide[ADIPOCYTE], wide[settings.CM_LABEL])[1]:.3g}"}
 
-check1.to_csv(settings.OUT / "celltype_check1_random_sets.csv", index=False)
-check2.to_csv(settings.OUT / "celltype_check2_depth.csv", index=False)
-check3.to_csv(settings.OUT / "celltype_check3_donor_level.csv")
+check1.to_csv(OUT / "celltype_check1_random_sets.csv", index=False)
+check2.to_csv(OUT / "celltype_check2_depth.csv", index=False)
+check3.to_csv(OUT / "celltype_check3_donor_level.csv")
 
 fig, ax = plt.subplots(figsize=(6, 4))
 order = check1.sort_values("excess_over_random")
@@ -144,14 +145,14 @@ ax.barh(order["cell_type"], order["excess_over_random"], xerr=order["random_sd"]
 ax.axvline(0, color="grey")
 ax.set_xlabel("median score of top list minus median of 100 random sets")
 fig.tight_layout()
-fig.savefig(settings.OUT / "F_celltype_check1.pdf")
+fig.savefig(OUT / "F_celltype_check1.pdf")
 plt.close(fig)
 
 fmt = lambda df, cols: {r.cell_type: ", ".join(f"{c} = {getattr(r, c):.3g}" for c in cols) for r in df.itertuples()}
-helpers.write_numbers(settings.OUT / "numbers_step5.md", "Cell-type checks", {
+helpers.write_numbers(OUT / "numbers_step5.md", "Cell-type checks", {
     "1. top list against random gene sets": fmt(check1, ["n_nuclei_used", "excess_over_random", "z"]),
     "2. depth": fmt(check2, ["median_depth", "median_remainder_after_depth", "spearman_score_vs_depth_within_type"]),
     "3. donor level (donors with >= 20 nuclei)": fmt(check3.reset_index(), ["donors", "median_donor_score", "median_CM_marker_expression"]),
     "3. adipocyte against cardiomyocyte, same donor": paired or {"result": "not enough donors with both cell types"},
 })
-print("done, see", settings.OUT)
+print("done, see", OUT)

@@ -18,8 +18,9 @@ from scipy import sparse
 
 folder = Path(sys.argv[1])
 folder.mkdir(parents=True, exist_ok=True)
-(folder / "results").mkdir(exist_ok=True)
-(folder / "data_external" / "figures_4_5").mkdir(parents=True, exist_ok=True)
+(folder / "results" / "04_ppre_score").mkdir(parents=True, exist_ok=True)
+(folder / "data_external").mkdir(parents=True, exist_ok=True)
+(folder / "data" / "controls").mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(1)
 
 n_genes = 600
@@ -59,14 +60,14 @@ atlas.write_h5ad(folder / "data_external" / "ACM_DCM_snRNAseq.h5ad")
 order = rng.permutation(n_genes)
 score = np.linspace(100, 1, n_genes)
 pd.DataFrame({"ensembl_genes": np.array(gene_ids)[order][np.argsort(-score)], "symbol": "x", "score": np.sort(score)[::-1]}).to_csv(
-    folder / "results" / "PPRE_sitecount_ranked.bed", sep="\t", index=False)
+    folder / "results" / "04_ppre_score" / "PPRE_sitecount_ranked.bed", sep="\t", index=False)
 
 table = pd.DataFrame({"ENSEMBL": gene_ids, "SYMBOL": symbols, "n_sites": rng.poisson(40, n_genes),
                       "promoter_length": rng.integers(2000, 20000, n_genes), "promoter_gc": rng.uniform(0.35, 0.7, n_genes),
                       "length_bin": rng.integers(1, 11, n_genes), "gc_tertile": rng.integers(1, 4, n_genes)})
 table["PPRE_score_percentile"] = table["n_sites"].rank(pct=True) * 100
-table.to_csv(folder / "results" / "PPRE_gene_scores_sitecount.csv", index=False)
+table.to_csv(folder / "results" / "04_ppre_score" / "PPRE_gene_scores_sitecount.csv", index=False)
 
 controls = pd.DataFrame({"ENSEMBL": gene_ids, **{f"n_rand{i:02d}": rng.poisson(30, n_genes) for i in range(1, 21)}})
-controls.to_csv(folder / "data_external" / "figures_4_5" / "random_motif42_gene_counts.csv.gz", index=False)
+controls.to_csv(folder / "data" / "controls" / "random_motif42_gene_counts.csv.gz", index=False)
 print("fake data in", folder)

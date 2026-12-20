@@ -41,8 +41,8 @@ were learned from data, so all genes and all chromosomes are used.
 ## Data Input
 
 ```{r p07-load-data}
-score_table <- read.csv(file.path(results_dir, "PPRE_gene_scores_sitecount.csv"))      # written by 04_ppre_score_and_gene_lists.Rmd
-promoter_windows <- readRDS(file.path(results_dir, "promoter_windows_by_gene.rds"))    # promoter windows of every gene, written by 04
+score_table <- read.csv(file.path(out_score, "PPRE_gene_scores_sitecount.csv"))      # written by 04_ppre_score_and_gene_lists.Rmd
+promoter_windows <- readRDS(file.path(out_score, "promoter_windows_by_gene.rds"))    # promoter windows of every gene, written by 04
 promoter_windows_all <- unlist(promoter_windows)                                         # one range per window, named with the Entrez gene ID
 
 # only genes with a unique gene symbol are used (the expression data are on gene symbols)
@@ -110,7 +110,7 @@ for (score_name in names(compare_scores)){
   published_rows[[score_name]] <- data.frame(score = score_name, n_genes = sum(genes$published), t(interval), t(adjusted))
 }
 published_table <- do.call(rbind, published_rows)
-write.csv(published_table, file.path(results_dir, "evaluation_published_genes.csv"), row.names = FALSE)
+write.csv(published_table, file.path(out_evaluation, "evaluation_published_genes.csv"), row.names = FALSE)
 print(published_table, digits = 3)
 ```
 
@@ -212,7 +212,7 @@ for (dataset in names(hepatocyte_data)){
   }
 }
 hepatocyte_table <- do.call(rbind, hepatocyte_rows)
-write.csv(hepatocyte_table, file.path(results_dir, "evaluation_hepatocytes.csv"), row.names = FALSE)
+write.csv(hepatocyte_table, file.path(out_evaluation, "evaluation_hepatocytes.csv"), row.names = FALSE)
 print(hepatocyte_table %>% filter(score == "PPRE score (percentile)"), digits = 3)
 ```
 
@@ -277,10 +277,10 @@ for (set_name in unique(experiments$set)){
   for (i in 1:nrow(set_experiments)) peak_list[[i]] <- read_chip_atlas_peaks(set_experiments$id[i])
   peak_sets[[set_name]] <- reduce(do.call(c, peak_list[!sapply(peak_list, is.null)]))       # all peaks of the set, merged
 }
-saveRDS(peak_sets, file.path(results_dir, "chip_atlas_peak_sets.rds"))           # used again in `06_motif_controls.Rmd`
+saveRDS(peak_sets, file.path(out_evaluation, "chip_atlas_peak_sets.rds"))           # used again in `06_motif_controls.Rmd`
 chip_sets <- data.frame(set = names(peak_sets), n_experiments = as.integer(table(experiments$set)[names(peak_sets)]), n_merged_peaks = sapply(peak_sets, length))
 print(chip_sets)
-write.csv(as.data.frame(experiments), file.path(results_dir, "chip_atlas_experiments_used.csv"), row.names = FALSE)
+write.csv(as.data.frame(experiments), file.path(out_evaluation, "chip_atlas_experiments_used.csv"), row.names = FALSE)
 ```
 
 ```{r p07-chip-evaluation}
@@ -300,7 +300,7 @@ for (set_name in used_sets){
   chip_rows[[set_name]] <- data.frame(set = set_name, n_merged_peaks = chip_sets$n_merged_peaks[chip_sets$set == set_name], n_genes_bound = sum(genes$bound), t(interval), t(adjusted))
 }
 chip_table <- do.call(rbind, chip_rows)
-write.csv(chip_table, file.path(results_dir, "evaluation_chip_binding.csv"), row.names = FALSE)
+write.csv(chip_table, file.path(out_evaluation, "evaluation_chip_binding.csv"), row.names = FALSE)
 print(chip_table, digits = 3)
 ```
 
@@ -328,14 +328,14 @@ for (dataset in names(hepatocyte_data)){
   }
 }
 ceiling_table <- do.call(rbind, ceiling_rows)
-write.csv(ceiling_table, file.path(results_dir, "evaluation_ceiling.csv"), row.names = FALSE)
+write.csv(ceiling_table, file.path(out_evaluation, "evaluation_ceiling.csv"), row.names = FALSE)
 
 ceiling_plot <- ggplot(ceiling_table, aes(predictor, auroc, shape = dataset)) + geom_hline(yintercept = 0.5, linetype = "dashed") +
   geom_point(size = 2.5, position = position_jitter(width = 0.12, height = 0), colour = "#4A90E2") +
   facet_wrap(~ top) + coord_cartesian(ylim = c(0.45, 1)) +
   labs(x = NULL, y = "AUROC for the top responders") + theme_classic() + theme(axis.text.x = element_text(angle = 30, hjust = 1), legend.title = element_blank())
 ceiling_plot
-ggsave(file.path(results_dir, "evaluation_ceiling_auroc.pdf"), ceiling_plot, width = 7, height = 4)
+ggsave(file.path(out_evaluation, "evaluation_ceiling_auroc.pdf"), ceiling_plot, width = 7, height = 4)
 print(ceiling_table %>% group_by(top, predictor) %>% summarise(median_auroc = round(median(auroc), 3), min = round(min(auroc), 3), max = round(max(auroc), 3), .groups = "drop"))
 ```
 
@@ -365,7 +365,7 @@ Two things to know:
   log2 fold change and genes expressed in both datasets). The numbers of the two notebooks are therefore close but not identical.
 * The input table `data/tables/site_counts_real_and_shuffled_motifs.csv.gz` (sites per gene for the real motifs, the 100 shuffled copies, the 5
   earlier column-permuted copies and the reversed copy) is the output of the FIMO scans in WSL (`make_shuffles.py`, `run_shuffles.sh`,
-  `count_sites.py`, `count_compact.py`). The scans are not repeated here.
+  `count_sites.py`, `count_compact.py` in `code/promoter_window_scans/`). The scans are not repeated here.
 
 
 ## Data Input
@@ -507,7 +507,7 @@ length_bias <- data.frame(length_groups = n_length_groups,
                           spearman_score_length_longest_decile = cor(percentiles$real[longest_decile], promoter_length[longest_decile], method = "spearman"),
                           mean_percentile_longest_tenth = mean(percentiles$real[longest_tenth]),
                           mean_percentile_shortest_tenth = mean(percentiles$real[shortest_tenth]))
-write.csv(length_bias, file.path(results_dir, "score_permutation_length_bias.csv"), row.names = FALSE)
+write.csv(length_bias, file.path(out_evaluation, "score_permutation_length_bias.csv"), row.names = FALSE)
 print(length_bias, digits = 3)
 ```
 
@@ -529,7 +529,7 @@ auroc_table <- do.call(rbind, lapply(names(responders), function(dataset){
              auroc = vapply(set_names, function(set) auroc(scores[[set]], responders[[dataset]]), numeric(1)))
 }))
 rownames(auroc_table) <- NULL
-write.csv(auroc_table, file.path(results_dir, "score_permutation_auroc_per_set.csv"), row.names = FALSE)
+write.csv(auroc_table, file.path(out_evaluation, "score_permutation_auroc_per_set.csv"), row.names = FALSE)
 
 # permutation p = (1 + number of shuffled copies with an AUROC at least as high as the real motifs) / (1 + number of copies)
 permutation_summary <- auroc_table %>%
@@ -543,7 +543,7 @@ permutation_summary <- auroc_table %>%
             p_permutation = (1 + n_shuffled_at_least_real) / (1 + n_shuffled),
             n_all_controls_below_real = sum(auroc[kind != "real"] < real), n_all_controls = sum(kind != "real"),
             .groups = "drop")
-write.csv(permutation_summary, file.path(results_dir, "score_permutation_summary.csv"), row.names = FALSE)
+write.csv(permutation_summary, file.path(out_evaluation, "score_permutation_summary.csv"), row.names = FALSE)
 print(as.data.frame(permutation_summary), digits = 3)
 ```
 
@@ -558,14 +558,14 @@ figure <- ggplot(shuffled_auroc, aes(auroc)) +
   geom_vline(xintercept = 0.5, linetype = "dotted", colour = "grey50") +
   geom_histogram(binwidth = 0.001, boundary = 0.5, fill = "white", colour = "grey50", linewidth = 0.3) +
   geom_vline(data = labels, aes(xintercept = real), colour = "#2a6fc9", linewidth = 0.8) +
-  geom_text(data = labels, aes(x = 0.517, y = Inf, label = label), hjust = 0, vjust = 1.1, size = 2.6, lineheight = 0.95) +
+  geom_text(data = labels, aes(x = 0.5015, y = Inf, label = label), hjust = 0, vjust = 1.1, size = 2.6, lineheight = 0.95) +
   facet_wrap(~ dataset, nrow = 1, scales = "free_y") +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.75))) +
   coord_cartesian(xlim = c(0.495, 0.553)) +
   labs(x = "AUROC for the top 5% responders (0.5 = chance)", y = "Shuffled motif sets",
        title = "Real motifs (blue line) against 100 column-shuffled copies of the 42 motifs (grey)") +
   theme_classic() + theme(strip.background = element_blank(), strip.text = element_text(face = "bold", hjust = 0))
-ggsave(file.path(results_dir, "score_permutation_test.pdf"), figure, width = 180, height = 62, units = "mm")
-ggsave(file.path(results_dir, "score_permutation_test.png"), figure, width = 180, height = 62, units = "mm", dpi = 300, bg = "white")
+ggsave(file.path(out_evaluation, "score_permutation_test.pdf"), figure, width = 180, height = 62, units = "mm")
+ggsave(file.path(out_evaluation, "score_permutation_test.png"), figure, width = 180, height = 62, units = "mm", dpi = 300, bg = "white")
 print(figure)
 ```

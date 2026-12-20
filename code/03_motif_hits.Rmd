@@ -156,7 +156,7 @@ FIMO_chipseeker_results <- motif_summary_df %>%
   fmt_number(columns = c("N_amount", "Mean_width", "N_amount_genes", "Mean_dist_tss"), decimals = 0)
 FIMO_chipseeker_results
 
-write.csv(motif_summary_df, file.path(results_dir, "motif_summary_chipseeker_42.csv"), row.names = FALSE)
+write.csv(motif_summary_df, file.path(out_hits, "motif_summary_chipseeker_42.csv"), row.names = FALSE)
 print(paste0("Motifs: ", nrow(motif_summary_df), ", hits: ", format(sum(motif_summary_df$N_amount), big.mark = ","),
              ", promoter hits: ", format(sum(motif_summary_df$N_amount_genes), big.mark = ",")))
 ```
@@ -198,7 +198,7 @@ display_df_chr <- display_df_num %>%
   )
 
 display_df_sum <- bind_rows(display_df_chr, sum_row)
-write_xlsx(list("PPRE table" = display_df_sum), path = file.path(results_dir, "motif_results_42.xlsx"))
+write_xlsx(list("PPRE table" = display_df_sum), path = file.path(out_hits, "motif_results_42.xlsx"))
 ```
 
 ## Motif Overlap
@@ -246,8 +246,8 @@ for (i in 1:n) {
     }
   }
 }
-write.csv(round(overlap_matrix, 2), file.path(results_dir, "motif_overlap_percent_42.csv"))
-write.csv(round(jaccard_matrix, 2), file.path(results_dir, "motif_jaccard_percent_42.csv"))
+write.csv(round(overlap_matrix, 2), file.path(out_hits, "motif_overlap_percent_42.csv"))
+write.csv(round(jaccard_matrix, 2), file.path(out_hits, "motif_jaccard_percent_42.csv"))
 
 off_diagonal <- !diag(n)
 print(sprintf("Overlap (percent of hits): mean %.1f, median %.1f, maximum %.1f", mean(overlap_matrix[off_diagonal]), median(overlap_matrix[off_diagonal]), max(overlap_matrix[off_diagonal])))
@@ -306,7 +306,7 @@ jaccard_figure <- ggplot() +
   coord_fixed(clip = "off") + theme_void(base_size = 11) +
   theme(legend.position = c(0.80, 0.80), legend.box = "horizontal", legend.title = element_text(size = 10.5, face = "bold"), legend.text = element_text(size = 10))
 
-ggsave(file.path(results_dir, "motif_jaccard_overlap_triangular.pdf"), jaccard_figure, width = 7.2, height = 5.6)
+save_panel(jaccard_figure, "Figure1", "D", "jaccard_overlap", 7.2, 5.6)
 jaccard_figure
 ```
 
@@ -353,7 +353,7 @@ for (i in 1:n){
 }
 overlap_df <- do.call(rbind, overlap_list)
 overlap_df <- overlap_df %>% mutate(pct_hcm = regions_hcm_hit / regions_hcm_total * 100, pct_pln = regions_pln_hit / regions_pln_total * 100)
-write.csv(overlap_df, file.path(results_dir, "H3K27ac_overlap_percent_42.csv"), row.names = FALSE)
+write.csv(overlap_df, file.path(out_hits, "H3K27ac_overlap_percent_42.csv"), row.names = FALSE)
 print(sprintf("Regions with at least one hit of a motif: HCM %.1f%% (SD %.1f), PLN %.1f%% (SD %.1f)",
               mean(overlap_df$pct_hcm), sd(overlap_df$pct_hcm), mean(overlap_df$pct_pln), sd(overlap_df$pct_pln)))
 
@@ -365,7 +365,7 @@ ggplot(overlap_long, aes(motif_id, value, fill = name)) + geom_bar(stat = "ident
   theme(panel.border = element_blank(), panel.grid = element_blank(), axis.line = element_line(colour = "black"),
         axis.text.x = element_text(angle = 45, hjust = 1), legend.title = element_blank()) +
   labs(x = "Motif ID", y = "Amount of FIMO peaks")
-ggsave(file.path(results_dir, "H3K27ac_overlap_stackplot_42.pdf"), width = 12, height = 4)
+ggsave(file.path(out_hits, "H3K27ac_overlap_stackplot_42.pdf"), width = 12, height = 4)
 ```
 
 The merged regions, the base-pair level, the comparison with random windows and the figure by database are in `03_motif_hits.Rmd`.
@@ -407,7 +407,7 @@ region_summary <- data.frame(
   median_width_bp = c(median(width(hcm_hg19)), median(width(hcm_hg38)), median(width(hcm_merged)), median(width(pln_hg19)), median(width(pln_hg38)), median(width(pln_merged))),
   total_Mb = c(sum(as.numeric(width(hcm_hg19))), sum(as.numeric(width(hcm_hg38))), total_bp_hcm,
                sum(as.numeric(width(pln_hg19))), sum(as.numeric(width(pln_hg38))), total_bp_pln) / 1e6)
-write.csv(region_summary, file.path(results_dir, "H3K27ac_region_widths_42.csv"), row.names = FALSE)
+write.csv(region_summary, file.path(out_hits, "H3K27ac_region_widths_42.csv"), row.names = FALSE)
 print(region_summary, digits = 4)
 wilcox.test(width(hcm_merged), width(pln_merged))      # is the region width comparable between the two sets?
 ```
@@ -434,7 +434,7 @@ for (i in 1:length(range_files)){
                                   bp_hcm = bp_hcm, bp_pln = bp_pln, pct_bp_hcm = 100 * bp_hcm / total_bp_hcm, pct_bp_pln = 100 * bp_pln / total_bp_pln)
 }
 overlap_df <- do.call(rbind, overlap_rows)
-write.csv(overlap_df, file.path(results_dir, "H3K27ac_overlap_merged_regions_42.csv"), row.names = FALSE)
+write.csv(overlap_df, file.path(out_hits, "H3K27ac_overlap_merged_regions_42.csv"), row.names = FALSE)
 
 print(sprintf("Regions with at least one hit, per motif: HCM %.1f%% (SD %.1f, range %.1f-%.1f); ACM/DCM %.1f%% (SD %.1f, range %.1f-%.1f)",
               mean(overlap_df$pct_hcm), sd(overlap_df$pct_hcm), min(overlap_df$pct_hcm), max(overlap_df$pct_hcm),
@@ -512,7 +512,7 @@ for (i in 1:length(range_files)){
 }
 null_df <- do.call(rbind, null_rows)
 null_df$p_adj <- ave(null_df$p_emp, null_df$set, FUN = function(p) p.adjust(p, "BH"))
-write.csv(null_df, file.path(results_dir, "H3K27ac_overlap_nullmodel_42.csv"), row.names = FALSE)
+write.csv(null_df, file.path(out_hits, "H3K27ac_overlap_nullmodel_42.csv"), row.names = FALSE)
 for (set_name in c("HCM", "PLN")){
   x <- null_df[null_df$set == set_name, ]
   print(sprintf("%s: real %.1f%% (SD %.1f) vs matched null %.1f%% (SD %.1f); mean ratio %.2f (range %.2f-%.2f); motifs above the null (BH p < 0.05): %d of %d; below the null: %d",
@@ -539,8 +539,8 @@ overlap_plot <- ggplot(overlap_long, aes(motif_id, percent_overlap, fill = condi
                      strip.background = element_blank(), strip.text = element_text(size = 12), legend.title = element_blank(),
                      legend.position = "top", panel.spacing = unit(0.6, "lines")) +
   labs(x = NULL, y = "Differential regions with at least one motif hit (%)")
-ggsave(file.path(results_dir, "H3K27ac_overlap_percent_by_database_42.pdf"), overlap_plot, width = 6, height = 9)
-ggsave(file.path(results_dir, "H3K27ac_overlap_percent_by_database_42.png"), overlap_plot, width = 6, height = 9, dpi = 200)
+ggsave(file.path(out_hits, "H3K27ac_overlap_percent_by_database_42.pdf"), overlap_plot, width = 6, height = 9)
+ggsave(file.path(out_hits, "H3K27ac_overlap_percent_by_database_42.png"), overlap_plot, width = 6, height = 9, dpi = 200)
 overlap_plot
 ```
 
@@ -559,7 +559,7 @@ repeat masking). It uses the summary table of `03_motif_hits.Rmd` and the saved 
 
 ```{r p06-load-data}
 # motif_table (receptor, family and database of the 42 motifs) was read at the top of this file
-motif_summary <- read.csv(file.path(results_dir, "motif_summary_chipseeker_42.csv"))   # written by 03_motif_hits.Rmd
+motif_summary <- read.csv(file.path(out_hits, "motif_summary_chipseeker_42.csv"))   # written by 03_motif_hits.Rmd
 
 scatter_df <- motif_summary %>%
   dplyr::rename(motif = Motif_name) %>%
@@ -600,8 +600,9 @@ shapiro.test(log10(scatter_df$N_amount))
 
 qq_plot <- ggplot(scatter_df, aes(sample = N_amount)) + stat_qq() + stat_qq_line(color = "red") + labs(title = "Q-Q plot of the number of FIMO hits") + theme_classic()
 qq_plot
-dir.create(file.path(results_dir, "Statistics_plots"), showWarnings = FALSE, recursive = TRUE)
-ggsave(file.path(results_dir, "Statistics_plots", "qq_plot_fimo_hits.pdf"), qq_plot, width = 4, height = 4)
+stat_dir <- file.path(out_hits, "statistics")      # tests and extra plots; the panels of the supplementary figure are in results/figures/
+dir.create(stat_dir, showWarnings = FALSE, recursive = TRUE)
+ggsave(file.path(stat_dir, "qq_plot_fimo_hits.pdf"), qq_plot, width = 4, height = 4)
 ```
 
 ## Statistics Boxplots
@@ -626,8 +627,6 @@ width_by_family <- make_boxplot(scatter_df, "Motif_type_simple", "Mean_width", f
 hits_by_type <- make_boxplot(scatter_df, "Motif_type", "N_amount", type_colors, "Motif type", "Number of FIMO hits (p <= 1e-4)")
 width_by_type <- make_boxplot(scatter_df, "Motif_type", "Mean_width", type_colors, "Motif type", "Motif width (bp)")
 
-stat_dir <- file.path(results_dir, "Statistics_plots")
-dir.create(stat_dir, showWarnings = FALSE, recursive = TRUE)
 ggsave(file.path(stat_dir, "even_boxplot_panel.pdf"), hits_by_database + width_by_database + hits_by_family + width_by_family + plot_layout(ncol = 4), width = 16, height = 4)
 ggsave(file.path(stat_dir, "even_boxplot_panel_3.pdf"), hits_by_type + width_by_type + plot_layout(ncol = 2), width = 16, height = 4)
 hits_by_database + width_by_database + hits_by_family + width_by_family + plot_layout(ncol = 4)
@@ -689,18 +688,15 @@ and the Q-Q plot of the number of hits (E).
 qq_panel <- qq_plot + labs(title = NULL, x = "Theoretical quantiles", y = "Number of FIMO hits")
 supplement_motif_panel <- (hits_by_database + width_by_database) / (hits_by_source + width_by_source) / (qq_panel + plot_spacer()) +
   plot_annotation(tag_levels = "A") & theme(plot.tag = element_text(face = "bold", size = 12))
-ggsave(file.path(stat_dir, "supplementary_figure_motif_characteristics.pdf"), supplement_motif_panel, width = 9, height = 11, useDingbats = FALSE)
-ggsave(file.path(stat_dir, "supplementary_figure_motif_characteristics.png"), supplement_motif_panel, width = 9, height = 11, dpi = 200)
+save_panel(supplement_motif_panel, "SuppFigure3", "", "assembled", 9, 11)
 supplement_motif_panel
 
-# the same panels as separate files, to place them by hand
-panel_dir <- file.path(stat_dir, "supplement_panels"); dir.create(panel_dir, showWarnings = FALSE)
-separate_panels <- list(A_hits_by_database = hits_by_database, B_width_by_database = width_by_database, C_hits_by_source = hits_by_source,
-                        D_width_by_source = width_by_source, E_qq_plot = qq_panel)
-for (panel_name in names(separate_panels)) {
-  ggsave(file.path(panel_dir, paste0("supp_panel_", panel_name, ".pdf")), separate_panels[[panel_name]], width = 4.5, height = 4, useDingbats = FALSE)
-  ggsave(file.path(panel_dir, paste0("supp_panel_", panel_name, ".png")), separate_panels[[panel_name]], width = 4.5, height = 4, dpi = 300)
-}
+# every panel as its own file, SuppFigure3A_hits_by_database ... SuppFigure3E_qq_plot
+save_panel(hits_by_database, "SuppFigure3", "A", "hits_by_database", 4.5, 4)
+save_panel(width_by_database, "SuppFigure3", "B", "width_by_database", 4.5, 4)
+save_panel(hits_by_source, "SuppFigure3", "C", "hits_by_source", 4.5, 4)
+save_panel(width_by_source, "SuppFigure3", "D", "width_by_source", 4.5, 4)
+save_panel(qq_panel, "SuppFigure3", "E", "qq_plot", 4.5, 4)
 ```
 
 ## Hits in repeat elements
@@ -751,7 +747,7 @@ repeat_df$expected_pct <- expected_share * 100
 repeat_df$fold <- (repeat_df$pct_in_repeat / 100) / expected_share
 repeat_df$p_binomial <- mapply(function(k, n) binom.test(k, n, expected_share)$p.value, repeat_df$n_in_repeat, repeat_df$n_hits)
 repeat_df$p_BH <- p.adjust(repeat_df$p_binomial, "BH")
-write.csv(repeat_df, file.path(results_dir, "hits_in_repeats_vs_expected_42.csv"), row.names = FALSE)
+write.csv(repeat_df, file.path(out_hits, "hits_in_repeats_vs_expected_42.csv"), row.names = FALSE)
 
 # the exact test is not informative with about 10^6 hits per motif, so the motifs are also compared with the expected share together
 wilcox.test(repeat_df$pct_in_repeat, mu = expected_share * 100)
@@ -803,7 +799,7 @@ for (i in 1:length(range_files)){
 }
 gc_matched_df <- do.call(rbind, gc_rows)
 gc_matched_df <- repeat_df %>% dplyr::select(motif, type, receptor, database, fold) %>% dplyr::rename(fold_genome = fold) %>% left_join(gc_matched_df, by = "motif")
-write.csv(gc_matched_df, file.path(results_dir, "hits_in_repeats_gc_matched_42.csv"), row.names = FALSE)
+write.csv(gc_matched_df, file.path(out_hits, "hits_in_repeats_gc_matched_42.csv"), row.names = FALSE)
 print(sprintf("Fold against the genome: mean %.2f; fold against the GC-matched expectation: mean %.2f (range %.2f-%.2f)",
               mean(gc_matched_df$fold_genome), mean(gc_matched_df$fold_gc_matched), min(gc_matched_df$fold_gc_matched), max(gc_matched_df$fold_gc_matched)))
 ```

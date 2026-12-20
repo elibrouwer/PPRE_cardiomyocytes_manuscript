@@ -1,4 +1,4 @@
-"""Step 7: every panel of Fig. 3 as its own file, plus one assembled page. Run it after steps 2 and 3.
+"""Step 7: every panel of the atlas figure as its own file, plus one assembled page. Run it after steps 2 and 3.
 
 Every panel is drawn at the size it has on the page, so do not rescale them: text is then equally
 large everywhere. The page is 7.2 inch wide and 8.4 inch high, which leaves room for a caption on A4.
@@ -7,7 +7,7 @@ large everywhere. The page is 7.2 inch wide and 8.4 inch high, which leaves room
       C  cardiomyocyte clusters (3.6 x 2.9)   D  difference per cluster (3.6 x 2.9)
       E  depth (2.4 x 2.5)    F  score (2.4 x 2.5)    G  score without depth (2.4 x 2.5)
 
-It only reads saved results, so it is fast. Output in Results_simple/panels (PDF and PNG).
+It only reads saved results, so it is fast. Output in snRNAseq/results/step7_separate_panels (PDF and PNG).
 """
 import matplotlib
 matplotlib.use("Agg")
@@ -23,15 +23,15 @@ SHORT_NAMES = {"cardiac muscle cell": "cardiomyocyte", "fibroblast of cardiac ti
 RED, BLUE, GREY = "tab:red", "steelblue", "lightgrey"
 STYLE = {"font.size": 7.5, "axes.titlesize": 8.5, "axes.titleweight": "bold", "axes.labelsize": 7.5,
          "xtick.labelsize": 7, "ytick.labelsize": 7, "legend.fontsize": 7, "axes.linewidth": 0.6, "pdf.fonttype": 42}
-OUT = settings.OUT / "panels"
+OUT = settings.OUT / "step7_separate_panels"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------- read what steps 2 and 3 saved
-scores = pd.read_csv(settings.OUT / "atlas_module_scores.csv.gz")
-cm_scores = pd.read_csv(settings.OUT / "cardiomyocyte_scores.csv", index_col=0)
+scores = pd.read_csv(settings.OUT / "step2_atlas_figures" / "atlas_module_scores.csv.gz")
+cm_scores = pd.read_csv(settings.OUT / "step2_atlas_figures" / "cardiomyocyte_scores.csv", index_col=0)
 cm_scores.index = cm_scores.index.astype(str)   # nucleus names can be plain numbers, which pandas reads as integers
-effects = pd.read_csv(settings.OUT / "cluster_effects.csv", dtype={"cluster": str})
-random_max = pd.read_csv(settings.OUT / "random_gene_sets.csv")["largest_effect_percent"].values
+effects = pd.read_csv(settings.OUT / "step3_cluster_tests" / "cluster_effects.csv", dtype={"cluster": str})
+random_max = pd.read_csv(settings.OUT / "step3_cluster_tests" / "random_gene_sets.csv")["largest_effect_percent"].values
 vcm = sc.read_h5ad(settings.CLUSTERED)
 cm_scores = cm_scores.loc[vcm.obs_names]
 
@@ -155,6 +155,6 @@ with plt.rc_context(STYLE):
         sub = fig.add_subfigure(grid[row, start:end])
         draw(sub)
         add_letter(sub, name, height)
-    save(fig, "Figure3_assembled")
+    save(fig, "atlas_figure_assembled")
 
 print("done, see", OUT)

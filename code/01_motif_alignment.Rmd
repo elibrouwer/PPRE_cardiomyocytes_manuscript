@@ -36,7 +36,7 @@ library(grid)
 ```{r set-directory}
 # The motif files are part of this repository (data/motifs), all paths are set in paths.R
 source(here::here("paths.R"))
-output_directory <- file.path(results_dir, "alignment_human42")
+output_directory <- out_alignment      # tables and extra plots; the figure files are written to results/figures/
 meme_export_directory <- file.path(output_directory, "meme_export")
 dir.create(meme_export_directory, recursive = TRUE, showWarnings = FALSE)
 ```
@@ -189,7 +189,7 @@ common columns: 64%, consensus information content 3.1 bits), a run in sheet ord
 and random orders gave 1 to 10 flips (3.9 to 4.3 bits). The motifs are therefore oriented first with the
 half-site rule below and the aligner is run with `revcomp = FALSE`. With this setup and `minimalConsensus = 0`
 the alignment is identical for thresholds 0.3, 0.4 and 0.5 (canvas width 37, 85% of half-sites in the 3 most common
-columns, 5.3 bits) and worse at 0.2 and at 0.6 and above (`alignment_human42/alignment_threshold_test_mc0_vs_mc6.csv`),
+columns, 5.3 bits) and worse at 0.2 and at 0.6 and above (a parameter test that is not repeated in this notebook),
 so 0.5 is kept.
 
 
@@ -242,9 +242,7 @@ grid.newpage()
 grid.draw(motif_stack_plot(aligned_motifs_order, fontsize = 3, yaxis = FALSE, ylab = "", font = "Arial"))
 recorded_alignment_plot <- recordPlot()
 # page size chosen so that the letters have the same size (column pitch and row height) as in the manual stack below
-pdf(file.path(output_directory, "aligned_motifs_human42_threshold0.5_preoriented.pdf"), width = 20.3, height = 34)
-replayPlot(recorded_alignment_plot)
-dev.off()
+save_base_panel(function() replayPlot(recorded_alignment_plot), "SuppFigure2", "A", "unsupervised_alignment", 20.3, 34, dpi = 100)
 ```
 
 ```{r plot-alignment, fig.width=20, fig.height=40}
@@ -296,9 +294,7 @@ dev.control("enable")
 plotMotifLogoStack(rev(stack_pfms), fontsize = 3, yaxis = FALSE, ylab = "", font = "Arial")
 recorded_manual_plot <- recordPlot()
 # saved as its own file (same record/replay approach as the unsupervised stack above)
-pdf(file.path(output_directory, "manual_alignment_human42_stack.pdf"), width = 14, height = 34)
-replayPlot(recorded_manual_plot)
-dev.off()
+save_base_panel(function() replayPlot(recorded_manual_plot), "SuppFigure2", "B", "manual_alignment", 14, 34, dpi = 100)
 ```
 
 ```{r unsupervised-consensus}
@@ -384,7 +380,7 @@ in both panels. Column 1 is the first column of the trimmed canvas.
 # half-sites of the rule-based consensus (columns 2-7 and 9-14 of its 15 columns), moved to the plotted columns
 informative_cols <- which(shared_ic(manual_pfm_padded) > 0.05)
 compact_columns <- max(1, min(informative_cols) - 1):min(ncol(manual_pfm_padded@mat), max(informative_cols) + 1)
-make_consensus_figure <- function(columns, file) {
+make_consensus_figure <- function(columns, save_it) {
   clean_pfm <- function(p, title) {
     m <- p@mat[, columns]; colnames(m) <- seq_along(columns); new("pfm", mat = m, name = title)
   }
@@ -409,14 +405,14 @@ make_consensus_figure <- function(columns, file) {
     })
   }
   draw <- function() grid.arrange(logo_panel(manual_clean, "A", NA), logo_panel(unsupervised_clean, "B", "Position"), ncol = 1)
-  pdf(file.path(output_directory, file), width = 7, height = 4.6)
-  draw()
-  dev.off()
+  save_it(draw)
   draw()
 }
 # compact version (informative columns only) and a version with the full tails of both consensus sequences
-make_consensus_figure(seq_len(ncol(manual_pfm_padded@mat)), "consensus_manual_vs_unsupervised_human42_full_tails.pdf")
-make_consensus_figure(compact_columns, "consensus_manual_vs_unsupervised_human42.pdf")
+make_consensus_figure(seq_len(ncol(manual_pfm_padded@mat)), function(draw) {
+  pdf(file.path(output_directory, "consensus_manual_vs_unsupervised_human42_full_tails.pdf"), width = 7, height = 4.6); draw(); invisible(dev.off())
+})
+make_consensus_figure(compact_columns, function(draw) save_base_panel(draw, "Figure1", "B", "consensus_manual_vs_unsupervised", 7, 4.6))
 ```
 
 # Redundancy of the 42-motif collection
@@ -537,8 +533,7 @@ redundancy_figure <- ggplot() +
   scale_y_reverse(expand = expansion(add = 0.5)) + scale_x_continuous(expand = expansion(add = 0.5), limits = c(-8, n_motifs + 9)) +
   coord_fixed(clip = "off") + theme_void(base_size = 8) +
   theme(legend.position = "inside", legend.position.inside = c(0.80, 0.80), legend.box = "horizontal", legend.title = element_text(size = 7, face = "bold"), legend.text = element_text(size = 6.5))
-ggsave(file.path(output_directory, "motif_redundancy_human42.pdf"), redundancy_figure, width = 7.2, height = 5.6)
-ggsave(file.path(output_directory, "motif_redundancy_human42.png"), redundancy_figure, width = 7.2, height = 5.6, dpi = 300)
+save_panel(redundancy_figure, "SuppFigure1", "", "motif_similarity", 7.2, 5.6)
 ```
 
 # Export MEME files for FIMO

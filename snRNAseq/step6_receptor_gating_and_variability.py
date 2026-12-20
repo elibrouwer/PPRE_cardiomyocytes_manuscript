@@ -36,7 +36,8 @@ N_PLACEBO = int(__import__("os").environ.get("SNRNA_N_PLACEBO", 50))   # placebo
 TOP_FRACTION = 0.10
 DETECT_MIN = int(__import__("os").environ.get("SNRNA_DETECT_MIN", 0))   # detected = more than this many counts (0 on real data; higher only for the fake data)
 MIN_NUCLEI_GATING = int(__import__("os").environ.get("SNRNA_MIN_NUCLEI_GATING", 30))   # per donor and group
-settings.OUT.mkdir(parents=True, exist_ok=True)
+OUT = settings.OUT / "step6_receptor_gating_and_variability"      # every step has its own folder in snRNAseq/results
+OUT.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(settings.SEED)
 
 # ---------------------------------------------------------------- data
@@ -149,11 +150,11 @@ for name, i in ppars.items():
         if len(r) >= 3:
             placebo_rows.append({"receptor": name, "gene": symbols[g], "mean_diff": float(np.mean([x["slope_diff"] for x in r]))})
 placebo = pd.DataFrame(placebo_rows, columns=["receptor", "gene", "mean_diff"])
-placebo.to_csv(settings.OUT / "step6_gating_placebo.csv", index=False)
+placebo.to_csv(OUT / "step6_gating_placebo.csv", index=False)
 per_donor = pd.DataFrame(rows, columns=["group", "donor_id", "slope_pos", "slope_neg", "slope_diff"])
 if per_donor.empty:
     print("WARNING: no donor has enough positive and negative nuclei; part A gives no result (lower SNRNA_MIN_NUCLEI_GATING?)")
-per_donor.to_csv(settings.OUT / "step6_gating_per_donor.csv", index=False)
+per_donor.to_csv(OUT / "step6_gating_per_donor.csv", index=False)
 
 summary = []
 for g, f in per_donor.groupby("group"):
@@ -175,7 +176,7 @@ if len(summary):
     summary["n_placebo"] = [int((placebo["receptor"] == g.split("+")[0].split(">")[0]).sum()) for g in summary["group"]]
     summary["p_placebo"] = [placebo_p(g) for g in summary["group"]]
     summary["p_BH"] = helpers.benjamini_hochberg(summary["p_t"].values)
-summary.to_csv(settings.OUT / "step6_gating_summary.csv", index=False)
+summary.to_csv(OUT / "step6_gating_summary.csv", index=False)
 print(summary.round(4).to_string())
 
 # ---------------------------------------------------------------- B. constitutive vs dynamic switch
@@ -214,7 +215,7 @@ excess = variance - trend
 
 var_table = pd.DataFrame({"ENSEMBL": genes, "SYMBOL": symbols[gene_pos], "PPRE_score": score, "mean_logexpr": mean_x,
                           "variance_within_donor": variance, "excess_variance": excess, "between_state_eta2": eta2})
-var_table.to_csv(settings.OUT / "step6_variability_all_genes.csv", index=False)
+var_table.to_csv(OUT / "step6_variability_all_genes.csv", index=False)
 
 # does the score predict variability at all (adjusted for expression, length, GC)?
 slope_excess = adj_slope(zscore(excess)) / 10
@@ -226,9 +227,9 @@ lo_b, hi_b = np.quantile(top["between_state_eta2"], [1 / 3, 2 / 3])
 top["class"] = "intermediate"
 top.loc[(top["excess_variance"] <= lo_e) & (top["between_state_eta2"] <= lo_b), "class"] = "constitutive"
 top.loc[(top["excess_variance"] >= hi_e) & (top["between_state_eta2"] >= hi_b), "class"] = "dynamic_switch"
-top.sort_values("between_state_eta2", ascending=False).to_csv(settings.OUT / "step6_highPPRE_constitutive_vs_dynamic.csv", index=False)
+top.sort_values("between_state_eta2", ascending=False).to_csv(OUT / "step6_highPPRE_constitutive_vs_dynamic.csv", index=False)
 shortlist = top[top["class"] == "dynamic_switch"].sort_values("between_state_eta2", ascending=False).head(50)
-shortlist.to_csv(settings.OUT / "step6_MERSCOPE_dynamic_shortlist_top50.csv", index=False)
+shortlist.to_csv(OUT / "step6_MERSCOPE_dynamic_shortlist_top50.csv", index=False)
 
 # ---------------------------------------------------------------- numbers for the text
 numbers = {"Receptor gating (A)": {"nuclei PPAR-/RXR-": int(neg.sum()),
@@ -242,5 +243,5 @@ numbers["Variability (B)"] = {"genes in the high-PPRE set": len(top), "class cou
                               "adjusted slope of excess variance on the score (per SD of the variance)": f"{slope_excess:.4f} per percentile point",
                               "adjusted slope of between-state share on the score": f"{slope_eta:.4f} per percentile point",
                               "shortlist": ", ".join(shortlist["SYMBOL"].tolist())}
-helpers.write_numbers(settings.OUT / "numbers_step6.md", "Step 6: receptor gating and constitutive vs dynamic genes", numbers)
+helpers.write_numbers(OUT / "numbers_step6.md", "Step 6: receptor gating and constitutive vs dynamic genes", numbers)
 print("done")

@@ -14,22 +14,44 @@ Everything that is run on MyDRE is in this folder. Open `run_snrna_analysis.ipyn
 | 7 | `step7_separate_panels.py` | separate Figure panels |
 | 8 | `step8_receptor_positive_genes.py` | high-PPRE genes in receptor-positive and -negative nuclei |
 
-Output goes to `snRNAseq/results/`. `make_fake_data.py` makes a small fake atlas to test that the code runs (`python make_fake_data.py fake_data`, see its header).
-The two large output tables (`cardiomyocyte_scores.csv`, `atlas_module_scores.csv.gz`) are not on GitHub (Zenodo, DOI will be added). After running step 2 they are in
-`snRNAseq/results/`; step 7 of the R pipeline (`code/07_figures_and_numbers.Rmd`) reads them from `data_external/figures_4_5/`, so copy them there.
+Output goes to `snRNAseq/results/`, one folder per step (the name of the folder is the name of the python file):
+
+| Folder | Content |
+|---|---|
+| `step2_atlas_figures/` | module scores per cell type (`atlas_module_scores.csv.gz`, `cardiomyocyte_scores.csv`, `module_score_median_per_celltype.csv`), cell-type shares, depth figure, `numbers_step2.md` |
+| `step3_cluster_tests/` | cluster effects, mixed model, per-gene test, random gene sets, re-clustering, `numbers_step3.md` |
+| `step4_gene_level_tests/` | `gene_level_slopes.csv`, `numbers_step4.md` |
+| `step5_celltype_checks/` | the three adipocyte checks, `numbers_step5.md` |
+| `step6_receptor_gating_and_variability/` | gating tables, constitutive and state-variable genes (`step6_*.csv`), `numbers_step6.md` |
+| `step7_separate_panels/` | every panel of the atlas figure as its own file, and `atlas_figure_assembled` |
+| `step8_receptor_positive_genes/` | `step8_positive_vs_negative.csv`, `step8_continuum.csv`, `F_receptor_genes`, `numbers_step8.md` |
+
+The figures of the manuscript (Figures 4 and 5 and the supplementary figures on the cardiomyocyte states) are drawn in R from these tables by `code/07_figures_and_numbers.Rmd`.
+`make_fake_data.py` makes a small fake atlas to test that the code runs (`python make_fake_data.py fake_data`, see its header; start the steps with the environment variable `SNRNA_DIR` set to that folder).
+
+## Running on MyDRE
+
+1. `git pull` in the repository folder. This brings the score table and the gene list (`results/04_ppre_score/`) and the site counts of the control scores (`data/controls/random_motif42_gene_counts.csv.gz`).
+2. The atlas file `ACM_DCM_snRNAseq.h5ad` is found in `data_external/` or in the folder `Section2_snRNAseq` next to the repository folder (`settings.py` tries both; another place can be set with the environment variable `SNRNA_ATLAS`).
+3. Open `run_snrna_analysis.ipynb` and run the cells from top to bottom. Nothing else has to be changed: all results are written to `snRNAseq/results/<step>/`; commit and push them to bring them back to the other computer.
 
 ## Input files
 
 | File | Content |
 |---|---|
-| `results/PPRE_gene_scores_sitecount.csv` | PPRE score per gene: sites per promoter (`n_sites`), promoter length and GC, `length_bin`, `gc_tertile`, `PPRE_score_percentile`, 95% interval; made by `code/04_ppre_score_and_gene_lists.Rmd` |
-| `results/PPRE_sitecount_ranked.bed` | candidate genes (protein coding, expressed in cardiomyocytes), ranked by the score; ties keep the file order; made by the same file |
-| `data_external/figures_4_5/random_motif42_gene_counts.csv.gz` | sites per gene for the 500 control scores (made with `code/random_motif_null/`) |
-| `data_external/ACM_DCM_snRNAseq.h5ad` | the atlas of ACM/DCM hearts from the CELLxGENE data portal, not in this repository (another place can be given with the environment variable `SNRNA_ATLAS`) |
+| `results/04_ppre_score/PPRE_gene_scores_sitecount.csv` | PPRE score per gene: sites per promoter (`n_sites`), promoter length and GC, `length_bin`, `gc_tertile`, `PPRE_score_percentile`, 95% interval; made by `code/04_ppre_score_and_gene_lists.Rmd` |
+| `results/04_ppre_score/PPRE_sitecount_ranked.bed` | candidate genes (protein coding, expressed in cardiomyocytes), ranked by the score; ties keep the file order; made by the same file |
+| `data/controls/random_motif42_gene_counts.csv.gz` | sites per gene for the 500 control scores (made with `code/random_motif_null/`) |
+| `ACM_DCM_snRNAseq.h5ad` | the atlas of ACM/DCM hearts from the CELLxGENE data portal, not in this repository (see above) |
 
 ## The score
 
 Number of PPRE sites per gene promoter (42 human PPAR/RXR motifs, FIMO p < 1e-4, -3000 to +1000 bp of a TSS, hits within 10 bp merged into one site),
 as a percentile among genes of similar promoter: 100 groups by promoter length x 3 groups by GC content.
 
-Known limitation: `random_motif42_gene_counts.csv.gz` was counted on the earlier (Ensembl) promoter windows, the score on the UCSC windows of the R pipeline.
+## Status
+
+* This analysis runs on MyDRE, where the atlas file is. It is not run by the R steps and it was not re-run for the layout of this repository (only the code was tested on fake data).
+  The tables in `results/` come from the MyDRE run of 17-19 December 2026.
+* That run used the control counts (`random_motif42_gene_counts.csv.gz`) of the earlier (Ensembl) promoter windows. The file in `code/random_motif_null/` is now counted on the UCSC windows of the score, like
+  the score itself. Step 4 (gene-level slopes against the 500 control scores) and the numbers that depend on it have to be run again on MyDRE with the new file.

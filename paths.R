@@ -26,12 +26,57 @@ rmsk_file       <- get_path("PPRE_RMSK", file.path(external_dir, "rmsk_hg38.bed"
 
 evaluation_dir  <- get_path("PPRE_EVALUATION_DIR", file.path(external_dir, "evaluation"))                  # downloads for `05_score_evaluation.Rmd` and `06_motif_controls.Rmd` (GEO, ChIP-Atlas), downloaded by the notebooks if missing
 controls_dir    <- get_path("PPRE_CONTROLS_DIR", file.path(external_dir, "controls"))                      # promoter sequences and control motifs for `06_motif_controls.Rmd`
+window_scan_dir <- get_path("PPRE_WINDOW_SCAN_DIR", file.path(external_dir, "promoter_window_scans"))      # promoter windows (BED, FASTA) and FIMO scans of the shuffled and random motifs, see `code/promoter_window_scans/`
 literature_table <- here("data", "tables", "literature_PPRE_human_prioritised.csv")                          # published PPRE sites (Supplementary Table)
 
 # ---- outputs
+# results/ is organised by what a file is:
+#   results/figures/<Figure>/   every panel of a figure as its own file (Figure1B_<title>.pdf and .png) and, where the panels were
+#                               combined, Figure<N>_assembled
+#   results/tables/             the supplementary tables of the manuscript
+#   results/<step>/             everything else a step writes (tables, lists, extra plots); one folder per notebook
+# results/README.md lists every file.
 results_dir     <- get_path("PPRE_RESULTS_DIR", here("results"))
-chipseeker_dir  <- get_path("PPRE_CHIPSEEKER_DIR", file.path(results_dir, "ChIPseeker_output"))   # promoter annotation per motif, written by `03_motif_hits.Rmd`
-for (d in c(results_dir, chipseeker_dir, evaluation_dir, controls_dir)) dir.create(d, showWarnings = FALSE, recursive = TRUE)
+figures_dir     <- file.path(results_dir, "figures")
+tables_dir      <- file.path(results_dir, "tables")
+out_alignment   <- file.path(results_dir, "01_motif_alignment")
+out_hits        <- file.path(results_dir, "03_motif_hits")
+out_score       <- file.path(results_dir, "04_ppre_score")
+out_evaluation  <- file.path(results_dir, "05_score_evaluation")
+out_controls    <- file.path(results_dir, "06_motif_controls")
+out_step7       <- file.path(results_dir, "07_figures_and_numbers")
+chipseeker_dir  <- get_path("PPRE_CHIPSEEKER_DIR", file.path(out_hits, "ChIPseeker_output"))   # promoter annotation per motif, written by `03_motif_hits.Rmd`
+for (d in c(figures_dir, tables_dir, out_alignment, out_hits, out_score, out_evaluation, out_controls, out_step7,
+            chipseeker_dir, evaluation_dir, controls_dir, window_scan_dir)) dir.create(d, showWarnings = FALSE, recursive = TRUE)
+
+# File name of a panel: results/figures/<figure>/<figure><letter>_<title> (without extension). A panel is called <figure><letter>_<title>,
+# for example Figure1E_hits_vs_motif_width. A figure that is saved as one picture has no letter: Figure4_assembled.
+# The figure names ("Figure1", "SuppFigure3", ...) are written in the save_panel() calls of the notebooks; the list is in results/README.md.
+panel_file <- function(figure, letter, title) {
+  folder <- file.path(figures_dir, figure)
+  dir.create(folder, showWarnings = FALSE, recursive = TRUE)
+  # Figure1B_<title>; for a figure without number (SuppFigure_cPPRE_RGs) the letter is set off: SuppFigure_cPPRE_RGs_B_<title>
+  name <- if (letter == "") paste0(figure, "_", title) else if (grepl("[0-9]$", figure)) paste0(figure, letter, "_", title) else paste0(figure, "_", letter, "_", title)
+  file.path(folder, name)
+}
+
+# Saves a ggplot as pdf and png, for example save_panel(p, "Figure1", "E", "hits_vs_motif_width", 2.0, 1.85)
+save_panel <- function(plot, figure, letter, title, width, height, units = "in", dpi = 300) {
+  file <- panel_file(figure, letter, title)
+  pdf_device <- if (capabilities("cairo")) grDevices::cairo_pdf else grDevices::pdf
+  ggplot2::ggsave(paste0(file, ".pdf"), plot, device = pdf_device, width = width, height = height, units = units)
+  ggplot2::ggsave(paste0(file, ".png"), plot, device = "png", width = width, height = height, units = units, dpi = dpi)
+  invisible(file)
+}
+
+# The same for a plot that is drawn with base graphics or grid: draw is a function without arguments that draws the plot
+save_base_panel <- function(draw, figure, letter, title, width, height, dpi = 300) {
+  file <- panel_file(figure, letter, title)
+  pdf(paste0(file, ".pdf"), width = width, height = height); draw(); invisible(dev.off())
+  png(paste0(file, ".png"), width = width, height = height, units = "in", res = dpi, type = if (capabilities("cairo")) "cairo" else getOption("bitmapType"))   # the Windows png device needs about 15 minutes for a logo stack
+  draw(); invisible(dev.off())
+  invisible(file)
+}
 
 # ---- settings shared by the notebooks
 fimo_thresh      <- 1e-4     # threshold of the FIMO scan (all hits are kept)

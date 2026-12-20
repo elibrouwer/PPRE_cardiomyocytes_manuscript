@@ -18,7 +18,8 @@ from scipy import stats
 import helpers
 import settings
 
-settings.OUT.mkdir(parents=True, exist_ok=True)
+OUT = settings.OUT / "step2_atlas_figures"      # every step has its own folder in snRNAseq/results
+OUT.mkdir(parents=True, exist_ok=True)
 all_genes, top_genes = helpers.read_gene_lists()
 numbers = {}
 
@@ -38,7 +39,7 @@ def boxplot(values, groups, title, filename, order):
     ax.set_ylabel("module score")
     ax.set_title(title)
     fig.tight_layout()
-    fig.savefig(settings.OUT / filename)
+    fig.savefig(OUT / filename)
     plt.close(fig)
 
 
@@ -51,7 +52,7 @@ position = {g: i for i, g in enumerate(gene_ids)}
 
 # Fig. 3A: how many of the nuclei in each donor are cardiomyocytes
 share = pd.crosstab(obs["donor_id"], obs["cell_type"], normalize="index") * 100
-share.to_csv(settings.OUT / "celltype_share_per_donor.csv")
+share.to_csv(OUT / "celltype_share_per_donor.csv")
 cm_share = share[settings.CM_LABEL]
 numbers["cardiomyocyte share per donor (%)"] = {
     "mean": round(cm_share.mean(), 1), "SD": round(cm_share.std(), 1),
@@ -83,7 +84,7 @@ for ax, disease in zip(np.atleast_1d(axes), diseases):
 handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
 fig.legend(handles, labels, loc="lower center", ncol=5, fontsize=8, frameon=False)
 fig.tight_layout(rect=(0, 0.08, 1, 1))
-fig.savefig(settings.OUT / "F_celltype_share.pdf")
+fig.savefig(OUT / "F_celltype_share.pdf")
 plt.close(fig)
 
 # Fig. 3C and 3D: module scores per cell type (same order in both figures: high to low median of the top list)
@@ -100,10 +101,10 @@ medians = pd.DataFrame({"control_genes": control_score, "top_list": top_score}).
 cell_type_order = list(medians.sort_values("top_list", ascending=False).index)
 boxplot(control_score, obs["cell_type"].values, "Control genes (ACADVL, HADHA, HADHB, CPT1B)", "F_module_control_genes.pdf", cell_type_order)
 boxplot(top_score, obs["cell_type"].values, f"Top {len(top_genes):,} candidate genes ({len(top_in_atlas):,} present in the atlas)", "F_module_top_list.pdf", cell_type_order)
-medians.to_csv(settings.OUT / "module_score_median_per_celltype.csv")
+medians.to_csv(OUT / "module_score_median_per_celltype.csv")
 # the scores per nucleus, so that step 6 can draw the combined figure without reading the atlas again
 pd.DataFrame({"cell_type": obs["cell_type"].values, "control_score": control_score, "top_score": top_score}).to_csv(
-    settings.OUT / "atlas_module_scores.csv.gz", index=False)
+    OUT / "atlas_module_scores.csv.gz", index=False)
 atlas.file.close()
 
 # ---------------------------------------------------------------- cardiomyocytes only
@@ -132,7 +133,7 @@ vcm.obs["score_corrected"] = residual
 numbers["depth"] = {"R2 of score on log(n_counts)": round(r_squared, 3)}
 
 vcm.obs["log_n_counts"] = log_depth
-vcm.obs[["log_n_counts", "score_raw", "score_corrected"]].to_csv(settings.OUT / "cardiomyocyte_scores.csv")   # for step 6
+vcm.obs[["log_n_counts", "score_raw", "score_corrected"]].to_csv(OUT / "cardiomyocyte_scores.csv")   # for step 6
 # plot a random 50,000 nuclei (not all 311,000): the figure is much lighter and looks the same.
 # colour scales run from the 1st to the 99th percentile so that a few extreme nuclei do not wash out the picture
 rng_plot = np.random.default_rng(settings.SEED)
@@ -146,8 +147,8 @@ with plt.rc_context({"font.size": 13, "axes.titlesize": 14}):        # large tex
         sc.pl.umap(shown, color=column, ax=ax, show=False, title=title, size=4, vmin="p1", vmax="p99", frameon=False, colorbar_loc="bottom")
         ax.title.set_fontsize(14)
     fig.tight_layout()
-fig.savefig(settings.OUT / "F_depth.pdf", dpi=150)
-fig.savefig(settings.OUT / "F_depth.png", dpi=200)
+fig.savefig(OUT / "F_depth.pdf", dpi=150)
+fig.savefig(OUT / "F_depth.png", dpi=200)
 plt.close(fig)
 
 # do genes that should not depend on depth also go up with it?
@@ -158,5 +159,5 @@ for symbol in ["TNNI3", "ACTB"]:
         rho, p = stats.spearmanr(vcm.obs["n_counts"].values, gene_counts)
         numbers["depth"][f"Spearman rho of {symbol} with n_counts"] = f"{rho:.2f} (p = {p:.1e})"
 
-helpers.write_numbers(settings.OUT / "numbers_step2.md", "Atlas figures", numbers)
-print("done, see", settings.OUT)
+helpers.write_numbers(OUT / "numbers_step2.md", "Atlas figures", numbers)
+print("done, see", OUT)

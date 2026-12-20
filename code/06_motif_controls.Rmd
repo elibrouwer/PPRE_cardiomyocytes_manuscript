@@ -39,7 +39,7 @@ All motifs (real and control) are scanned with FIMO over the promoter windows of
 ## Data Input
 
 ```{r p08-load-data}
-promoter_windows <- readRDS(file.path(results_dir, "promoter_windows_by_gene.rds"))   # written by 04_ppre_score_and_gene_lists.Rmd
+promoter_windows <- readRDS(file.path(out_score, "promoter_windows_by_gene.rds"))   # written by 04_ppre_score_and_gene_lists.Rmd
 motifs <- read_meme(file.path(motif_dir, "PPAR_RXR_human_only_combined.meme"))         # the 42 motifs
 print(paste0("Motifs: ", length(motifs)))
 dir.create(file.path(controls_dir, "memes"), showWarnings = FALSE, recursive = TRUE)
@@ -159,7 +159,7 @@ If the real motifs have a higher AUC than their controls, the signal is specific
 ## Data Input
 
 ```{r p10-load-data}
-peak_sets <- readRDS(file.path(results_dir, "chip_atlas_peak_sets.rds"))        # written by 05_score_evaluation.Rmd
+peak_sets <- readRDS(file.path(out_evaluation, "chip_atlas_peak_sets.rds"))        # written by 05_score_evaluation.Rmd
 peak_sets <- peak_sets[sapply(peak_sets, length) >= 1000]                       # the six sets that are used there
 print(sapply(peak_sets, length))
 
@@ -239,7 +239,7 @@ for (set_name in set_names){
   rm(hits, hit_points); gc(verbose = FALSE)
 }
 auc_table <- do.call(rbind, auc_rows)
-write.csv(auc_table, file.path(results_dir, "specificity_auc_per_motif_and_chip_set.csv"), row.names = FALSE)
+write.csv(auc_table, file.path(out_controls, "specificity_auc_per_motif_and_chip_set.csv"), row.names = FALSE)
 ```
 
 ## Real motifs against controls
@@ -256,7 +256,7 @@ per_motif <- auc_table %>%
   summarise(auc = mean(auc, na.rm = TRUE), .groups = "drop") %>%
   tidyr::pivot_wider(names_from = kind, values_from = auc) %>%
   filter(!is.na(real))
-write.csv(per_motif, file.path(results_dir, "specificity_auc_per_motif.csv"), row.names = FALSE)
+write.csv(per_motif, file.path(out_controls, "specificity_auc_per_motif.csv"), row.names = FALSE)
 
 compare <- function(control){
   keep <- !is.na(per_motif[[control]])
@@ -265,7 +265,7 @@ compare <- function(control){
              share_real_higher = mean(per_motif$real[keep] > per_motif[[control]][keep]), p_value = test$p.value)
 }
 specificity_table <- rbind(compare("permuted"), compare("reversed"))
-write.csv(specificity_table, file.path(results_dir, "specificity_summary.csv"), row.names = FALSE)
+write.csv(specificity_table, file.path(out_controls, "specificity_summary.csv"), row.names = FALSE)
 print(specificity_table, digits = 3)
 ```
 
@@ -278,6 +278,6 @@ figure <- ggplot(plot_data, aes(`motif set`, AUC)) +
   geom_jitter(width = 0.1, size = 1.5, alpha = 0.6) +
   labs(x = NULL, y = "AUC, hit in ChIP-seq peak (within GC bands)") +
   theme_classic()
-ggsave(file.path(results_dir, "specificity_auc_real_vs_controls.pdf"), figure, width = 4, height = 4)
+ggsave(file.path(out_controls, "specificity_auc_real_vs_controls.pdf"), figure, width = 4, height = 4)
 print(figure)
 ```

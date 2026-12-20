@@ -191,11 +191,11 @@ print(paste0("Median width of the 95% interval: ", round(median(gene_table$pct_h
 score_table <- gene_table %>%
   dplyr::select(ENTREZID, ENSEMBL, SYMBOL, n_sites, promoter_length, promoter_gc, n_tss, length_bin, gc_tertile, PPRE_score_percentile, pct_lo, pct_hi) %>%
   arrange(desc(PPRE_score_percentile), desc(n_sites))
-write.csv(score_table, file.path(results_dir, "PPRE_gene_scores_sitecount.csv"), row.names = FALSE)
+write.csv(score_table, file.path(out_score, "PPRE_gene_scores_sitecount.csv"), row.names = FALSE)
 print(head(score_table, 10))
 
 # the promoter windows of every gene (union of the windows of its transcripts) are used again for the evaluation of the score
-saveRDS(promoter_by_gene[gene_table$ENTREZID], file.path(results_dir, "promoter_windows_by_gene.rds"))
+saveRDS(promoter_by_gene[gene_table$ENTREZID], file.path(out_score, "promoter_windows_by_gene.rds"))
 ```
 
 ## Score against promoter size
@@ -213,7 +213,7 @@ print(size_check)
 size_plot <- ggplot(gene_table, aes(promoter_length, n_sites)) + geom_point(alpha = 0.15, size = 0.6, colour = "#4A90E2") + scale_x_log10() + theme_bw() +
   labs(x = "Promoter length (bp)", y = "PPRE sites per promoter") + theme(panel.grid = element_blank())
 size_plot
-ggsave(file.path(results_dir, "PPRE_sites_vs_promoter_length_all_genes.pdf"), size_plot, width = 5, height = 4)
+ggsave(file.path(out_score, "PPRE_sites_vs_promoter_length_all_genes.pdf"), size_plot, width = 5, height = 4)
 ```
 
 # Gene lists, overlap with GTEx cardiomyocyte genes and over-representation analysis
@@ -235,7 +235,7 @@ the genes (cPPRE-RGs list) and to run an over-representation analysis (ORA) of t
 gtex_non_zero_file   <- file.path(gtex_dir, "GTEx_non_zeros_ensembl.csv")          # genes with expression > 0 in cardiomyocytes
 gtex_protein_coding  <- file.path(gtex_dir, "GTEx_non_zeros_prt_coding.csv")       # the same list, protein-coding genes only
 gtex_8_genes_file    <- file.path(gtex_dir, "GTEx_8_genes.csv")                    # all genes of the GTEx atlas (8 tissues)
-score_file           <- file.path(results_dir, "PPRE_gene_scores_sitecount.csv")   # written by 04_ppre_score_and_gene_lists.Rmd
+score_file           <- file.path(out_score, "PPRE_gene_scores_sitecount.csv")   # written by 04_ppre_score_and_gene_lists.Rmd
 ```
 
 ## Expression Overlap with GTEx Cardiomyocyte Genes
@@ -271,7 +271,7 @@ overlapping_genes <- chip_all %>%
   add_count(transcriptId, name = "n_motifs") %>%
   distinct(ENSEMBL, .keep_all = TRUE) %>%
   dplyr::arrange(desc(n_motifs))
-write.csv(overlapping_genes, file.path(results_dir, "PPRE_genes_protein_coding_42.csv"), row.names = FALSE)
+write.csv(overlapping_genes, file.path(out_score, "PPRE_genes_protein_coding_42.csv"), row.names = FALSE)
 print(paste0("Promoter hits: ", format(nrow(chip_all), big.mark = ","), ", protein-coding genes with a promoter PPRE: ", nrow(overlapping_genes)))
 ```
 
@@ -281,7 +281,7 @@ GTEX_snRNA_cardiomyocyte_nonzero <- read.csv(gtex_non_zero_file)
 motif_hits_cardiomyocytes_nonzero <- GTEX_snRNA_cardiomyocyte_nonzero %>%
   left_join(overlapping_genes, by = c("ensembl_gene_id" = "ENSEMBL"), keep = TRUE) %>%
   drop_na(c(ensembl_gene_id, ENSEMBL))
-write.csv(motif_hits_cardiomyocytes_nonzero, file.path(results_dir, "Motifs_GTEX_cm_expressed_42.csv"), row.names = FALSE)
+write.csv(motif_hits_cardiomyocytes_nonzero, file.path(out_score, "Motifs_GTEX_cm_expressed_42.csv"), row.names = FALSE)
 print(paste0("Genes expressed in cardiomyocytes (GTEx list): ", length(unique(GTEX_snRNA_cardiomyocyte_nonzero$ensembl_gene_id)),
              ", of which with a promoter PPRE: ", nrow(motif_hits_cardiomyocytes_nonzero)))
 ```
@@ -305,7 +305,7 @@ venn_diagram <- ggvenn(
 )
 venn_diagram
 
-pdf(file.path(results_dir, "venn_diagram_42.pdf"), width = 8.27 / 2, height = 11.69 / 4)
+pdf(file.path(out_score, "venn_diagram_42.pdf"), width = 8.27 / 2, height = 11.69 / 4)
 print(venn_diagram)
 dev.off()
 ```
@@ -324,11 +324,11 @@ ranked_scores_all <- score_table %>% arrange(desc(PPRE_score_percentile), desc(n
 ranked_scores_cm <- ranked_scores_all %>% filter(ENSEMBL %in% protein_coding_expressed[[id_column]])
 # a few Ensembl IDs belong to two Entrez genes (e.g. CYB5R4 and the read-through RIPPLY2-CYB5R4): keep the best-ranked row, so every gene occurs once
 ranked_scores_cm <- ranked_scores_cm %>% distinct(ENSEMBL, .keep_all = TRUE)
-write.csv(ranked_scores_cm, file.path(results_dir, "PPRE_score_sitecount_CM_expressed_protein_coding.csv"), row.names = FALSE)
+write.csv(ranked_scores_cm, file.path(out_score, "PPRE_score_sitecount_CM_expressed_protein_coding.csv"), row.names = FALSE)
 
 # the ranked list that is used for the snRNA-seq analysis (Objective2_snRNAseq)
 write.table(data.frame(ensembl_genes = ranked_scores_cm$ENSEMBL, symbol = ranked_scores_cm$SYMBOL, score = ranked_scores_cm$PPRE_score_percentile),
-            file.path(results_dir, "PPRE_sitecount_ranked.bed"), sep = "\t", quote = FALSE, row.names = FALSE)
+            file.path(out_score, "PPRE_sitecount_ranked.bed"), sep = "\t", quote = FALSE, row.names = FALSE)
 print(paste0("cPPRE-RGs list: ", nrow(ranked_scores_cm), " protein-coding genes expressed in cardiomyocytes"))
 ```
 
@@ -350,7 +350,7 @@ sites_histogram <- ggplot(score_table, aes(n_sites)) + geom_histogram(binwidth =
   scale_colour_manual(values = gene_colours) + coord_cartesian(xlim = c(0, 80)) +
   labs(x = "PPRE sites per promoter (n)", y = "Genes (n)") + theme_classic() + theme(legend.title = element_blank(), legend.position = "bottom")
 sites_histogram
-ggsave(file.path(results_dir, "PPRE_sites_per_promoter_histogram.pdf"), sites_histogram, width = 6, height = 4)
+ggsave(file.path(out_score, "PPRE_sites_per_promoter_histogram.pdf"), sites_histogram, width = 6, height = 4)
 
 # Percentile of the reference genes
 reference_ordered <- reference_genes[order(reference_genes$PPRE_score_percentile), ]
@@ -359,7 +359,7 @@ reference_plot <- ggplot(reference_ordered, aes(PPRE_score_percentile, SYMBOL, c
   geom_point(size = 3) + scale_colour_manual(values = gene_colours) + scale_x_continuous(limits = c(0, 100)) +
   labs(x = "PPRE score (percentile within promoter length x GC group)", y = NULL) + theme_classic() + theme(legend.title = element_blank(), legend.position = "bottom")
 reference_plot
-ggsave(file.path(results_dir, "PPRE_score_reference_genes.pdf"), reference_plot, width = 5, height = 4)
+ggsave(file.path(out_score, "PPRE_score_reference_genes.pdf"), reference_plot, width = 5, height = 4)
 ```
 
 ```{r p05-sites-vs-promoter-length}
@@ -372,7 +372,7 @@ sites_plot <- ggplot(score_table, aes(promoter_length / 1000, n_sites + 1)) + ge
   labs(x = "Promoter length (kb, log scale)", y = "PPRE sites per promoter + 1 (log scale)") + theme_classic() +
   theme(legend.title = element_blank(), legend.position = "bottom")
 sites_plot
-ggsave(file.path(results_dir, "sites_vs_promoter_length.pdf"), sites_plot, width = 6, height = 4)
+ggsave(file.path(out_score, "sites_vs_promoter_length.pdf"), sites_plot, width = 6, height = 4)
 print(paste0("Spearman correlation of the number of sites with the promoter length: ", round(cor(score_table$n_sites, score_table$promoter_length, method = "spearman"), 2)))
 ```
 
@@ -390,10 +390,10 @@ run_ora <- function(ranked_genes, tag, use_universe = TRUE){
                          OrgDb = org.Hs.eg.db, ont = "BP", pAdjustMethod = "BH", pvalueCutoff = 0.05, qvalueCutoff = 0.2,
                          minGSSize = 10, readable = TRUE)
   ora_df <- as.data.frame(ora_result)
-  write.csv(ora_df, file.path(results_dir, paste0("ORA_GOBP_", tag, ".csv")), row.names = FALSE)
+  write.csv(ora_df, file.path(out_score, paste0("ORA_GOBP_", tag, ".csv")), row.names = FALSE)
   print(paste0("ORA ", tag, ": ", nrow(ora_df), " significant GO BP terms; top: ", paste(head(ora_df$Description, 5), collapse = "; ")))
   if (nrow(ora_df) > 0){
-    pdf(file.path(results_dir, paste0("ORA_dotplot_", tag, ".pdf")), width = 8, height = 7)
+    pdf(file.path(out_score, paste0("ORA_dotplot_", tag, ".pdf")), width = 8, height = 7)
     print(dotplot(ora_result, showCategory = 20))
     dev.off()
   }
@@ -405,15 +405,14 @@ run_ora(ranked_scores_cm, "CM_expressed_universe_CM")
 run_ora(ranked_scores_all, "all_genes_scored_universe_scored")
 ```
 
-## Figure 3 and Supplementary Figure 3 (cPPRE-RGs list)
+## Figure 2 and the supplementary figure on the cPPRE-RGs list
 
-Main Fig. 3: **A** overlap of the promoter-PPRE genes with the GTEx cardiomyocyte-expressed genes, **B** PPRE sites per promoter with the five reference genes, **C** percentile of the reference genes in the PPRE score.
-Supplementary Fig. 3: **A** PPRE sites vs promoter length, **B** share of FIMO hits inside repeat elements per motif, **C** ORA of the top 5,000 CM-expressed genes (genome-wide background; results with the CM-expressed background and GSEA are in Supplementary Table S5).
+Main Fig. 2: **A** overlap of the promoter-PPRE genes with the GTEx cardiomyocyte-expressed genes, **B** PPRE sites per promoter with the five reference genes, **C** percentile of the reference genes in the PPRE score.
+Supplementary figure (`SuppFigure_cPPRE_RGs`): **A** PPRE sites vs promoter length, **B** ORA of the top 5,000 CM-expressed genes (genome-wide background; results with the CM-expressed background and GSEA are in Supplementary Table S5), **C** share of FIMO hits inside repeat elements per motif.
 
-```{r p05-figure3}
+```{r p05-figure2}
 library(patchwork)
-out <- file.path(results_dir, "Figure3"); dir.create(out, showWarnings = FALSE, recursive = TRUE)
-score_file <- file.path(results_dir, "PPRE_gene_scores_sitecount.csv")
+score_file <- file.path(out_score, "PPRE_gene_scores_sitecount.csv")
 s    <- read.csv(score_file, stringsAsFactors = FALSE)
 known <- c("CPT1A", "CPT1B", "HADHA", "HADHB", "ACADVL"); recep <- c("PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG")
 s$grp <- ifelse(s$SYMBOL %in% known, "Known PPRE-responsive", ifelse(s$SYMBOL %in% recep, "PPAR / RXR gene", "other"))
@@ -421,8 +420,8 @@ cols  <- c("Known PPRE-responsive" = "#D96C6C", "PPAR / RXR gene" = "#4F86D9")
 ref   <- s[s$grp != "other", ]
 th    <- theme_classic(base_size = 9) + theme(legend.title = element_blank(), legend.position = "bottom")
 
-# ---- Fig. 3A: overlap of promoter-PPRE genes and CM-expressed protein-coding genes
-prom <- read.csv(file.path(results_dir, "PPRE_genes_protein_coding_42.csv"))
+# ---- Fig. 2A: overlap of promoter-PPRE genes and CM-expressed protein-coding genes
+prom <- read.csv(file.path(out_score, "PPRE_genes_protein_coding_42.csv"))
 cm   <- read.csv(file.path(gtex_dir, "GTEx_non_zeros_ensembl.csv"))   # same list as used for Table S4 (pipeline42_part2.R)
 vl   <- list("Promoter
 PPRE genes" = unique(prom$ENSEMBL), "GTEx CM-
@@ -430,7 +429,7 @@ expressed genes" = unique(cm$ensembl_gene_id))
 p3a  <- ggvenn(vl, show_percentage = FALSE, fill_color = c("#9ecae1", "#fcbba1"), stroke_size = 0.6, set_name_size = 2.8, text_size = 3)
 n_both <- length(intersect(vl[[1]], vl[[2]])); cat("promoter PPRE genes:", length(vl[[1]]), "| intersection with CM-expressed:", n_both, "\n")
 
-# ---- Fig. 3B: PPRE sites per promoter (fixed -3 kb/+1 kb window) with reference genes
+# ---- Fig. 2B: PPRE sites per promoter (fixed -3 kb/+1 kb window) with reference genes
 bw <- 5; mx <- max(table(cut(s$n_sites, seq(0, max(s$n_sites) + bw, bw), right = FALSE)))      # height of the tallest bar
 ref <- ref[order(ref$n_sites), ]; ref$ly <- mx * (1.15 + 0.12 * (seq_len(nrow(ref)) %% 4))        # staggered label heights so the labels do not overlap
 p3b <- ggplot(s, aes(n_sites)) + geom_histogram(binwidth = bw, fill = "grey80", colour = "white") +
@@ -438,30 +437,30 @@ p3b <- ggplot(s, aes(n_sites)) + geom_histogram(binwidth = bw, fill = "grey80", 
   geom_label(data = ref, aes(x = n_sites, y = ly, label = SYMBOL, colour = grp), size = 2.4, fill = "white", label.size = 0, label.padding = unit(0.08, "lines"), show.legend = FALSE) +
   scale_colour_manual(values = cols) + coord_cartesian(xlim = c(0, 220), ylim = c(0, mx * 1.75)) + labs(x = "PPRE sites per promoter (n)", y = "Genes (n)") + th
 
-# ---- Fig. 3C: percentile of the reference genes
+# ---- Fig. 2C: percentile of the reference genes
 r2 <- s[s$grp != "other", ]; r2 <- r2[order(r2$PPRE_score_percentile), ]; r2$SYMBOL <- factor(r2$SYMBOL, levels = r2$SYMBOL)
 p3c <- ggplot(r2, aes(PPRE_score_percentile, SYMBOL, colour = grp)) + geom_vline(xintercept = 50, linetype = "dashed", colour = "grey50") + geom_point(size = 2.5) +
   scale_colour_manual(values = cols) + scale_x_continuous(limits = c(0, 100)) + labs(x = "PPRE score (percentile within promoter length x GC group)", y = NULL) + th
 fig3 <- (p3a | p3b) / p3c + plot_annotation(tag_levels = "A") + plot_layout(heights = c(1, 0.8), guides = "collect") & theme(legend.position = "bottom")
-ggsave(file.path(out, "Figure3_cPPRE_RGs.png"), fig3, width = 7.2, height = 6.4, dpi = 300); ggsave(file.path(out, "Figure3_cPPRE_RGs.pdf"), fig3, width = 7.2, height = 6.4)
+save_panel(fig3, "Figure2", "", "assembled", 7.2, 6.4)
 
 # ---- Supplementary figure panels (larger, readable text; same colours as before)
 ths <- theme_classic(base_size = 10) + theme(legend.title = element_blank(), legend.position = "bottom", axis.text = element_text(colour = "black"))
-# ---- Supp. Fig. 3A: sites vs promoter length
+# ---- supplementary figure A: sites vs promoter length
 sA <- ggplot(s, aes(promoter_length / 1000, n_sites + 1)) + geom_point(colour = "grey70", size = 0.5, alpha = 0.4) + geom_smooth(method = "gam", colour = "black", se = FALSE, linewidth = 0.7) +
   geom_point(data = ref, aes(colour = grp), size = 2.6) + geom_text_repel(data = ref, aes(label = SYMBOL, colour = grp), size = 3.4, fontface = "bold", show.legend = FALSE, max.overlaps = Inf, box.padding = 0.6, point.padding = 0.3, min.segment.length = 0, seed = 1) +
   scale_colour_manual(values = cols) + scale_x_log10() + scale_y_log10() + labs(x = "Promoter length (kb, log scale)", y = "PPRE sites per promoter + 1 (log scale)") + ths + theme(legend.position = "none")
 
-# ---- Supp. Fig. 3B: share of hits in repeats per motif
-rp <- read.csv(file.path(results_dir, "hits_in_repeats_vs_expected_42.csv")); rp$motif <- factor(rp$motif, levels = rp$motif[order(rp$pct_in_repeat)])
+# ---- supplementary figure C: share of hits in repeats per motif
+rp <- read.csv(file.path(out_hits, "hits_in_repeats_vs_expected_42.csv"))      # written by 03_motif_hits.Rmd; rp$motif <- factor(rp$motif, levels = rp$motif[order(rp$pct_in_repeat)])
 sB <- ggplot(rp, aes(pct_in_repeat, motif, fill = receptor)) + geom_col(width = 0.8) + geom_vline(xintercept = rp$expected_pct[1], linetype = "dashed") + scale_fill_manual(values = c(PPARA = "#73A2E6", PPARD = "#8CB4EE", PPARG = "#B7D0F5", RXRA = "#E58C8C", RXRB = "#EDAAAA", RXRG = "#F4C9C9", "PPARA::RXRA" = "#9A86CC", "PPARG::RXRA" = "#9A86CC")) + labs(x = "FIMO hits inside repeat elements (%)", y = NULL) + ths +
   guides(fill = guide_legend(nrow = 4)) +
   theme(axis.text.y = element_text(size = 7), legend.position = "bottom", legend.key.size = unit(0.4, "cm"), legend.text = element_text(size = 8.5))
 cat(sprintf("hits in repeats: median %.1f%% (range %.1f-%.1f)
 ", median(rp$pct_in_repeat), min(rp$pct_in_repeat), max(rp$pct_in_repeat)))
 
-# ---- Supp. Fig. 3C: ORA top 5,000 CM-expressed genes by PPRE score, default background
-go <- read.csv(file.path(results_dir, "ORA_GOBP_CM_expressed_default_universe.csv")) %>% arrange(p.adjust) %>% head(15)
+# ---- supplementary figure B: ORA top 5,000 CM-expressed genes by PPRE score, default background
+go <- read.csv(file.path(out_score, "ORA_GOBP_CM_expressed_default_universe.csv")) %>% arrange(p.adjust) %>% head(15)
 go$GeneRatioNum <- sapply(strsplit(go$GeneRatio, "/"), function(x) as.numeric(x[1]) / as.numeric(x[2]))
 go$Description <- factor(stringr::str_wrap(go$Description, 30), levels = rev(stringr::str_wrap(go$Description, 30)))
 sC <- ggplot(go, aes(GeneRatioNum, Description, size = Count, colour = p.adjust)) + geom_point() + scale_colour_gradient(low = "#D96C6C", high = "#4F86D9") +
@@ -470,14 +469,15 @@ sC <- ggplot(go, aes(GeneRatioNum, Description, size = Count, colour = p.adjust)
 cap <- "A: sites per promoter vs promoter length. B: ORA of the top 5,000 CM-expressed genes by PPRE score, genome-wide background (results with the CM-expressed background in Table S5). C: share of FIMO hits inside repeats per motif."
 supp <- ((sA / sC) + plot_layout(heights = c(1, 1.35))) | sB
 supp <- supp + plot_layout(widths = c(1, 1)) + plot_annotation(tag_levels = "A", caption = stringr::str_wrap(cap, 110), theme = theme(plot.caption = element_text(size = 8, hjust = 0), plot.tag = element_text(size = 14, face = "bold")))
-ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.png"), supp, width = 9, height = 10.5, dpi = 300); ggsave(file.path(out, "Supplementary_Figure3_cPPRE_RGs.pdf"), supp, width = 9, height = 10.5)
-# ---- individual panels (sub-figures) as separate files
-dir.create(file.path(out, "panels"), showWarnings = FALSE)
-panels <- list(Fig3A_gene_overlap = list(p3a, 3.6, 3.2), Fig3B_sites_per_promoter = list(p3b, 4, 3.2), Fig3C_reference_gene_percentile = list(p3c + theme(legend.position = "bottom"), 6, 3.2),
-               SuppFig3A_sites_vs_promoter_length = list(sA, 5, 4.5), SuppFig3B_hits_in_repeats_per_motif = list(sB, 5, 8), SuppFig3C_ORA_top5000 = list(sC, 7, 7.5))
-for (n in names(panels)) { p <- panels[[n]]
-  ggsave(file.path(out, "panels", paste0(n, ".png")), p[[1]], width = p[[2]], height = p[[3]], dpi = 300); ggsave(file.path(out, "panels", paste0(n, ".pdf")), p[[1]], width = p[[2]], height = p[[3]]) }
-cat("figures written to", out, "\n")
+save_panel(supp, "SuppFigure_cPPRE_RGs", "", "assembled", 9, 10.5)
+# ---- every panel as its own file
+save_panel(p3a, "Figure2", "A", "gene_overlap", 3.6, 3.2)
+save_panel(p3b, "Figure2", "B", "sites_per_promoter", 4, 3.2)
+save_panel(p3c + theme(legend.position = "bottom"), "Figure2", "C", "reference_gene_percentile", 6, 3.2)
+save_panel(sA, "SuppFigure_cPPRE_RGs", "A", "sites_vs_promoter_length", 5, 4.5)
+save_panel(sC, "SuppFigure_cPPRE_RGs", "B", "ORA_top5000", 7, 7.5)
+save_panel(sB, "SuppFigure_cPPRE_RGs", "C", "hits_in_repeats_per_motif", 5, 8)
+cat("figures written to", figures_dir, "\n")
 
 ```
 
@@ -489,8 +489,8 @@ Number of promoter sites per kb of promoter (no GC correction, no percentile) fo
 ```{r p05b-script}
 # Alternative gene list for the snRNA-seq runner: number of promoter sites per kb of promoter (no GC correction, no percentile).
 # Same genes as the final list (PPRE_sitecount_ranked.bed), so the two lists differ only in how the genes are ranked.
-score_table <- read.csv(file.path(results_dir, "PPRE_gene_scores_sitecount.csv"))
-final_list  <- read.delim(file.path(results_dir, "PPRE_sitecount_ranked.bed"))
+score_table <- read.csv(file.path(out_score, "PPRE_gene_scores_sitecount.csv"))
+final_list  <- read.delim(file.path(out_score, "PPRE_sitecount_ranked.bed"))
 
 score_table$sites_per_kb <- score_table$n_sites / (score_table$promoter_length / 1000)
 
@@ -499,7 +499,7 @@ density_list <- density_list[order(-density_list$sites_per_kb, -density_list$n_s
 density_list <- density_list[!duplicated(density_list$ENSEMBL), ]   # one row per Ensembl ID (readthrough symbols), best density kept
 
 write.table(data.frame(ensembl_genes = density_list$ENSEMBL, symbol = density_list$SYMBOL, score = density_list$sites_per_kb),
-            file.path(results_dir, "PPRE_sitesperkb_ranked.bed"), sep = "\t", quote = FALSE, row.names = FALSE)
+            file.path(out_score, "PPRE_sitesperkb_ranked.bed"), sep = "\t", quote = FALSE, row.names = FALSE)
 
 print(paste0("genes: ", nrow(density_list), " | overlap of the top 2,000 with the final list: ",
              length(intersect(head(density_list$ENSEMBL, 2000), head(final_list$ensembl_genes, 2000)))))
@@ -528,7 +528,7 @@ best_hit <- promoter_hits[!duplicated(ENSEMBL), .(ENSEMBL, chrom = seqnames, sta
 motifs_per_gene <- promoter_hits[, .(n_motifs_with_hit = uniqueN(motif_id)), by = ENSEMBL]
 
 score_columns <- c("ENSEMBL", "SYMBOL", "n_sites", "promoter_length", "promoter_gc", "length_bin", "gc_tertile", "PPRE_score_percentile", "pct_lo", "pct_hi")
-score_table <- read.csv(file.path(results_dir, "PPRE_gene_scores_sitecount.csv"))
+score_table <- read.csv(file.path(out_score, "PPRE_gene_scores_sitecount.csv"))
 score_table <- score_table[!duplicated(score_table$ENSEMBL), score_columns]
 
 table_s3 <- best_hit %>%
@@ -537,11 +537,11 @@ table_s3 <- best_hit %>%
   select(ENSEMBL, SYMBOL, chrom, start, end, strand, best_motif, FIMO_score, best_hit_pvalue, distanceToTSS, transcriptId, n_motifs_with_hit,
          n_sites, promoter_length, promoter_gc, length_bin, gc_tertile, PPRE_score_percentile, pct_lo, pct_hi) %>%
   arrange(desc(PPRE_score_percentile), desc(n_sites))
-write.csv(table_s3, file.path(results_dir, "Table_S3_42motifs.csv"), row.names = FALSE)
+write.csv(table_s3, file.path(tables_dir, "Table_S3_42motifs.csv"), row.names = FALSE)
 
 # Table S4: cardiomyocyte-expressed protein-coding genes, GTEx expression and hits per motif
-expressed_genes <- read.csv(file.path(results_dir, "PPRE_score_sitecount_CM_expressed_protein_coding.csv"))$ENSEMBL
-gtex_expression <- read.csv(file.path(results_dir, "Motifs_GTEX_cm_expressed_42.csv"))[, c("ensembl_gene_id", "expression_value")]
+expressed_genes <- read.csv(file.path(out_score, "PPRE_score_sitecount_CM_expressed_protein_coding.csv"))$ENSEMBL
+gtex_expression <- read.csv(file.path(out_score, "Motifs_GTEX_cm_expressed_42.csv"))[, c("ensembl_gene_id", "expression_value")]
 gtex_expression <- gtex_expression[!duplicated(gtex_expression$ensembl_gene_id), ]
 colnames(gtex_expression) <- c("ENSEMBL", "GTEx_CM_expression")
 hits_per_motif <- as.data.frame.matrix(table(promoter_hits$ENSEMBL, promoter_hits$motif_id))
@@ -552,6 +552,6 @@ table_s4 <- table_s3 %>%
   filter(ENSEMBL %in% expressed_genes) %>%
   left_join(gtex_expression, by = "ENSEMBL") %>%
   left_join(hits_per_motif, by = "ENSEMBL")
-write.csv(table_s4, file.path(results_dir, "Table_S4_42motifs.csv"), row.names = FALSE)
+write.csv(table_s4, file.path(tables_dir, "Table_S4_42motifs.csv"), row.names = FALSE)
 print(paste0("Table S3 rows: ", nrow(table_s3), "; Table S4 rows: ", nrow(table_s4)))
 ```

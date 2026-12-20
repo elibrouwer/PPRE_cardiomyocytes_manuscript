@@ -29,7 +29,8 @@ import settings
 N_RANDOM_SETS = 200
 NEIGHBOURS_TO_TRY = [10, 15, 20, 30, 50]
 
-settings.OUT.mkdir(parents=True, exist_ok=True)
+OUT = settings.OUT / "step3_cluster_tests"      # every step has its own folder in snRNAseq/results
+OUT.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(settings.SEED)
 all_genes, top_genes = helpers.read_gene_lists()
 numbers = {}
@@ -93,14 +94,14 @@ ax.set_ylabel("mean log2(CPM + 1) of the top list")
 ax.set_title(f"rho = {rho:.2f}, p = {p:.2g}")
 ax.tick_params(labelsize=11); ax.xaxis.label.set_size(12); ax.yaxis.label.set_size(12); ax.title.set_size(13)
 fig.tight_layout()
-fig.savefig(settings.OUT / "F_donor_depth.pdf")
+fig.savefig(OUT / "F_donor_depth.pdf")
 plt.close(fig)
 
 # ---------------------------------------------------------------- 2. mixed model per cluster
 meta, summed = donor_cluster_table(vcm.obs["leiden_final"], top_positions)
 effects, reference, fit = cluster_effects(meta, "cluster")
-effects.to_csv(settings.OUT / "cluster_effects.csv", index=False)
-(settings.OUT / "mixed_model_summary.txt").write_text(fit.summary().as_text())
+effects.to_csv(OUT / "cluster_effects.csv", index=False)
+(OUT / "mixed_model_summary.txt").write_text(fit.summary().as_text())
 retained = meta.groupby("cluster")["donor_id"].nunique()
 numbers["clusters"] = {"reference cluster": reference, "donors per cluster": retained.to_dict()}
 numbers["mixed model"] = {f"cluster {r.cluster}": f"{r.effect_percent:.1f}% (adjusted p = {r.p_adjusted:.2g})" for r in effects.itertuples()}
@@ -138,7 +139,7 @@ if target is not None:
         results.append({"gene": gene_ids[i], "log2FC": log2fc, "p": p})
     de = pd.DataFrame(results)
     de["p_adjusted"] = helpers.benjamini_hochberg(de["p"])
-    de.sort_values("p_adjusted").to_csv(settings.OUT / f"per_gene_cluster{target}_vs_{reference}.csv", index=False)
+    de.sort_values("p_adjusted").to_csv(OUT / f"per_gene_cluster{target}_vs_{reference}.csv", index=False)
     significant = de[de["p_adjusted"] < 0.05]
     numbers["per-gene test"] = {"donors with both clusters": len(both), "genes tested": len(de),
                                 "significant": len(significant), "of these higher in target": int((significant["log2FC"] > 0).sum())}
@@ -173,7 +174,7 @@ if target is not None:
     random_target = np.array(random_target)
     numbers["random gene sets"]["median effect in the target cluster %"] = round(np.median(random_target), 1)
     numbers["random gene sets"]["empirical p (target cluster)"] = round((1 + (random_target >= observed_target).sum()) / (1 + len(random_target)), 4)
-pd.DataFrame({"largest_effect_percent": random_max}).to_csv(settings.OUT / "random_gene_sets.csv", index=False)
+pd.DataFrame({"largest_effect_percent": random_max}).to_csv(OUT / "random_gene_sets.csv", index=False)
 fig, ax = plt.subplots(figsize=(6, 4))
 ax.hist(random_max, bins=30, color="lightgrey")
 ax.axvline(observed, color="red")
@@ -181,7 +182,7 @@ ax.set_xlabel("largest cluster effect (%)")
 ax.set_ylabel("number of random gene sets")
 ax.tick_params(labelsize=11); ax.xaxis.label.set_size(12); ax.yaxis.label.set_size(12)
 fig.tight_layout()
-fig.savefig(settings.OUT / "F_random_gene_sets.pdf")
+fig.savefig(OUT / "F_random_gene_sets.pdf")
 plt.close(fig)
 
 # cluster overview: UMAP of the clusters, and the effect of every cluster against the random gene sets
@@ -201,7 +202,7 @@ ax_bar.tick_params(labelsize=11)
 ax_bar.set_ylim(min(0, shown["effect_percent"].min() * 1.2), max(np.percentile(random_max, 97.5), shown["effect_percent"].max()) * 1.35)   # room for the legend above the band
 ax_bar.legend(fontsize=10, loc="upper left", frameon=False)
 fig.tight_layout()
-fig.savefig(settings.OUT / "F_clusters.pdf")
+fig.savefig(OUT / "F_clusters.pdf")
 plt.close(fig)
 
 # ---------------------------------------------------------------- 6. cluster again with other numbers of neighbours
@@ -221,11 +222,11 @@ for n_neighbours in NEIGHBOURS_TO_TRY:
         robust_rows.append({"n_neighbors": n_neighbours, "ARI": ari, "cluster": cluster, "matched_cluster": match,
                             "overlap": overlap.loc[cluster, match], "effect_percent": effect, "p": p})
 robust = pd.DataFrame(robust_rows)
-robust.to_csv(settings.OUT / "reclustering.csv", index=False)
+robust.to_csv(OUT / "reclustering.csv", index=False)
 if target is not None:
     r = robust[robust["cluster"] == target]
     numbers["re-clustering"] = {"runs": len(r), "runs with positive effect and p < 0.05": int(((r["effect_percent"] > 0) & (r["p"] < 0.05)).sum()),
                                 "effect range %": f"{r['effect_percent'].min():.1f} to {r['effect_percent'].max():.1f}"}
 
-helpers.write_numbers(settings.OUT / "numbers_step3.md", "Cluster tests", numbers)
-print("done, see", settings.OUT)
+helpers.write_numbers(OUT / "numbers_step3.md", "Cluster tests", numbers)
+print("done, see", OUT)

@@ -10,7 +10,7 @@ output:
     number_sections: true
 ---
 
-This file makes the figures from the result files of steps 3 to 5 and the snRNA-seq tables (`snRNAseq/`), and collects the numbers quoted in the Results. The panels are saved as separate PDFs in `results/`. It was three notebooks and three scripts before.
+This file makes the figures from the result files of steps 3 to 5 and the snRNA-seq tables (`snRNAseq/`), and collects the numbers quoted in the Results. Every panel is saved as its own file (PDF and PNG, `Figure1B_<title>`) in `results/figures/<figure>/`; the numbers go to `results/07_figures_and_numbers/`. It was three notebooks and three scripts before.
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
@@ -23,8 +23,6 @@ source(here("paths.R"))
 
 ```{r p13-setup, include=FALSE}
 p_load(dplyr, ggplot2, here)
-panel_dir <- file.path(results_dir, "figure1_panels")
-dir.create(panel_dir, showWarnings = FALSE, recursive = TRUE)
 pt9 <- 9 / .pt   # 9 pt for text drawn with geoms
 base_theme <- theme_classic(base_size = 9) +
   theme(axis.line = element_line(linewidth = 0.3), axis.ticks = element_line(linewidth = 0.3), legend.title = element_blank(),
@@ -40,7 +38,7 @@ This file makes the panels of the first results figure from the 42-motif results
 * **D** pairwise Jaccard overlap of the motif hits (made in `03_motif_hits.Rmd`),
 * **E** number of FIMO hits against motif width, **F** and **G** number of hits and motif width by motif type (this notebook, from the table written by `03_motif_hits.Rmd`; the same tests as in `03_motif_hits.Rmd`).
 
-The panels made here are saved as separate PDFs in `results/figure1_panels/`.
+The panels made here are saved as separate files in `results/figures/Figure1/`.
 
 
 ## Panel A: motifs per receptor and database
@@ -65,7 +63,7 @@ panel_a
 
 ```{r p13-panel-e-g}
 motif_info <- read.csv(motif_table)                                                   # receptor, type and database of the 42 motifs
-motif_summary <- read.csv(file.path(results_dir, "motif_summary_chipseeker_42.csv"))   # written by `03_motif_hits.Rmd`
+motif_summary <- read.csv(file.path(out_hits, "motif_summary_chipseeker_42.csv"))   # written by `03_motif_hits.Rmd`
 motif_stats <- motif_summary %>% dplyr::rename(motif = Motif_name) %>%
   left_join(motif_info %>% dplyr::select(motif, receptor, type), by = "motif")
 motif_stats$family <- factor(ifelse(motif_stats$type == "heterodimer", "Full-PPAR::RXR", paste0("Half-", motif_stats$type)),
@@ -110,15 +108,15 @@ panel_e; panel_f; panel_g
 
 ## Save the panels
 
-Every panel is saved as its own PDF at the size it takes in the figure of the manuscript (page width 7.2 inches), with 9 pt text,
+Every panel is saved as its own PDF and PNG at the size it takes in the figure of the manuscript (page width 7.2 inches), with 9 pt text,
 so the panels can be placed without rescaling. Panels B and D are made by notebooks 01 and 03; panel C is the schematic.
 
 ```{r p13-save-panels}
-panels <- list(A_motifs_per_receptor = list(panel_a, 3.3, 2.8), E_hits_vs_motif_width = list(panel_e, 2.0, 1.85),
-               F_hits_by_motif_type = list(panel_f, 1.82, 1.85), G_width_by_motif_type = list(panel_g, 1.82, 1.72))
-for (name in names(panels)) ggsave(file.path(panel_dir, paste0("figure1_panel_", name, ".pdf")), panels[[name]][[1]],
-                                   width = panels[[name]][[2]], height = panels[[name]][[3]])
-list.files(panel_dir)
+save_panel(panel_a, "Figure1", "A", "motifs_per_receptor", 3.3, 2.8)
+save_panel(panel_e, "Figure1", "E", "hits_vs_motif_width", 2.0, 1.85)
+save_panel(panel_f, "Figure1", "F", "hits_by_motif_type", 1.82, 1.85)
+save_panel(panel_g, "Figure1", "G", "width_by_motif_type", 1.82, 1.72)
+list.files(file.path(figures_dir, "Figure1"))
 ```
 
 # Overview figure of the PPRE genes
@@ -128,7 +126,7 @@ p_load(dplyr, ggplot2, ggrepel, scales, stringr, patchwork, here)
 ```
 
 This file makes the panels of the overview figure of objective 1 (A to G) from the result files of notebooks 03 to 05, so that every
-panel can be recreated from this repository. Each panel is saved as its own PDF in `results/overview_panels/`; the panels are
+panel can be recreated from this repository. Each panel is saved as its own PDF in `results/07_figures_and_numbers/overview_draft/` (an earlier layout of the gene figure; the panels of Figure 2 are made in `04_ppre_score_and_gene_lists.Rmd`); the panels are
 
 * **A** Venn diagram of the GTEx genes, the genes expressed in cardiomyocytes and the genes with a PPRE in the promoter,
 * **B** PPRE score against the expression of the gene in cardiomyocytes (GTEx snRNA-seq),
@@ -145,10 +143,10 @@ The PPRE score is the site-count percentile of `04_ppre_score_and_gene_lists.Rmd
 ## Data Input
 
 ```{r p12-load-data}
-score_table <- read.csv(file.path(results_dir, "PPRE_gene_scores_sitecount.csv"))                  # 04
-genes_with_ppre <- read.csv(file.path(results_dir, "PPRE_genes_protein_coding_42.csv"))            # 05
-cm_expression <- read.csv(file.path(results_dir, "Motifs_GTEX_cm_expressed_42.csv"))               # 05, expression_value per gene
-ora_file <- file.path(results_dir, "ORA_GOBP_CM_expressed_default_universe.csv")                   # 05
+score_table <- read.csv(file.path(out_score, "PPRE_gene_scores_sitecount.csv"))                  # 04
+genes_with_ppre <- read.csv(file.path(out_score, "PPRE_genes_protein_coding_42.csv"))            # 04
+cm_expression <- read.csv(file.path(out_score, "Motifs_GTEX_cm_expressed_42.csv"))               # 04, expression_value per gene
+ora_file <- file.path(out_score, "ORA_GOBP_CM_expressed_default_universe.csv")                   # 04
 gtex_non_zero <- read.csv(file.path(gtex_dir, "GTEx_non_zeros_ensembl.csv"))                       # genes expressed in cardiomyocytes
 gtex_all_genes <- read.csv(file.path(gtex_dir, "GTEx_8_genes.csv"))                                # all genes of the GTEx atlas
 
@@ -313,7 +311,7 @@ panel_h
 Every panel is written as a separate PDF (panel width x height in inches) so that they can be placed in the figure by hand.
 
 ```{r p12-save-panels}
-panel_dir <- file.path(results_dir, "overview_panels")
+panel_dir <- file.path(out_step7, "overview_draft")
 dir.create(panel_dir, showWarnings = FALSE, recursive = TRUE)
 panels <- list(A_gene_sets_venn = list(panel_a, 3.0, 2.6), B_score_vs_expression = list(panel_b, 3.4, 2.7),
                C_sites_per_promoter = list(panel_c, 3.4, 2.5), D_PPRE_score_distribution = list(panel_d, 3.4, 2.5),
@@ -364,14 +362,9 @@ suppressPackageStartupMessages({
 set.seed(20261217)
 
 # ---------------------------------------------------------------- paths
-score_dir   <- results_dir                                   # PPRE score table and evaluation results of steps 4 and 5
-atlas_dir   <- here("snRNAseq", "results")                # snRNA-seq atlas tables of the run with the 100-group score (17-19 Dec 2026), written by the Python analysis in snRNAseq/
-control_dir <- here("data", "controls")
-# three large input tables (47 MB, not tracked by git): atlas_module_scores.csv.gz, cardiomyocyte_scores.csv, random_motif42_gene_counts.csv.gz
-big_dir     <- get_path("PPRE_FIGDATA_DIR", file.path(external_dir, "figures_4_5"))
-out_dir     <- file.path(results_dir, "figures_4_5"); dir.create(out_dir, showWarnings = FALSE)
-for (f in c("atlas_module_scores.csv.gz", "cardiomyocyte_scores.csv", "random_motif42_gene_counts.csv.gz"))
-  if (!file.exists(file.path(big_dir, f))) stop("Missing ", f, " in ", big_dir, " (see README.md)")
+atlas_dir   <- here("snRNAseq", "results")                # tables of the Python analysis in snRNAseq/ (one folder per step)
+control_dir <- here("data", "controls")                   # site counts of the shuffled and the 500 random motif sets
+out_dir     <- out_step7                                  # numbers of the figures; the figure files go to results/figures/
 
 # ---------------------------------------------------------------- style
 BLUE <- "#2a6fc9"   # PPRE score / real motifs
@@ -385,11 +378,8 @@ theme_set(theme_classic(base_size = 8) + theme(
   legend.key.height = unit(3, "mm"), legend.margin = margin(0, 0, 0, 0),
   plot.tag = element_text(face = "bold", size = 11)))
 
-save_fig <- function(plot, name, w, h) {
-  ggsave(file.path(out_dir, paste0(name, ".pdf")), plot, width = w, height = h, units = "mm", device = cairo_pdf)
-  ggsave(file.path(out_dir, paste0(name, ".png")), plot, width = w, height = h, units = "mm", dpi = 400,
-         device = ragg::agg_png, bg = "white")
-}
+# panel sizes in mm; save_panel() is defined in paths.R
+save_fig <- function(plot, figure, letter, title, w, h) save_panel(plot, figure, letter, title, w, h, units = "mm", dpi = 400)
 numbers <- character()
 note <- function(...) numbers <<- c(numbers, sprintf(...))
 # base read.csv, also for .gz: readr stalled on the large gzipped tables on this Windows laptop
@@ -399,7 +389,7 @@ step <- function(...) message(format(Sys.time(), "%H:%M:%S"), "  ", ...)
 # ================================================================ Figure 4: testing the score
 step("Figure 4")
 # ---- A. hepatocyte responders: score, ChIP-seq, other dataset
-ceiling_tab <- read(score_dir, "evaluation_ceiling.csv")
+ceiling_tab <- read(out_evaluation, "evaluation_ceiling.csv")
 row_labels <- c("PPRE score" = "PPRE score\n(promoter sequence only)",
                 "ChIP-seq binding in the promoter" = "ChIP-seq peak in promoter\n(PPARG / RXRA)",
                 "Other hepatocyte dataset" = "Other hepatocyte dataset\n(label reproducibility)")
@@ -424,7 +414,7 @@ p4a <- ggplot(ceiling_tab, aes(auroc, y)) +
   labs(x = "AUROC (0.5 = chance)", y = NULL, title = "Predicting hepatocyte PPARα-agonist responders")
 
 # ---- B. genes with a published PPRE
-published <- read(score_dir, "evaluation_published_genes.csv")
+published <- read(out_evaluation, "evaluation_published_genes.csv")
 pub_labels <- c("PPRE score (percentile)" = "PPRE score", "Number of sites" = "Raw site count",
                 "Promoter length" = "Promoter length", "Promoter GC" = "Promoter GC")
 published <- published %>% mutate(row = factor(pub_labels[score], levels = rev(pub_labels)))
@@ -442,10 +432,10 @@ p4b <- ggplot(published, aes(auroc, row, colour = row == "PPRE score")) +
 
 # ---- C. known gene sets: real motifs against random and shuffled motifs (all from the same promoter scan)
 step("reading score table and motif counts")
-score <- read(score_dir, "PPRE_gene_scores_sitecount.csv") %>%
+score <- read(out_score, "PPRE_gene_scores_sitecount.csv") %>%
   filter(!is.na(ENSEMBL), ENSEMBL != "") %>% distinct(ENSEMBL, .keep_all = TRUE)
 real_shuffled <- read(control_dir, "site_counts_real_shuffled.csv.gz")
-random_sets <- read(big_dir, "random_motif42_gene_counts.csv.gz")
+random_sets <- read(control_dir, "random_motif42_gene_counts.csv.gz")
 step("ranking genes for every motif set")
 genes <- score %>% select(ENSEMBL, SYMBOL, length_bin, gc_tertile) %>%
   inner_join(real_shuffled %>% select(ENSEMBL, real, starts_with("perm")), by = "ENSEMBL") %>%
@@ -503,7 +493,7 @@ p4c <- ggplot(set_results, aes(y = row)) +
 
 # ---- D. permutation test: real motifs against 100 column-shuffled copies (score with 100 length groups)
 # table written by 05_score_evaluation.Rmd; the same panel as a separate figure is made in the third section below
-perm <- read(results_dir, "score_permutation_auroc_per_set.csv")
+perm <- read(out_evaluation, "score_permutation_auroc_per_set.csv")
 perm_summary <- perm %>% group_by(dataset) %>% summarise(
   real = auroc[kind == "real"], n_shuffled = sum(kind == "shuffled"),
   shuf_mean = mean(auroc[kind == "shuffled"]), shuf_max = max(auroc[kind == "shuffled"]),
@@ -516,21 +506,26 @@ p4d <- ggplot(filter(perm, kind == "shuffled"), aes(auroc)) +
   geom_vline(xintercept = 0.5, linetype = "dashed", colour = GREY, linewidth = 0.3) +
   geom_histogram(binwidth = 0.001, boundary = 0.5, fill = "white", colour = GREY, linewidth = 0.3) +
   geom_vline(data = perm_summary, aes(xintercept = real), colour = BLUE, linewidth = 0.8) +
-  geom_text(data = perm_summary, aes(x = 0.517, y = Inf, label = label), hjust = 0, vjust = 1.1, size = 2.4, colour = INK, lineheight = 0.95) +
+  geom_text(data = perm_summary, aes(x = 0.5015, y = Inf, label = label), hjust = 0, vjust = 1.1, size = 2.4, colour = INK, lineheight = 0.95) +
   facet_wrap(~dataset, scales = "free_y") +
   scale_x_continuous(breaks = seq(0.5, 0.55, 0.01)) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.75))) +
   coord_cartesian(xlim = c(0.495, 0.553)) +
   labs(x = "AUROC for the top 5% responders (0.5 = chance)", y = "Shuffled motif sets",
        title = "Real motifs against 100 column-shuffled copies of the motifs")
 
 figure4 <- p4a / p4b / p4c / p4d + plot_layout(heights = c(1.15, 0.7, 1.35, 0.85)) + plot_annotation(tag_levels = "A")
-save_fig(figure4, "Figure4_score_evaluation", 180, 240)
+save_fig(figure4, "Figure4", "", "assembled", 180, 240)
+# the panels as separate files, at the size they have in the figure (180 mm wide; the heights follow the layout above);
+# panel D is saved by the section on Figure 4D further down
+save_fig(p4a, "Figure4", "A", "hepatocyte_responders", 180, 68)
+save_fig(p4b, "Figure4", "B", "published_genes", 180, 41)
+save_fig(p4c, "Figure4", "C", "random_and_shuffled_motifs", 180, 80)
 
 # ================================================================ Figure 5: the heart atlas
 step("Figure 5")
 # ---- A. module scores per cell type
-module <- read(big_dir, "atlas_module_scores.csv.gz")
+module <- read(atlas_dir, "step2_atlas_figures", "atlas_module_scores.csv.gz")
 cell_names <- c("cardiac muscle cell" = "cardiomyocyte", "fibroblast of cardiac tissue" = "fibroblast",
                 "endothelial cell" = "endothelial cell", "mural cell" = "mural cell", "myeloid cell" = "myeloid cell",
                 "lymphocyte" = "lymphocyte", "cardiac neuron" = "neuron", "adipocyte" = "adipocyte",
@@ -555,7 +550,7 @@ p5a <- ggplot(boxes, aes(y = cell)) +
   labs(x = "Module score per nucleus", y = NULL, title = "Module scores by cell type")
 
 # ---- B. sequencing depth
-cardio <- read(big_dir, "cardiomyocyte_scores.csv")
+cardio <- read(atlas_dir, "step2_atlas_figures", "cardiomyocyte_scores.csv")
 fit <- lm(score_raw ~ log_n_counts, data = cardio)
 r2 <- summary(fit)$r.squared
 note("Fig5B cardiomyocyte nuclei: %d; R2 of score on log depth: %.3f", nrow(cardio), r2)
@@ -568,8 +563,8 @@ p5b <- ggplot(cardio, aes(log_n_counts, score_raw)) +
   theme(legend.position = "right", legend.key.height = unit(5, "mm"), legend.key.width = unit(2.5, "mm"))
 
 # ---- C. clusters against random gene sets
-clusters <- read(atlas_dir, "cluster_effects.csv")
-random_genes <- read(atlas_dir, "random_gene_sets.csv")$largest_effect_percent
+clusters <- read(atlas_dir, "step3_cluster_tests", "cluster_effects.csv")
+random_genes <- read(atlas_dir, "step3_cluster_tests", "random_gene_sets.csv")$largest_effect_percent
 q <- quantile(random_genes, c(0.025, 0.5, 0.975))
 chosen <- clusters$cluster[clusters$p_adjusted < 0.05][which.max(clusters$effect_percent[clusters$p_adjusted < 0.05])]
 note("Fig5C chosen cluster %d: %.1f%%; %d random sets: median %.1f%%, 95th percentile %.1f%%, at least as large in %d",
@@ -587,7 +582,7 @@ p5c <- ggplot(clusters, aes(factor(cluster), effect_percent)) +
   labs(x = "Cardiomyocyte cluster", y = "Score vs cluster 0 (%)", title = "Clusters against random gene sets")
 
 # ---- D. gene-level slopes against 500 random-motif control scores
-slopes <- read(atlas_dir, "gene_level_slopes.csv")
+slopes <- read(atlas_dir, "step4_gene_level_tests", "gene_level_slopes.csv")
 tidy_contrast <- function(x) {
   x <- sub("^(disease|state|cluster): ", "", x)
   x <- sub("arrhythmogenic right ventricular cardiomyopathy vs normal", "arrhythmogenic RV vs normal", x)
@@ -614,12 +609,16 @@ p5d <- ggplot(slopes, aes(y = row)) +
   labs(x = "Slope of expression effect on PPRE score", y = NULL, title = "Gene-level tests against random-motif controls")
 
 figure5 <- p5a / (p5b | p5c) / p5d + plot_layout(heights = c(1.15, 1, 1.35)) + plot_annotation(tag_levels = "A")
-save_fig(figure5, "Figure5_heart_atlas", 180, 215)
+save_fig(figure5, "Figure5", "", "assembled", 180, 215)
+save_fig(p5a, "Figure5", "A", "module_scores_by_cell_type", 180, 71)
+save_fig(p5b, "Figure5", "B", "sequencing_depth", 90, 61)
+save_fig(p5c, "Figure5", "C", "clusters_vs_random_gene_sets", 90, 61)
+save_fig(p5d, "Figure5", "D", "gene_level_slopes", 180, 83)
 
 # ================================================================ Supplementary figure
 step("supplementary figure")
 # ---- A. variation between cardiomyocyte states: high-score genes against matched genes
-variability <- read(atlas_dir, "step6_variability_all_genes.csv") %>%
+variability <- read(atlas_dir, "step6_receptor_gating_and_variability", "step6_variability_all_genes.csv") %>%
   left_join(score %>% select(ENSEMBL, promoter_length, promoter_gc), by = "ENSEMBL")
 note("SuppA genes without promoter length/GC in the score table (left out): %d", sum(is.na(variability$promoter_length)))
 variability <- variability %>% mutate(high = PPRE_score >= quantile(PPRE_score, 0.9)) %>%
@@ -665,8 +664,8 @@ pSa <- ggplot(null_tab, aes(value)) +
 
 # ---- B. receptor-positive against receptor-negative nuclei
 receptor <- c("PPARA+/RXR+", "PPARD+/RXR+", "PPARG+/RXR+")
-gating <- read(atlas_dir, "step6_gating_per_donor.csv") %>% filter(group %in% receptor)
-summary_tab <- read(atlas_dir, "step6_gating_summary.csv") %>% filter(group %in% receptor)
+gating <- read(atlas_dir, "step6_receptor_gating_and_variability", "step6_gating_per_donor.csv") %>% filter(group %in% receptor)
+summary_tab <- read(atlas_dir, "step6_receptor_gating_and_variability", "step6_gating_summary.csv") %>% filter(group %in% receptor)
 summary_tab$label <- sprintf("%d donors\nadj. p = %.2f", summary_tab$n_donors, summary_tab$p_BH)
 for (i in seq_len(nrow(summary_tab))) with(summary_tab[i, ], note("SuppB %s: mean slope difference %.5f, %d donors, BH %.2f", group, mean_diff, n_donors, p_BH))
 pSb <- ggplot(gating, aes(group, 1000 * slope_diff)) +
@@ -679,11 +678,13 @@ pSb <- ggplot(gating, aes(group, 1000 * slope_diff)) +
        title = "No stronger relation in receptor-positive nuclei")
 
 supp <- pSa / pSb + plot_layout(heights = c(1, 1.1)) + plot_annotation(tag_levels = "A")
-save_fig(supp, "SuppFigure_states_and_receptors", 180, 135)
+save_fig(supp, "SuppFigure_states_and_receptors", "", "assembled", 180, 135)
+save_fig(pSa, "SuppFigure_states_and_receptors", "A", "variance_between_states", 180, 64)
+save_fig(pSb, "SuppFigure_states_and_receptors", "B", "receptor_positive_nuclei", 180, 71)
 
 writeLines(numbers, file.path(out_dir, "figure_numbers.txt"), useBytes = TRUE)
 cat(numbers, sep = "\n")
-cat("\nFigures written to", out_dir, "\n")
+cat("\nFigures written to", figures_dir, "and numbers to", out_dir, "\n")
 ```
 
 # Supplementary figure: constitutive and state-variable genes
@@ -695,13 +696,13 @@ cat("\nFigures written to", out_dir, "\n")
 #      excess of the trend on the mean expression (y); the classes are the lowest and highest third on BOTH measures
 #   B. step 8: are these genes expressed differently in nuclei with a PPAR and an RXR transcript than in nuclei with neither (70 donors)?
 #      the same test on all other expressed genes shows what differences appear without any PPRE reason
-# Input : snRNAseq/results/step6_highPPRE_constitutive_vs_dynamic.csv, step8_positive_vs_negative.csv (Results_simple of the MyDRE run)
-# Output: results/figures_4_5/SuppFigure_constitutive_vs_dynamic.pdf / .png and state_genes_numbers.txt (every number shown)
+# Input : snRNAseq/results/step6_receptor_gating_and_variability/step6_highPPRE_constitutive_vs_dynamic.csv, step8_receptor_positive_genes/step8_positive_vs_negative.csv
+# Output: results/figures/SuppFigure_constitutive_vs_dynamic/ (panels A and B, pdf and png) and results/07_figures_and_numbers/state_genes_numbers.txt (every number shown)
 
 suppressPackageStartupMessages({ library(ggplot2); library(patchwork); library(dplyr); library(ggrepel) })
 
 atlas_dir <- here("snRNAseq", "results")
-out_dir   <- file.path(results_dir, "figures_4_5"); dir.create(out_dir, showWarnings = FALSE)
+out_dir   <- out_step7
 
 # ---------------------------------------------------------------- style (same as in the section on Figures 4 and 5)
 BLUE <- "#2a6fc9"; GREY <- "#8a8a8a"; INK <- "#222222"; LIGHT <- "#c4c4c4"
@@ -713,13 +714,13 @@ numbers <- character(); note <- function(...) numbers <<- c(numbers, sprintf(...
 
 # ---------------------------------------------------------------- classes (the rule of step 8)
 # high-PPRE genes (top 10% of the score) with mean log expression >= 0.2; the thirds are taken among these genes
-genes <- read.csv(file.path(atlas_dir, "step6_highPPRE_constitutive_vs_dynamic.csv")) %>% filter(mean_logexpr >= 0.2)
+genes <- read.csv(file.path(atlas_dir, "step6_receptor_gating_and_variability", "step6_highPPRE_constitutive_vs_dynamic.csv")) %>% filter(mean_logexpr >= 0.2)
 cut_e <- quantile(genes$excess_variance, c(1/3, 2/3)); cut_b <- quantile(genes$between_state_eta2, c(1/3, 2/3))
 genes <- genes %>% mutate(class = case_when(
   excess_variance <= cut_e[[1]] & between_state_eta2 <= cut_b[[1]] ~ "constitutive",
   excess_variance >= cut_e[[2]] & between_state_eta2 >= cut_b[[2]] ~ "state-variable",
   TRUE ~ "intermediate"))
-effects <- read.csv(file.path(atlas_dir, "step8_positive_vs_negative.csv")) %>%
+effects <- read.csv(file.path(atlas_dir, "step8_receptor_positive_genes", "step8_positive_vs_negative.csv")) %>%
   mutate(class = recode(class, state_variable = "state-variable"))
 
 # the classes must be the ones step 8 used
@@ -783,8 +784,9 @@ p_b <- ggplot(effects, aes(class, mean_effect)) +
 
 figure <- p_a + p_b + plot_layout(widths = c(1.3, 1), guides = "collect") + plot_annotation(tag_levels = "A") &
   theme(legend.position = "bottom")
-ggsave(file.path(out_dir, "SuppFigure_constitutive_vs_dynamic.pdf"), figure, width = 180, height = 90, units = "mm", device = cairo_pdf)
-ggsave(file.path(out_dir, "SuppFigure_constitutive_vs_dynamic.png"), figure, width = 180, height = 90, units = "mm", dpi = 400, device = ragg::agg_png, bg = "white")
+save_panel(figure, "SuppFigure_constitutive_vs_dynamic", "", "assembled", 180, 90, units = "mm", dpi = 400)
+save_panel(p_a, "SuppFigure_constitutive_vs_dynamic", "A", "gene_classes", 102, 90, units = "mm", dpi = 400)
+save_panel(p_b, "SuppFigure_constitutive_vs_dynamic", "B", "receptor_positive_nuclei", 78, 90, units = "mm", dpi = 400)
 writeLines(numbers, file.path(out_dir, "state_genes_numbers.txt")); cat(numbers, sep = "\n")
 ```
 
@@ -796,13 +798,13 @@ writeLines(numbers, file.path(out_dir, "state_genes_numbers.txt")); cat(numbers,
 # For every set the genes are ranked (percentile within length x GC strata) and the AUROC for the top 5% responders to the
 # PPARa agonist (24 h, expressed genes) is computed in GSE17251 and GSE53399. If the real motifs beat all shuffled sets,
 # the permutation p is 1 / (1 + 100) = 0.0099, the smallest value 100 sets can give.
-# Input : results/score_permutation_auroc_per_set.csv  (written by 05_score_evaluation.Rmd)
-# Output: results/figures_4_5/Figure4D_permutation_test.pdf / .png and permutation_numbers.txt (every number shown, to check against the text)
+# Input : results/05_score_evaluation/score_permutation_auroc_per_set.csv  (written by 05_score_evaluation.Rmd)
+# Output: results/figures/Figure4/Figure4D_permutation_test.pdf / .png and results/07_figures_and_numbers/permutation_numbers.txt (every number shown, to check against the text)
 
 suppressPackageStartupMessages({ library(ggplot2); library(dplyr) })
 
 # ---------------------------------------------------------------- paths
-out_dir <- file.path(results_dir, "figures_4_5"); dir.create(out_dir, showWarnings = FALSE)
+out_dir <- out_step7
 
 # ---------------------------------------------------------------- style (same as in the section on Figures 4 and 5)
 BLUE <- "#2a6fc9"   # real motifs
@@ -815,7 +817,7 @@ theme_set(theme_classic(base_size = 8) + theme(
   plot.tag = element_text(face = "bold", size = 11)))
 
 # ---------------------------------------------------------------- data and permutation p
-auc <- read.csv(file.path(results_dir, "score_permutation_auroc_per_set.csv"), stringsAsFactors = FALSE)
+auc <- read.csv(file.path(out_evaluation, "score_permutation_auroc_per_set.csv"), stringsAsFactors = FALSE)
 
 summ <- auc %>% group_by(length_groups, dataset) %>% summarise(
   real = auroc[kind == "real"],
@@ -838,11 +840,11 @@ p <- ggplot(shuffled, aes(auroc)) +
   geom_vline(xintercept = 0.5, linetype = "dotted", colour = GREY) +
   geom_histogram(binwidth = 0.001, boundary = 0.5, fill = "white", colour = GREY, linewidth = 0.3) +
   geom_vline(data = summ, aes(xintercept = real), colour = BLUE, linewidth = 0.8) +
-  geom_text(data = summ, aes(x = 0.517, y = Inf, label = label), hjust = 0, vjust = 1.1,
+  geom_text(data = summ, aes(x = 0.5015, y = Inf, label = label), hjust = 0, vjust = 1.1,
             size = 2.4, colour = INK, lineheight = 0.95) +
   facet_wrap(~ panel, nrow = 1, scales = "free_y") +
   scale_x_continuous(breaks = seq(0.50, 0.55, 0.01)) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.75))) +
   coord_cartesian(xlim = c(0.495, 0.553)) +
   labs(x = "AUROC for the top 5% responders (0.5 = chance)", y = "Shuffled motif sets",
        title = "Real motifs against 100 column-shuffled copies",
@@ -850,9 +852,7 @@ p <- ggplot(shuffled, aes(auroc)) +
   theme(plot.caption = element_text(colour = INK, size = 6.5, hjust = 0), plot.caption.position = "plot",
         panel.spacing = unit(4, "mm"))
 
-ggsave(file.path(out_dir, "Figure4D_permutation_test.pdf"), p, width = 180, height = 62, units = "mm", device = cairo_pdf)
-ggsave(file.path(out_dir, "Figure4D_permutation_test.png"), p, width = 180, height = 62, units = "mm", dpi = 400,
-       device = ragg::agg_png, bg = "white")
+save_panel(p, "Figure4", "D", "permutation_test", 180, 62, units = "mm", dpi = 400)
 
 # ---------------------------------------------------------------- numbers shown
 nums <- with(summ, sprintf("Permutation %s, %s: real AUROC %.4f, %d shuffled sets: mean %.4f, max %.4f, gap %+.4f, sets >= real %d, p = %.4f",
@@ -866,7 +866,7 @@ cat(nums, sep = "\n")
 
 ```{r p11-setup, include=FALSE}
 p_load(dplyr, knitr, here)
-read_result <- function(file){
+read_result <- function(file){      # file = folder of the step and file name, for example file.path("03_motif_hits", "motif_summary_chipseeker_42.csv")
   path <- file.path(results_dir, file)
   if (file.exists(path)) read.csv(path, check.names = FALSE) else { message("not found: ", file); NULL }
 }
@@ -881,19 +881,19 @@ can be checked against one table. Nothing is calculated here that is not in thos
 ## Motif scan (`03_motif_hits.Rmd`)
 
 ```{r p11-motif-scan}
-motifs <- read_result("motif_summary_chipseeker_42.csv")
+motifs <- read_result(file.path("03_motif_hits", "motif_summary_chipseeker_42.csv"))
 if (!is.null(motifs)){
   print(paste0("Motifs: ", nrow(motifs)))
   print(paste0("Hits (p <= 1e-4), all motifs: ", format(sum(motifs$N_amount), big.mark = ",")))
   print(paste0("Genes with a hit in the promoter, per motif: median ", median(motifs$N_amount_genes), ", range ", min(motifs$N_amount_genes), "-", max(motifs$N_amount_genes)))
 }
-show(read_result("H3K27ac_overlap_percent_42.csv"), "Overlap of the hits with differential H3K27ac regions (%)")
+show(read_result(file.path("03_motif_hits", "H3K27ac_overlap_percent_42.csv")), "Overlap of the hits with differential H3K27ac regions (%)")
 ```
 
 ## PPRE score (`04_ppre_score_and_gene_lists.Rmd`)
 
 ```{r p11-score}
-score <- read_result("PPRE_gene_scores_sitecount.csv")
+score <- read_result(file.path("04_ppre_score", "PPRE_gene_scores_sitecount.csv"))
 if (!is.null(score)){
   print(paste0("Genes with a score: ", format(nrow(score), big.mark = ",")))
   print(paste0("Genes with at least one PPRE site: ", format(sum(score$n_sites > 0), big.mark = ",")))
@@ -907,35 +907,35 @@ if (!is.null(score)){
 ## Gene lists and over-representation (`04_ppre_score_and_gene_lists.Rmd`)
 
 ```{r p11-gene-lists}
-genes_cm <- read_result("PPRE_score_sitecount_CM_expressed_protein_coding.csv")
+genes_cm <- read_result(file.path("04_ppre_score", "PPRE_score_sitecount_CM_expressed_protein_coding.csv"))
 if (!is.null(genes_cm)){
   print(paste0("Protein-coding genes with a PPRE, expressed in cardiomyocytes: ", format(nrow(genes_cm), big.mark = ",")))
   print(paste0("Of these with percentile >= 95: ", sum(genes_cm$PPRE_score_percentile >= 95)))
 }
-genes_pc <- read_result("PPRE_genes_protein_coding_42.csv")
+genes_pc <- read_result(file.path("04_ppre_score", "PPRE_genes_protein_coding_42.csv"))
 if (!is.null(genes_pc)) print(paste0("Protein-coding genes with a PPRE in the promoter: ", format(nrow(genes_pc), big.mark = ",")))
-ora <- read_result("ORA_GOBP_CM_expressed_default_universe.csv")
+ora <- read_result(file.path("04_ppre_score", "ORA_GOBP_CM_expressed_default_universe.csv"))
 if (!is.null(ora)) show(head(ora[, intersect(c("Description", "GeneRatio", "p.adjust", "Count"), colnames(ora))], 10), "Top terms of the over-representation analysis (cardiomyocyte-expressed genes)")
 ```
 
 ## Motif properties and repeats (`03_motif_hits.Rmd`)
 
 ```{r p11-repeats}
-show(head(read_result("hits_in_repeats_gc_matched_42.csv"), 10), "Hits in repeats against a GC-matched expectation (first 10 motifs)")
-show(read_result(file.path("Statistics_plots", "boxplot_statistics_42.csv")), "Kruskal-Wallis tests of the number of hits")
+show(head(read_result(file.path("03_motif_hits", "hits_in_repeats_gc_matched_42.csv")), 10), "Hits in repeats against a GC-matched expectation (first 10 motifs)")
+show(read_result(file.path("03_motif_hits", "statistics", "boxplot_statistics_42.csv")), "Kruskal-Wallis tests of the number of hits")
 ```
 
 ## Evaluation of the score (`05_score_evaluation.Rmd`)
 
 ```{r p11-evaluation}
-show(keep_rows(read_result("evaluation_hepatocytes.csv"), score == "PPRE score (percentile)"), "Agonist response in hepatocytes")
-show(read_result("evaluation_published_genes.csv"), "Genes with published PPREs")
-show(read_result("evaluation_chip_binding.csv"), "Genes with a PPARG / RXRA ChIP-seq peak in the promoter")
-show(read_result("evaluation_ceiling.csv"), "Ceiling: label reproducibility and ChIP-seq binding as predictor")
+show(keep_rows(read_result(file.path("05_score_evaluation", "evaluation_hepatocytes.csv")), score == "PPRE score (percentile)"), "Agonist response in hepatocytes")
+show(read_result(file.path("05_score_evaluation", "evaluation_published_genes.csv")), "Genes with published PPREs")
+show(read_result(file.path("05_score_evaluation", "evaluation_chip_binding.csv")), "Genes with a PPARG / RXRA ChIP-seq peak in the promoter")
+show(read_result(file.path("05_score_evaluation", "evaluation_ceiling.csv")), "Ceiling: label reproducibility and ChIP-seq binding as predictor")
 ```
 
 ## Specificity of the motifs (`06_motif_controls.Rmd`)
 
 ```{r p11-specificity}
-show(read_result("specificity_summary.csv"), "Real motifs against permuted and reversed controls")
+show(read_result(file.path("06_motif_controls", "specificity_summary.csv")), "Real motifs against permuted and reversed controls")
 ```

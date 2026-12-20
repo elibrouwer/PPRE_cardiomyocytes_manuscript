@@ -11,7 +11,7 @@ B. Continuum. Dose of a nucleus = the smaller of its number of PPAR and RXR tran
    2 or more, again with equal depth. Per donor and gene the slope of log2 CPM on the dose.
 
 The same tests run on all other expressed genes, to see what differences appear without any PPRE reason.
-"negative" means "not detected", not "not expressed". Output in Results_simple: step8_*.
+"negative" means "not detected", not "not expressed". Output in snRNAseq/results/step8_receptor_positive_genes.
 """
 import matplotlib
 matplotlib.use("Agg")
@@ -23,14 +23,17 @@ from scipy import sparse, stats
 
 import helpers
 import settings
+OUT = settings.OUT / "step8_receptor_positive_genes"      # every step has its own folder in snRNAseq/results
+OUT.mkdir(parents=True, exist_ok=True)
 
 MIN_NUCLEI = int(__import__("os").environ.get("SNRNA_MIN_NUCLEI_GATING", 30))     # per donor and group
 MIN_MEAN = float(__import__("os").environ.get("SNRNA_MIN_MEAN", 0.2))
+DETECT_MIN = int(__import__("os").environ.get("SNRNA_DETECT_MIN", 0))   # detected = more than this many counts (0 on real data; higher only for the fake data)
 MIN_DONORS = 6
 rng = np.random.default_rng(settings.SEED)
 
 # ---------------------------------------------------------------- the genes of step 6
-high = pd.read_csv(settings.OUT / "step6_highPPRE_constitutive_vs_dynamic.csv")
+high = pd.read_csv(settings.OUT / "step6_receptor_gating_and_variability" / "step6_highPPRE_constitutive_vs_dynamic.csv")
 high = high[high["mean_logexpr"] >= MIN_MEAN].copy()
 lo_e, hi_e = high["excess_variance"].quantile([1 / 3, 2 / 3])
 lo_b, hi_b = high["between_state_eta2"].quantile([1 / 3, 2 / 3])
@@ -59,8 +62,8 @@ def total(names):
     return np.asarray(counts[:, np.where(hit)[0]].sum(axis=1)).ravel()
 
 
-ppar = total(["PPARA", "PPARD", "PPARG"])
-rxr = total(["RXRA", "RXRB", "RXRG"])
+ppar = np.maximum(total(["PPARA", "PPARD", "PPARG"]) - DETECT_MIN, 0)
+rxr = np.maximum(total(["RXRA", "RXRB", "RXRG"]) - DETECT_MIN, 0)
 negative = (ppar == 0) & (rxr == 0)
 dose = np.minimum(np.minimum(ppar, rxr), 2)
 
@@ -123,7 +126,7 @@ numbers = {}
 two = matched_pseudobulks([negative, (ppar > 0) & (rxr > 0)])
 difference = two[:, 1] - two[:, 0]                       # donors x genes
 result_a = test(difference)
-result_a.to_csv(settings.OUT / "step8_positive_vs_negative.csv", index=False)
+result_a.to_csv(OUT / "step8_positive_vs_negative.csv", index=False)
 numbers[f"Positive against negative ({len(two)} donors, log2 CPM difference)"] = summarise(result_a)
 
 # ---------------------------------------------------------------- B. continuum
@@ -131,9 +134,9 @@ three = matched_pseudobulks([negative, dose == 1, dose == 2])
 x = np.array([-1.0, 0.0, 1.0])
 slope = np.tensordot(three, x, axes=([1], [0])) / (x ** 2).sum()      # donors x genes, per dose step
 result_b = test(slope)
-result_b.to_csv(settings.OUT / "step8_continuum.csv", index=False)
+result_b.to_csv(OUT / "step8_continuum.csv", index=False)
 numbers[f"Continuum ({len(three)} donors, log2 CPM per dose step)"] = summarise(result_b)
-helpers.write_numbers(settings.OUT / "numbers_step8.md", "Step 8: receptor-positive nuclei and the high-PPRE genes", numbers)
+helpers.write_numbers(OUT / "numbers_step8.md", "Step 8: receptor-positive nuclei and the high-PPRE genes", numbers)
 
 # ---------------------------------------------------------------- figure
 CLASSES = ["state_variable", "constitutive", "other genes"]
@@ -162,6 +165,6 @@ for ax in (ax1, ax2):
     ax.tick_params(axis="y", labelsize=7)
     ax.spines[["top", "right"]].set_visible(False)
 fig.tight_layout()
-fig.savefig(settings.OUT / "F_receptor_genes.pdf")
-fig.savefig(settings.OUT / "F_receptor_genes.png", dpi=300)
-print((settings.OUT / "numbers_step8.md").read_text(encoding="utf-8"))
+fig.savefig(OUT / "F_receptor_genes.pdf")
+fig.savefig(OUT / "F_receptor_genes.png", dpi=300)
+print((OUT / "numbers_step8.md").read_text(encoding="utf-8"))

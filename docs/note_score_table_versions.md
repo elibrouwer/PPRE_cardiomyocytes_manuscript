@@ -1,6 +1,6 @@
 # Note on the score table (R notebook versus the first Python table)
 
-The score of this repository is calculated in `Objective1_motifs_and_cistrome/04_ppre_score_human42.Rmd`: every transcript of the UCSC knownGene
+The score of this repository is calculated in `code/04_ppre_score_and_gene_lists.Rmd`: every transcript of the UCSC knownGene
 annotation (hg38) gets a promoter window from 3 kb upstream to 1 kb downstream of its TSS, and the FIMO hits (p <= 1e-4) are assigned to every
 gene with a window around the hit.
 
@@ -31,7 +31,7 @@ calculated from the table of the R notebook.
 
 ## Hit threshold of the score (update)
 
-The score table in `results/` and `data/tables/` now uses all FIMO hits (p <= 1e-4, the threshold of the genome scan; `score_thresh` in `paths.R`), so the
+The score table in `results/04_ppre_score/` and `data/tables/` now uses all FIMO hits (p <= 1e-4, the threshold of the genome scan; `score_thresh` in `paths.R`), so the
 catalogue of hits and the score use the same threshold. The table calculated with p <= 1e-5 is kept as `data/tables/PPRE_gene_scores_sitecount_p1e5.csv`.
 The two versions rank genes differently (Spearman correlation of the percentile 0.52; 850 of the top 2,000 genes in common; number of sites rho 0.93), and the position of single reference genes
 changes (for example RXRB from the 87th to the 14th percentile, CPT1A from the 57th to the 42nd). The first Python table (comparison above) was calculated with p <= 1e-5.
