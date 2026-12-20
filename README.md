@@ -14,10 +14,9 @@ as a percentile among genes of a similar promoter length (100 groups) and GC con
 
 | Folder / file | Content |
 |---|---|
-| `code/` | The seven steps of the analysis (R Markdown and one shell script), numbered in the order to run them, and the scripts of the shuffled-motif and random-motif controls (`promoter_window_scans/` and `random_motif_null/`, each with its own README) |
-| `snRNAseq/` | Step 8, the snRNA-seq analysis of the top-scoring genes in the heart atlas (Python, run on MyDRE) and its results (one folder per step); see `snRNAseq/README.md` |
+| `code/` | The eight steps of the analysis, numbered in the order to run them (R Markdown, one shell script, and `08_snrnaseq/` with the Python steps that run on MyDRE, see `code/08_snrnaseq/README.md`), and the scripts of the shuffled-motif and random-motif controls (`promoter_window_scans/` and `random_motif_null/`, each with its own README) |
 | `data/` | Input data that is part of the repository: the 42 motifs (`motifs/`), motif and literature tables (`tables/`), the site counts of the shuffled and random control motifs (`controls/`) and the Reactome gene sets |
-| `results/` | Everything the steps write, in three kinds of folders: `figures/` (every panel of every figure as its own file, `Figure1B_<title>.pdf` and `.png`), `tables/` (supplementary tables) and one folder per step (`03_motif_hits/` and so on). `results/README.md` lists every file. The final gene score table is `results/04_ppre_score/PPRE_gene_scores_sitecount.csv` and the ranked gene list is `results/04_ppre_score/PPRE_sitecount_ranked.bed` |
+| `results/` | Everything the steps write, in three kinds of folders: `figures/` (every panel of every figure as its own file, `Figure1B_<title>.pdf` and `.png`), `tables/` (supplementary tables) and one folder per step (`03_motif_hits/` and so on, up to `08_snrnaseq/` that is written on MyDRE). `results/README.md` lists every file. The final gene score table is `results/04_ppre_score/PPRE_gene_scores_sitecount.csv` and the ranked gene list is `results/04_ppre_score/PPRE_sitecount_ranked.bed` |
 | `docs/` | Rules set before the evaluation of the score (pre-registration) and notes |
 | `environment/` | R and Python package versions |
 | `paths.R` | All file locations and settings, sourced by every R step |
@@ -36,12 +35,12 @@ Every R step starts with `source(here("paths.R"))`, so no path has to be changed
 | 5 | `code/05_score_evaluation.Rmd` | evaluation of the score: published PPRE genes, hepatocyte response to a PPARα agonist (GEO), ChIP-seq binding (ChIP-Atlas), ceiling analysis, permutation test with 100 shuffled copies of the motifs | tables and the permutation test of Figure 4 |
 | 6 | `code/06_motif_controls.Rmd` | control motifs (5 column-permuted copies and the reversed copy), FIMO scan of the controls (Linux or WSL), specificity test | specificity figure (`results/06_motif_controls/specificity_auc_real_vs_controls.pdf`) |
 | 7 | `code/07_figures_and_numbers.Rmd` | Figure 1 (A, E, F, G), Figures 4 and 5, the supplementary figures on the cardiomyocyte states; the numbers quoted in the Results | the panels in `results/figures/` and the numbers in `results/07_figures_and_numbers/` |
-| 8 | `snRNAseq/run_snrna_analysis.ipynb` | snRNA-seq analysis of the top-scoring genes in the heart atlas (8 python files) | tables and figures in `snRNAseq/results/` (one folder per step) |
+| 8 | `code/08_snrnaseq/run_snrna_analysis.ipynb` | snRNA-seq analysis of the top-scoring genes in the heart atlas (8 python files, run on MyDRE) | tables and figures in `results/08_snrnaseq/` (one folder per step) |
 
 The site counts of the 100 shuffled copies of the motifs (step 5) and of the column-permuted and reversed copies (Figure 4C) were made by `code/promoter_window_scans/`; the site counts of the
 500 random-motif control scores by `code/random_motif_null/` (see the README in each folder). Both count the sites of the control motifs in the same promoter windows as the score (UCSC windows of step 4).
 Step 6 stops with a message if the FIMO output of the control motifs is missing: run the scan in the middle of that file (Linux or WSL) and knit it again.
-Step 7 reads the tables of step 8 from `snRNAseq/results/`.
+Step 7 reads the tables of step 8 from `results/08_snrnaseq/`.
 
 ## Input data that is not on GitHub
 
@@ -66,7 +65,7 @@ R 4.5.2 and the packages in `environment/R_packages.csv` (step 7 was run with R 
 
 * The experimental source of the 25 CIS-BP motifs (Supplementary Table S1) is not documented.
 * The scans of the shuffled and random motifs in `code/promoter_window_scans/` and `code/random_motif_null/` are not run by the R steps; they need the genome and several hours of FIMO scanning. Their results are the count tables in `data/controls/`.
-* The snRNA-seq analysis (step 8, MyDRE) has its own open points in `snRNAseq/README.md`.
+* The snRNA-seq analysis (step 8, MyDRE) has its own open points in `code/08_snrnaseq/README.md`.
 
 ## Citation and license
 

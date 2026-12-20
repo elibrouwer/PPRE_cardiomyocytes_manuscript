@@ -31,7 +31,7 @@ MIN_NUCLEI_PER_DONOR = 20
 CHUNK = 50000
 ADIPOCYTE = "adipocyte"
 
-OUT = settings.OUT / "step5_celltype_checks"      # every step has its own folder in snRNAseq/results
+OUT = settings.OUT / "step5_celltype_checks"      # every step has its own folder in results/08_snrnaseq
 OUT.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(settings.SEED)
 _, top_genes = helpers.read_gene_lists()

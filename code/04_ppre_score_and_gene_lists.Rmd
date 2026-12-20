@@ -326,7 +326,7 @@ ranked_scores_cm <- ranked_scores_all %>% filter(ENSEMBL %in% protein_coding_exp
 ranked_scores_cm <- ranked_scores_cm %>% distinct(ENSEMBL, .keep_all = TRUE)
 write.csv(ranked_scores_cm, file.path(out_score, "PPRE_score_sitecount_CM_expressed_protein_coding.csv"), row.names = FALSE)
 
-# the ranked list that is used for the snRNA-seq analysis (Objective2_snRNAseq)
+# the ranked list that is used for the snRNA-seq analysis (`code/08_snrnaseq/`)
 write.table(data.frame(ensembl_genes = ranked_scores_cm$ENSEMBL, symbol = ranked_scores_cm$SYMBOL, score = ranked_scores_cm$PPRE_score_percentile),
             file.path(out_score, "PPRE_sitecount_ranked.bed"), sep = "\t", quote = FALSE, row.names = FALSE)
 print(paste0("cPPRE-RGs list: ", nrow(ranked_scores_cm), " protein-coding genes expressed in cardiomyocytes"))

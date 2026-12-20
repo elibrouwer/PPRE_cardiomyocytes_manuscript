@@ -1,4 +1,4 @@
-# Python packages of the snRNA-seq scripts (Objective2_snRNAseq). Versions are the minimum tested; the analysis was run on the UU MyDRE workspace.
+# Python packages of the snRNA-seq scripts (`code/08_snrnaseq/`). Versions are the minimum tested; the analysis was run on the UU MyDRE workspace.
 numpy>=2.0.2
 pandas>=2.2.3
 scipy>=1.14.1

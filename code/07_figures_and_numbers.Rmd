@@ -10,7 +10,7 @@ output:
     number_sections: true
 ---
 
-This file makes the figures from the result files of steps 3 to 5 and the snRNA-seq tables (`snRNAseq/`), and collects the numbers quoted in the Results. Every panel is saved as its own file (PDF and PNG, `Figure1B_<title>`) in `results/figures/<figure>/`; the numbers go to `results/07_figures_and_numbers/`. It was three notebooks and three scripts before.
+This file makes the figures from the result files of steps 3 to 5 and the snRNA-seq tables (`results/08_snrnaseq/`, made by `code/08_snrnaseq/`), and collects the numbers quoted in the Results. Every panel is saved as its own file (PDF and PNG, `Figure1B_<title>`) in `results/figures/<figure>/`; the numbers go to `results/07_figures_and_numbers/`. It was three notebooks and three scripts before.
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
@@ -362,7 +362,7 @@ suppressPackageStartupMessages({
 set.seed(20261217)
 
 # ---------------------------------------------------------------- paths
-atlas_dir   <- here("snRNAseq", "results")                # tables of the Python analysis in snRNAseq/ (one folder per step)
+atlas_dir   <- out_snrna                                  # tables of the Python analysis in code/08_snrnaseq/ (one folder per step)
 control_dir <- here("data", "controls")                   # site counts of the shuffled and the 500 random motif sets
 out_dir     <- out_step7                                  # numbers of the figures; the figure files go to results/figures/
 
@@ -696,12 +696,12 @@ cat("\nFigures written to", figures_dir, "and numbers to", out_dir, "\n")
 #      excess of the trend on the mean expression (y); the classes are the lowest and highest third on BOTH measures
 #   B. step 8: are these genes expressed differently in nuclei with a PPAR and an RXR transcript than in nuclei with neither (70 donors)?
 #      the same test on all other expressed genes shows what differences appear without any PPRE reason
-# Input : snRNAseq/results/step6_receptor_gating_and_variability/step6_highPPRE_constitutive_vs_dynamic.csv, step8_receptor_positive_genes/step8_positive_vs_negative.csv
+# Input : results/08_snrnaseq/step6_receptor_gating_and_variability/step6_highPPRE_constitutive_vs_dynamic.csv, step8_receptor_positive_genes/step8_positive_vs_negative.csv
 # Output: results/figures/SuppFigure_constitutive_vs_dynamic/ (panels A and B, pdf and png) and results/07_figures_and_numbers/state_genes_numbers.txt (every number shown)
 
 suppressPackageStartupMessages({ library(ggplot2); library(patchwork); library(dplyr); library(ggrepel) })
 
-atlas_dir <- here("snRNAseq", "results")
+atlas_dir <- out_snrna
 out_dir   <- out_step7
 
 # ---------------------------------------------------------------- style (same as in the section on Figures 4 and 5)

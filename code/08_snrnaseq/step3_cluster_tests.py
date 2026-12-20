@@ -11,6 +11,7 @@
 Figures: F_donor_depth.pdf, F_clusters.pdf (UMAP of the clusters and the effect per cluster against random sets), F_random_gene_sets.pdf.
 Numbers for the text are written to numbers_step3.md.
 """
+import os
 import re
 
 import matplotlib
@@ -26,10 +27,10 @@ from sklearn.metrics import adjusted_rand_score
 import helpers
 import settings
 
-N_RANDOM_SETS = 200
+N_RANDOM_SETS = int(os.environ.get("SNRNA_N_RANDOM_SETS", 200))   # lower only for a test run
 NEIGHBOURS_TO_TRY = [10, 15, 20, 30, 50]
 
-OUT = settings.OUT / "step3_cluster_tests"      # every step has its own folder in snRNAseq/results
+OUT = settings.OUT / "step3_cluster_tests"      # every step has its own folder in results/08_snrnaseq
 OUT.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(settings.SEED)
 all_genes, top_genes = helpers.read_gene_lists()

@@ -1,6 +1,6 @@
 # snRNA-seq analysis of the PPRE candidate genes (step 8)
 
-Everything that is run on MyDRE is in this folder. Open `run_snrna_analysis.ipynb` in JupyterLab and run the cells from top to bottom
+The code that is run on MyDRE is in this folder (`code/08_snrnaseq/`); its results are written to `results/08_snrnaseq/`, next to the results of the R steps. Open `run_snrna_analysis.ipynb` in JupyterLab and run the cells from top to bottom
 (each step is a separate python file, so memory is released after every step). Paths and settings are in `settings.py`.
 
 | Step | File | What it does |
@@ -14,7 +14,7 @@ Everything that is run on MyDRE is in this folder. Open `run_snrna_analysis.ipyn
 | 7 | `step7_separate_panels.py` | separate Figure panels |
 | 8 | `step8_receptor_positive_genes.py` | high-PPRE genes in receptor-positive and -negative nuclei |
 
-Output goes to `snRNAseq/results/`, one folder per step (the name of the folder is the name of the python file):
+Output goes to `results/08_snrnaseq/`, one folder per step (the name of the folder is the name of the python file):
 
 | Folder | Content |
 |---|---|
@@ -27,13 +27,13 @@ Output goes to `snRNAseq/results/`, one folder per step (the name of the folder 
 | `step8_receptor_positive_genes/` | `step8_positive_vs_negative.csv`, `step8_continuum.csv`, `F_receptor_genes`, `numbers_step8.md` |
 
 The figures of the manuscript (Figures 4 and 5 and the supplementary figures on the cardiomyocyte states) are drawn in R from these tables by `code/07_figures_and_numbers.Rmd`.
-`make_fake_data.py` makes a small fake atlas to test that the code runs (`python make_fake_data.py fake_data`, see its header; start the steps with the environment variable `SNRNA_DIR` set to that folder).
+`make_fake_data.py` makes a small fake atlas to test that the code runs (`python make_fake_data.py fake_data`, see its header; start the steps with the environment variable `SNRNA_DIR` set to that folder; the results of the test then go to `fake_data/results/08_snrnaseq/`).
 
 ## Running on MyDRE
 
 1. `git pull` in the repository folder. This brings the score table and the gene list (`results/04_ppre_score/`) and the site counts of the control scores (`data/controls/random_motif42_gene_counts.csv.gz`).
 2. The atlas file `ACM_DCM_snRNAseq.h5ad` is found in `data_external/` or in the folder `Section2_snRNAseq` next to the repository folder (`settings.py` tries both; another place can be set with the environment variable `SNRNA_ATLAS`).
-3. Open `run_snrna_analysis.ipynb` and run the cells from top to bottom. Nothing else has to be changed: all results are written to `snRNAseq/results/<step>/`; commit and push them to bring them back to the other computer.
+3. Open `run_snrna_analysis.ipynb` and run the cells from top to bottom. Nothing else has to be changed: all results are written to `results/08_snrnaseq/<step>/`; commit and push them to bring them back to the other computer.
 
 ## Input files
 
@@ -52,6 +52,7 @@ as a percentile among genes of similar promoter: 100 groups by promoter length x
 ## Status
 
 * This analysis runs on MyDRE, where the atlas file is. It is not run by the R steps and it was not re-run for the layout of this repository (only the code was tested on fake data).
-  The tables in `results/` come from the MyDRE run of 17-19 December 2026.
-* That run used the control counts (`random_motif42_gene_counts.csv.gz`) of the earlier (Ensembl) promoter windows. The file in `code/random_motif_null/` is now counted on the UCSC windows of the score, like
-  the score itself. Step 4 (gene-level slopes against the 500 control scores) and the numbers that depend on it have to be run again on MyDRE with the new file.
+  The tables in `results/08_snrnaseq/` come from the MyDRE run of 17-19 December 2026.
+* That run used the control counts (`random_motif42_gene_counts.csv.gz`) of the earlier (Ensembl) promoter windows. The file in `data/controls/` (made by `code/random_motif_null/`) has been counted again on the UCSC windows
+  of the score, like the score itself (per-gene correlation with the old counts 0.99, mean 158.7 instead of 154.2 sites per gene). Step 4 (gene-level slopes against the 500 control scores) and the numbers that depend on it
+  have to be run again on MyDRE with the new file.

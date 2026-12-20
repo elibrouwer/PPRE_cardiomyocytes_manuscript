@@ -36,7 +36,7 @@ N_PLACEBO = int(__import__("os").environ.get("SNRNA_N_PLACEBO", 50))   # placebo
 TOP_FRACTION = 0.10
 DETECT_MIN = int(__import__("os").environ.get("SNRNA_DETECT_MIN", 0))   # detected = more than this many counts (0 on real data; higher only for the fake data)
 MIN_NUCLEI_GATING = int(__import__("os").environ.get("SNRNA_MIN_NUCLEI_GATING", 30))   # per donor and group
-OUT = settings.OUT / "step6_receptor_gating_and_variability"      # every step has its own folder in snRNAseq/results
+OUT = settings.OUT / "step6_receptor_gating_and_variability"      # every step has its own folder in results/08_snrnaseq
 OUT.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(settings.SEED)
 

@@ -24,7 +24,7 @@ N_PERMUTATIONS = 1000
 MIN_DONORS = 5
 MIN_DETECTED = 0.20     # a gene must have at least 1 CPM in 20% of the pseudobulks
 
-OUT = settings.OUT / "step4_gene_level_tests"      # every step has its own folder in snRNAseq/results
+OUT = settings.OUT / "step4_gene_level_tests"      # every step has its own folder in results/08_snrnaseq
 OUT.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(settings.SEED)
 

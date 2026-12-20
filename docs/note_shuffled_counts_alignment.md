@@ -22,3 +22,8 @@ not with `05_score_evaluation.Rmd`, which defines the responders a little differ
 
 The real motifs are still above all 100 shuffled copies, but the shuffled copies now vary five times as much and the gap in GSE53399 is smaller. `code/05_score_evaluation.Rmd` has to be knitted again
 to renew the tables, the figure and the numbers of the permutation test.
+
+**The two control tables of Figure 4C** (`data/controls/site_counts_real_shuffled.csv.gz` and `data/controls/random_motif42_gene_counts.csv.gz`) were counted on the earlier (Ensembl) promoter windows with a
+rule based on the distance to the TSS, while the score uses the UCSC windows. Both were counted again on 20 December 2026 on the UCSC windows (`code/promoter_window_scans/count_sites.py`, `code/random_motif_null/count_random_sets.py`),
+so real, permuted, reversed, shuffled and random motifs are now all counted in the same windows (19,541 genes instead of 19,332). The counts of the real motifs are the `n_sites` of the score table for every gene;
+the 500 random sets correlate 0.99 per gene with the old counts (mean 158.7 instead of 154.2 sites per gene). Figure 4C, step 7 and step 4 of the snRNA-seq analysis have to be run again to renew their numbers.

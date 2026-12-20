@@ -18,7 +18,7 @@ from scipy import stats
 import helpers
 import settings
 
-OUT = settings.OUT / "step2_atlas_figures"      # every step has its own folder in snRNAseq/results
+OUT = settings.OUT / "step2_atlas_figures"      # every step has its own folder in results/08_snrnaseq
 OUT.mkdir(parents=True, exist_ok=True)
 all_genes, top_genes = helpers.read_gene_lists()
 numbers = {}

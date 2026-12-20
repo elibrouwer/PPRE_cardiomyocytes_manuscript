@@ -45,6 +45,7 @@ out_score       <- file.path(results_dir, "04_ppre_score")
 out_evaluation  <- file.path(results_dir, "05_score_evaluation")
 out_controls    <- file.path(results_dir, "06_motif_controls")
 out_step7       <- file.path(results_dir, "07_figures_and_numbers")
+out_snrna       <- file.path(results_dir, "08_snrnaseq")        # written by the Python steps in code/08_snrnaseq/ (one folder per step)
 chipseeker_dir  <- get_path("PPRE_CHIPSEEKER_DIR", file.path(out_hits, "ChIPseeker_output"))   # promoter annotation per motif, written by `03_motif_hits.Rmd`
 for (d in c(figures_dir, tables_dir, out_alignment, out_hits, out_score, out_evaluation, out_controls, out_step7,
             chipseeker_dir, evaluation_dir, controls_dir, window_scan_dir)) dir.create(d, showWarnings = FALSE, recursive = TRUE)

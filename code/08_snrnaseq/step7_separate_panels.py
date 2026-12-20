@@ -7,7 +7,7 @@ large everywhere. The page is 7.2 inch wide and 8.4 inch high, which leaves room
       C  cardiomyocyte clusters (3.6 x 2.9)   D  difference per cluster (3.6 x 2.9)
       E  depth (2.4 x 2.5)    F  score (2.4 x 2.5)    G  score without depth (2.4 x 2.5)
 
-It only reads saved results, so it is fast. Output in snRNAseq/results/step7_separate_panels (PDF and PNG).
+It only reads saved results, so it is fast. Output in results/08_snrnaseq/step7_separate_panels (PDF and PNG).
 """
 import matplotlib
 matplotlib.use("Agg")

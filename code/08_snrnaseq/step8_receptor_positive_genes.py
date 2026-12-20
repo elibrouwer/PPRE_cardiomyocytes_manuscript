@@ -11,7 +11,7 @@ B. Continuum. Dose of a nucleus = the smaller of its number of PPAR and RXR tran
    2 or more, again with equal depth. Per donor and gene the slope of log2 CPM on the dose.
 
 The same tests run on all other expressed genes, to see what differences appear without any PPRE reason.
-"negative" means "not detected", not "not expressed". Output in snRNAseq/results/step8_receptor_positive_genes.
+"negative" means "not detected", not "not expressed". Output in results/08_snrnaseq/step8_receptor_positive_genes.
 """
 import matplotlib
 matplotlib.use("Agg")
@@ -23,7 +23,7 @@ from scipy import sparse, stats
 
 import helpers
 import settings
-OUT = settings.OUT / "step8_receptor_positive_genes"      # every step has its own folder in snRNAseq/results
+OUT = settings.OUT / "step8_receptor_positive_genes"      # every step has its own folder in results/08_snrnaseq
 OUT.mkdir(parents=True, exist_ok=True)
 
 MIN_NUCLEI = int(__import__("os").environ.get("SNRNA_MIN_NUCLEI_GATING", 30))     # per donor and group

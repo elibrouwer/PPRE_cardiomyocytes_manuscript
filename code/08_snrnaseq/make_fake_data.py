@@ -4,6 +4,9 @@
     set SNRNA_DIR=fake_data  SNRNA_MIN_NUCLEI=20  SNRNA_N_TOP=150      (PowerShell: $env:SNRNA_DIR="fake_data" etc.)
     python step1_cluster_cardiomyocytes.py   ... and so on
 
+The results of the test run go to fake_data/results/08_snrnaseq/. To make step 3 shorter set SNRNA_N_RANDOM_SETS=20; step 8 needs
+SNRNA_MIN_NUCLEI_GATING=1 and SNRNA_DETECT_MIN=2 on this small data.
+
 The fake data has 14 donors, 600 genes, four cardiomyocyte states and two other cell types.
 It is only for testing that the code runs; the numbers mean nothing.
 """

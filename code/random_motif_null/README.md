@@ -11,7 +11,7 @@ The sites are counted in the promoter windows of the score of step 4 (UCSC windo
 | `make_random_motif_sets_42.py` | draws the random sets of 42 motifs, matched on width, information content and GC content (`rand42_sets_pairs.tsv`: motif pairs; `PPAR_RXR_42motifs_real.meme`: the real motifs) |
 | `make_pool_batches.py` | writes the motifs of the pool (289 motifs) as small MEME batch files, one FIMO scan each |
 | `run_pool_scan_ucsc.sh` | FIMO scan of every pool motif over the promoter windows (Linux or WSL), only the hit centres are kept |
-| `count_random_sets.py` | sites per gene for the 500 sets (the hits of 42 pool motifs together, hits within 10 bp are one site); writes `random_motif42_gene_counts.csv.gz` |
+| `count_random_sets.py` | sites per gene for the 500 sets (the hits of 42 pool motifs together, hits within 10 bp are one site); writes `data/controls/random_motif42_gene_counts.csv.gz` |
 
 Run from the main folder of the repository, with `scan=data_external/promoter_window_scans` (the windows and the FASTA of the windows come from `code/promoter_window_scans/`):
 

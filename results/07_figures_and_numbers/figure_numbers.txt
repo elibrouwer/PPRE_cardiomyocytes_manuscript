@@ -14,14 +14,14 @@ Fig4B PPRE score: AUROC 0.624 (0.555-0.698), 56 genes
 Fig4B Raw site count: AUROC 0.526 (0.448-0.600), 56 genes
 Fig4B Promoter length: AUROC 0.474 (0.398-0.541), 56 genes
 Fig4B Promoter GC: AUROC 0.537 (0.471-0.596), 56 genes
-Fig4C genes ranked: 19329; random motif sets: 500; shuffled copies: 5
-Fig4C Five marker genes (n = 5): real 70.4, random median 57.3 (central 95% 48.9-65.8), shuffled max 66.2, p 0.004, BH 0.009
-Fig4C Published PPRE, all evidence (n = 56): real 62.7, random median 58.0 (central 95% 54.0-61.3), shuffled max 55.2, p 0.002, BH 0.009
-Fig4C Published PPRE, strongest evidence (n = 25): real 65.5, random median 66.8 (central 95% 61.6-71.3), shuffled max 65.2, p 0.665, BH 0.689
-Fig4C PPARA activates gene expression (n = 116): real 52.9, random median 50.0 (central 95% 48.0-52.1), shuffled max 52.3, p 0.004, BH 0.009
-Fig4C Mitochondrial fatty acid oxidation (n = 36): real 65.2, random median 59.3 (central 95% 54.8-64.1), shuffled max 59.5, p 0.010, BH 0.017
-Fig4C TCA cycle (negative control) (n = 21): real 52.7, random median 50.3 (central 95% 45.6-55.0), shuffled max 52.5, p 0.176, BH 0.246
-Fig4C Respiratory chain (negative control) (n = 88): real 42.4, random median 43.6 (central 95% 39.5-47.5), shuffled max 44.7, p 0.689, BH 0.689
+Fig4C genes ranked: 19541; random motif sets: 500; shuffled copies: 5
+Fig4C Five marker genes (n = 5): real 70.7, random median 56.8 (central 95% 46.7-66.5), shuffled max 67.7, p 0.006, BH 0.014
+Fig4C Published PPRE, all evidence (n = 57): real 63.5, random median 58.6 (central 95% 54.5-61.9), shuffled max 57.3, p 0.004, BH 0.014
+Fig4C Published PPRE, strongest evidence (n = 25): real 64.3, random median 64.7 (central 95% 59.4-69.4), shuffled max 63.9, p 0.559, BH 0.559
+Fig4C PPARA activates gene expression (n = 116): real 54.0, random median 51.0 (central 95% 48.7-53.3), shuffled max 54.0, p 0.006, BH 0.014
+Fig4C Mitochondrial fatty acid oxidation (n = 36): real 62.6, random median 56.0 (central 95% 51.0-61.1), shuffled max 55.9, p 0.012, BH 0.021
+Fig4C TCA cycle (negative control) (n = 21): real 51.2, random median 47.5 (central 95% 42.4-52.7), shuffled max 50.0, p 0.096, BH 0.134
+Fig4C Respiratory chain (negative control) (n = 90): real 45.5, random median 45.0 (central 95% 40.4-49.1), shuffled max 45.7, p 0.407, BH 0.475
 Fig4D GSE17251: real AUROC 0.5462, 100 shuffled copies: mean 0.5076, max 0.5307, permutation p 0.0099
 Fig4D GSE53399: real AUROC 0.5425, 100 shuffled copies: mean 0.5159, max 0.5374, permutation p 0.0099
 Fig5A Four fatty acid oxidation genes | adipocyte: median -0.081 (2576 nuclei)

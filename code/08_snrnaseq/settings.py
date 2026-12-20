@@ -1,12 +1,12 @@
 """Paths and settings for the snRNA-seq analysis. Change things here and nowhere else.
 
-All paths are relative to the repository folder (the folder above snRNAseq), or to the
+All paths are relative to the repository folder (two folders above this one), or to the
 folder in the environment variable SNRNA_DIR, which I use for the test run with fake data.
 """
 import os
 from pathlib import Path
 
-ROOT = Path(os.environ.get("SNRNA_DIR", Path(__file__).resolve().parent.parent))   # the repository folder, one level above this folder
+ROOT = Path(os.environ.get("SNRNA_DIR", Path(__file__).resolve().parents[2]))   # the repository folder: code/08_snrnaseq/ is two levels below it
 
 # input files
 # whole heart atlas from CELLxGENE (not on GitHub). The first of these places that has the file is used:
@@ -22,7 +22,7 @@ SCORE_TABLE = ROOT / "results" / "04_ppre_score" / "PPRE_gene_scores_sitecount.c
 CONTROL_COUNTS = ROOT / "data" / "controls" / "random_motif42_gene_counts.csv.gz"  # sites per gene for the 500 control scores (columns n_...)
 
 # output folder: every step writes to its own subfolder
-OUT = ROOT / "snRNAseq" / "results"
+OUT = ROOT / "results" / "08_snrnaseq"
 
 # settings
 N_TOP = int(os.environ.get("SNRNA_N_TOP", 2000))   # genes in the "top list"
