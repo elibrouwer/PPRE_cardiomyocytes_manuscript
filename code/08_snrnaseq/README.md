@@ -52,7 +52,6 @@ as a percentile among genes of similar promoter: 100 groups by promoter length x
 ## Status
 
 * This analysis runs on MyDRE, where the atlas file is. It is not run by the R steps and it was not re-run for the layout of this repository (only the code was tested on fake data).
-  The tables in `results/08_snrnaseq/` come from the MyDRE run of 17-19 December 2026.
-* That run used the control counts (`random_motif42_gene_counts.csv.gz`) of the earlier (Ensembl) promoter windows. The file in `data/controls/` (made by `code/random_motif_null/`) has been counted again on the UCSC windows
-  of the score, like the score itself (per-gene correlation with the old counts 0.99, mean 158.7 instead of 154.2 sites per gene). Step 4 (gene-level slopes against the 500 control scores) and the numbers that depend on it
-  have to be run again on MyDRE with the new file.
+  The tables in `results/08_snrnaseq/` come from the MyDRE run of 17-19 December 2026; step 4 (gene-level slopes against the 500 control scores) and the numbers that depend on it were run again on 21 December 2026.
+* The control counts (`random_motif42_gene_counts.csv.gz`) of the earlier (Ensembl) promoter windows were replaced by the file in `data/controls/` (made by `code/random_motif_null/`), counted on the UCSC windows
+  of the score, like the score itself (per-gene correlation with the old counts 0.99, mean 158.7 instead of 154.2 sites per gene). The re-run of step 4 used this new file.
