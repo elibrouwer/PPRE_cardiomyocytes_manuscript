@@ -1,21 +1,18 @@
 # Results
 
-Everything in this folder is written by the steps in `code/`: the R steps, and on MyDRE the Python steps of `code/08_snrnaseq/` (folder `08_snrnaseq/`).
-The folder is organised by what a file is, not by when it was made:
+Everything here is written by the steps in `code/`: the R steps, and on MyDRE the Python steps of `code/08_snrnaseq/`. The folder is organised by what a file is:
 
 | Folder | Content |
 |---|---|
-| `figures/` | One folder per figure. Every panel of a composed figure is saved as its own file, `Figure<N><letter>_<title>.pdf` and `.png` (for example `Figure1E_hits_vs_motif_width.pdf`). Where the panels were combined into one picture this is `Figure<N>_assembled`. |
+| `figures/` | One folder per figure; every panel is its own file, `Figure<N><letter>_<title>.pdf` and `.png` (for example `Figure1E_hits_vs_motif_width.pdf`); combined pictures are `Figure<N>_assembled`. |
 | `tables/` | The supplementary tables of the manuscript (Tables S3 and S4). |
-| `01_motif_alignment/` ... `08_snrnaseq/` | Everything else a step writes, in a folder with the number and name of that step: tables, gene lists, extra plots, and the numbers quoted in the text. |
+| `01_motif_alignment/` ... `08_snrnaseq/` | Everything else a step writes: tables, gene lists, extra plots and the numbers quoted in the text. |
 
-The steps are run in the order of their number (see the main `README.md`); a step reads the folders of the steps before it, so no file has to be moved by hand.
-The locations are set in `paths.R` (`figures_dir`, `tables_dir`, `out_hits`, `out_score`, ...). `save_panel()` in `paths.R` makes the file names.
+A step reads the folders of the steps before it, so no file has to be moved by hand. Locations are set in `paths.R` (`figures_dir`, `tables_dir`, `out_hits`, `out_score`, ...); `save_panel()` there makes the file names.
 
 ## Figures
 
-The figure names are those of the figure slides (`PPRE_manuscript_images`). Supplementary figures without a number there have the name of their topic;
-rename them in the `save_panel()` call of the notebook when the number is known.
+Names follow the figure slides (`PPRE_manuscript_images`). Supplementary figures without a number there carry the name of their topic.
 
 | Folder in `figures/` | Panels | Made in |
 |---|---|---|
@@ -30,12 +27,11 @@ rename them in the `save_panel()` call of the notebook when the number is known.
 | `SuppFigure_states_and_receptors/` | A variance between cardiomyocyte states, B receptor-positive nuclei | 07 |
 | `SuppFigure_constitutive_vs_dynamic/` | A classes of the high-PPRE genes, B expression in receptor-positive nuclei | 07 |
 
-Not made by the code: Figure 1C and the protein structure slides. The figures of the Python steps (cardiomyocyte atlas, cluster tests, gene-level tests, receptor gating) are in `08_snrnaseq/`.
-
+The figures of the Python steps (atlas, cluster tests, gene-level tests, receptor gating) are in `08_snrnaseq/`.
 
 ## Step folders
 
-Everything that is not a figure panel or a supplementary table. The figures of a step that are only drafts (not in the manuscript) stay in the step folder.
+Everything that is not a figure panel or a supplementary table; draft figures stay in the step folder.
 
 ### `01_motif_alignment/` (notebook `01_motif_alignment.Rmd`)
 
@@ -97,7 +93,7 @@ Everything that is not a figure panel or a supplementary table. The figures of a
 
 ### `08_snrnaseq/` (Python steps in `code/08_snrnaseq/`, run on MyDRE)
 
-One folder per Python step, named after the file that writes it. The folder is written on MyDRE and brought back with git; see `code/08_snrnaseq/README.md`.
+One folder per Python step, written on MyDRE and brought back with git (see `code/08_snrnaseq/README.md`).
 
 | Folder | Content |
 |---|---|
@@ -109,13 +105,13 @@ One folder per Python step, named after the file that writes it. The folder is w
 | `step7_separate_panels/` | every panel of the atlas figure as its own file (`A_control_genes` ... `G_score_without_depth`) and `atlas_figure_assembled` |
 | `step8_receptor_positive_genes/` | `step8_positive_vs_negative.csv`, `step8_continuum.csv`, `F_receptor_genes`, `numbers_step8.md` |
 
-Figures 4 and 5 and the supplementary figures on the cardiomyocyte states are drawn from these tables by step 7 of the R steps (`code/07_figures_and_numbers.Rmd`).
-The two largest tables of the repository are here: `step2_atlas_figures/atlas_module_scores.csv.gz` and `cardiomyocyte_scores.csv` (about 38 MB together).
+Figures 4 and 5 and the supplementary figures on the cardiomyocyte states are drawn from these tables by `code/07_figures_and_numbers.Rmd`.
+The two largest tables of the repository are `step2_atlas_figures/atlas_module_scores.csv.gz` and `cardiomyocyte_scores.csv` (about 38 MB together).
 
 ## Not in this folder
 
 - `data/controls/`: the counts of the random and shuffled motifs (counted in the UCSC promoter windows of the score by `code/promoter_window_scans/` and `code/random_motif_null/`), the input of Figures 4C and 5D. Figure 4D uses the corrected table `data/tables/site_counts_real_and_shuffled_motifs.csv.gz` (see `docs/note_shuffled_counts_alignment.md`).
-- Figure 1C (scan schematic) and the structure slides are drawn by hand in the figure slides.
+- Figure 1C (scan schematic) and the protein structure slides are drawn by hand in the figure slides.
 
 ## Open points
 
