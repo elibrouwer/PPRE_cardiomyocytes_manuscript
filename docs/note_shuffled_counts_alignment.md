@@ -27,3 +27,11 @@ to renew the tables, the figure and the numbers of the permutation test.
 rule based on the distance to the TSS, while the score uses the UCSC windows. Both were counted again on 20 December 2026 on the UCSC windows (`code/promoter_window_scans/count_sites.py`, `code/random_motif_null/count_random_sets.py`),
 so real, permuted, reversed, shuffled and random motifs are now all counted in the same windows (19,541 genes instead of 19,332). The counts of the real motifs are the `n_sites` of the score table for every gene;
 the 500 random sets correlate 0.99 per gene with the old counts (mean 158.7 instead of 154.2 sites per gene). Figure 4C, step 7 and step 4 of the snRNA-seq analysis have to be run again to renew their numbers.
+
+## Re-run of steps 5 and 7 (20 December 2026)
+
+* Step 5 was already run on the corrected table (permutation test unchanged: real 0.546 / 0.542 against shuffled means 0.508 / 0.516).
+* Step 7 was re-run with the UCSC-window control tables: Figure 4C now ranks 19,541 genes (before 19,329).
+* Step 5 did not rename LASS1 to CERS1 (step 7 did), so Figure 4B used 56 published genes and Figure 4C 57. Step 5 now renames it: 57 genes in both panels,
+  Figure 4B PPRE score AUROC 0.628 (0.558-0.690), before 0.624 (0.555-0.698).
+* Steps 5 and 7 need R 4.5.2 (the saved GRanges objects need the Seqinfo package). `promoter_windows_by_gene.rds` is not in the repository; step 4 makes it.

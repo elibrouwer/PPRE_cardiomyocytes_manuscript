@@ -10,10 +10,10 @@ Fig4A Top 1% responders | ChIP-seq peak in promoter
 (PPARG / RXRA): median 0.546 (0.505-0.645)
 Fig4A Top 1% responders | PPRE score
 (promoter sequence only): median 0.541 (0.533-0.550)
-Fig4B PPRE score: AUROC 0.624 (0.555-0.698), 56 genes
-Fig4B Raw site count: AUROC 0.526 (0.448-0.600), 56 genes
-Fig4B Promoter length: AUROC 0.474 (0.398-0.541), 56 genes
-Fig4B Promoter GC: AUROC 0.537 (0.471-0.596), 56 genes
+Fig4B PPRE score: AUROC 0.628 (0.558-0.690), 57 genes
+Fig4B Raw site count: AUROC 0.530 (0.466-0.603), 57 genes
+Fig4B Promoter length: AUROC 0.474 (0.403-0.551), 57 genes
+Fig4B Promoter GC: AUROC 0.544 (0.480-0.608), 57 genes
 Fig4C genes ranked: 19541; random motif sets: 500; shuffled copies: 5
 Fig4C Five marker genes (n = 5): real 70.7, random median 56.8 (central 95% 46.7-66.5), shuffled max 67.7, p 0.006, BH 0.014
 Fig4C Published PPRE, all evidence (n = 57): real 63.5, random median 58.6 (central 95% 54.5-61.9), shuffled max 57.3, p 0.004, BH 0.014

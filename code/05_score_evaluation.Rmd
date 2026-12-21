@@ -96,6 +96,7 @@ These sites were not used to build the score. The score is compared with the num
 literature <- read.csv(literature_table)
 literature <- literature[literature$tier %in% c(1, 2, 3) & literature$ref_class == "TSS" & literature$window_final == "yes", ]
 literature$symbol <- toupper(trimws(sub("\\s*\\(.*$", "", literature$Gene_symbol)))
+literature$symbol[literature$symbol == "LASS1"] <- "CERS1"   # LASS1 is the old name of CERS1, the symbol in the score table
 print(paste0("Sites: ", nrow(literature), " in ", length(unique(literature$symbol)), " genes"))
 
 genes$published <- toupper(genes$SYMBOL) %in% literature$symbol
