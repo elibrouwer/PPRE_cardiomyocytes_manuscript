@@ -23,3 +23,7 @@ Thumbs.db
 ~$*
 .Rproj.user/
 Rplots.pdf
+
+# Jupyter/Anaconda leftovers
+.virtual_documents/
+anaconda_projects/
