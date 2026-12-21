@@ -61,12 +61,6 @@ Put the files below in `data_external/` (or set the paths in `paths.R`, or the e
 R 4.5.2 and the packages in `environment/R_packages.csv` (step 7 was run with R 4.4.2); MEME Suite 5.5.7 (FIMO); Python 3.12 with the packages in
 `environment/requirements_snRNAseq.txt` for the snRNA-seq analysis.
 
-## Open points
-
-* The experimental source of the 25 CIS-BP motifs (Supplementary Table S1) is not documented.
-* The scans of the shuffled and random motifs in `code/promoter_window_scans/` and `code/random_motif_null/` are not run by the R steps; they need the genome and several hours of FIMO scanning. Their results are the count tables in `data/controls/`.
-* The snRNA-seq analysis (step 8, MyDRE) has its own open points in `code/08_snrnaseq/README.md`.
-
 ## Citation and license
 
 See `CITATION.cff`. The code is released under the MIT license (`LICENSE`).

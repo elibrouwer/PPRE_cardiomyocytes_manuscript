@@ -114,12 +114,9 @@ The two largest tables of the repository are here: `step2_atlas_figures/atlas_mo
 
 ## Not in this folder
 
-- `data/controls/`: the counts of the random and shuffled motifs, the input of Figure 4C.
-- Figure 1C and the structure slides are drawn by hand in the figure slides.
+- `data/controls/`: the counts of the random and shuffled motifs (counted in the UCSC promoter windows of the score by `code/promoter_window_scans/` and `code/random_motif_null/`), the input of Figures 4C and 5D. Figure 4D uses the corrected table `data/tables/site_counts_real_and_shuffled_motifs.csv.gz` (see `docs/note_shuffled_counts_alignment.md`).
+- Figure 1C (scan schematic) and the structure slides are drawn by hand in the figure slides.
 
 ## Open points
 
 - The numbering of the supplementary figures is provisional: SuppFigure1 = motif similarity, SuppFigure2 = logo alignment, SuppFigure3 = motif statistics. The other supplementary figures carry the name of their topic until the numbers are final; to rename one, change the string in its `save_panel()` call and run the notebook again.
-- Figure 4C uses the counts of the random and shuffled motifs in `data/controls/`, counted in the same UCSC promoter windows as the score (`code/promoter_window_scans/`, `code/random_motif_null/`). Figure 4C and its numbers in `07_figures_and_numbers/figure_numbers.txt` were made with these counts. Figure 4D uses the corrected table `data/tables/site_counts_real_and_shuffled_motifs.csv.gz` (see `docs/note_shuffled_counts_alignment.md`).
-- `08_snrnaseq/step4_gene_level_tests/` (and with it Figure 5D) comes from the MyDRE run with the earlier (Ensembl-window) control counts. Step 4 has to be run again on MyDRE with the current `data/controls/random_motif42_gene_counts.csv.gz`.
-- `Figure1C` (scan schematic) is not made by code.
