@@ -405,6 +405,43 @@ run_ora(ranked_scores_cm, "CM_expressed_universe_CM")
 run_ora(ranked_scores_all, "all_genes_scored_universe_scored")
 ```
 
+## Smaller gene lists and GSEA
+
+The same over-representation analysis for shorter lists (top 500, 1,000, 10% and 2,000), with the cardiomyocyte-expressed genes as universe,
+and a gene set enrichment analysis (GSEA) of the full ranked list, which needs no cutoff.
+
+```{r p05-ORA-list-sizes}
+universe_entrez <- bitr(ranked_scores_cm$SYMBOL, fromType = "SYMBOL", toType = "ENTREZID", OrgDb = org.Hs.eg.db)
+list_sizes <- c(500, 1000, round(0.1 * nrow(ranked_scores_cm)), 2000, 5000)
+size_results <- list()
+size_summary <- data.frame(top_n = list_sizes, significant_terms = NA)
+for (i in seq_along(list_sizes)){
+  top_entrez <- bitr(head(ranked_scores_cm$SYMBOL, list_sizes[i]), fromType = "SYMBOL", toType = "ENTREZID", OrgDb = org.Hs.eg.db)
+  ora_df <- as.data.frame(enrichGO(gene = top_entrez$ENTREZID, universe = universe_entrez$ENTREZID, OrgDb = org.Hs.eg.db, ont = "BP",
+                                   pAdjustMethod = "BH", pvalueCutoff = 0.05, qvalueCutoff = 0.2, minGSSize = 10, readable = TRUE))
+  size_summary$significant_terms[i] <- nrow(ora_df)
+  if (nrow(ora_df) > 0) size_results[[i]] <- cbind(top_n = list_sizes[i], ora_df)
+}
+write.csv(size_summary, file.path(out_score, "ORA_GOBP_list_size_summary.csv"), row.names = FALSE)
+write.csv(bind_rows(size_results), file.path(out_score, "ORA_GOBP_list_size_terms.csv"), row.names = FALSE)
+print(size_summary)
+```
+
+```{r p05-GSEA}
+# every Entrez ID once, in the order of the ranked list (PPRE score, ties on the number of sites)
+ranked_entrez <- ranked_scores_cm %>% dplyr::select(SYMBOL, PPRE_score_percentile, n_sites) %>% inner_join(universe_entrez, by = "SYMBOL", relationship = "many-to-many") %>% distinct(ENTREZID, .keep_all = TRUE)
+# GSEA statistic: the position counted from the bottom; genes with the same score and number of sites get the same value
+ranked_entrez$position <- rev(seq_len(nrow(ranked_entrez)))
+ranked_entrez$statistic <- ave(ranked_entrez$position, ranked_entrez$PPRE_score_percentile, ranked_entrez$n_sites)
+gene_list <- setNames(ranked_entrez$statistic, ranked_entrez$ENTREZID)
+set.seed(1)
+gsea_result <- gseGO(geneList = gene_list, OrgDb = org.Hs.eg.db, ont = "BP", minGSSize = 10, maxGSSize = 500,
+                     pvalueCutoff = 0.05, pAdjustMethod = "BH", eps = 0, scoreType = "pos", verbose = FALSE)
+gsea_df <- as.data.frame(gsea_result)
+write.csv(gsea_df, file.path(out_score, "GSEA_GOBP_CM_expressed.csv"), row.names = FALSE)
+print(paste0("GSEA of ", length(gene_list), " Entrez IDs: ", nrow(gsea_df), " significant GO BP terms"))
+```
+
 ## Figure 2 and the supplementary figure on the cPPRE-RGs list
 
 Main Fig. 2: **A** overlap of the promoter-PPRE genes with the GTEx cardiomyocyte-expressed genes, **B** PPRE sites per promoter with the five reference genes, **C** percentile of the reference genes in the PPRE score.
@@ -462,10 +499,28 @@ cat(sprintf("hits in repeats: median %.1f%% (range %.1f-%.1f)
 # ---- supplementary figure B: ORA top 5,000 CM-expressed genes by PPRE score, default background
 go <- read.csv(file.path(out_score, "ORA_GOBP_CM_expressed_default_universe.csv")) %>% arrange(p.adjust) %>% head(15)
 go$GeneRatioNum <- sapply(strsplit(go$GeneRatio, "/"), function(x) as.numeric(x[1]) / as.numeric(x[2]))
-go$Description <- factor(stringr::str_wrap(go$Description, 30), levels = rev(stringr::str_wrap(go$Description, 30)))
-sC <- ggplot(go, aes(GeneRatioNum, Description, size = Count, colour = p.adjust)) + geom_point() + scale_colour_gradient(low = "#D96C6C", high = "#4F86D9") +
-  scale_size_continuous(range = c(3, 8)) + guides(size = guide_legend(order = 1), colour = guide_colourbar(order = 2)) +
-  labs(x = "Gene ratio", y = NULL) + ths + theme(legend.position = "bottom", legend.box = "vertical", legend.key.width = unit(1.8, "cm"), legend.text = element_text(size = 11), axis.text.y = element_text(size = 12), axis.text.x = element_text(size = 11), axis.title.x = element_text(size = 13))
+go$Description <- factor(stringr::str_wrap(go$Description, 45), levels = rev(stringr::str_wrap(go$Description, 45)))
+sC <- ggplot(go, aes(GeneRatioNum, Description, size = Count, colour = p.adjust)) + geom_point() + scale_colour_gradient("Adjusted p", low = "#D96C6C", high = "#4F86D9", labels = scales::label_scientific(digits = 2)) +
+  scale_size_continuous("Genes (n)", range = c(3, 8)) + guides(size = guide_legend(order = 1), colour = guide_colourbar(order = 2)) +
+  labs(x = "Gene ratio", y = NULL) + ths + theme(legend.position = "bottom", legend.title = element_text(size = 11), legend.box = "vertical", legend.key.width = unit(1.2, "cm"), legend.location = "plot", legend.text = element_text(size = 11), axis.text.y = element_text(size = 12), axis.text.x = element_text(size = 11), axis.title.x = element_text(size = 13))
+# ---- the same plot with a second block of heart and metabolism terms (chosen by hand, not by rank)
+selected_terms <- c("calcium ion transport", "striated muscle contraction", "heart process", "cardiac muscle contraction",
+                    "cardiac conduction", "fatty acid catabolic process", "fatty acid oxidation",
+                    "heart morphogenesis", "regulation of heart contraction", "cardiac muscle cell action potential")
+go_all <- read.csv(file.path(out_score, "ORA_GOBP_CM_expressed_default_universe.csv")) %>% arrange(p.adjust)
+go_all$rank <- seq_len(nrow(go_all))
+go_two <- go_all %>% filter(rank <= 15 | Description %in% selected_terms)
+go_two$block <- factor(ifelse(go_two$rank <= 15, "Top 15", "Selected"), levels = c("Top 15", "Selected"))
+go_two$GeneRatioNum <- sapply(strsplit(go_two$GeneRatio, "/"), function(x) as.numeric(x[1]) / as.numeric(x[2]))
+go_two$label <- paste0(go_two$Description, " (", go_two$rank, ")")
+go_two$label <- factor(go_two$label, levels = rev(go_two$label))
+sC_selected <- ggplot(go_two, aes(GeneRatioNum, label, size = Count, colour = p.adjust)) + geom_point() +
+  facet_grid(block ~ ., scales = "free_y", space = "free_y") +
+  scale_colour_gradient("Adjusted p", low = "#D96C6C", high = "#4F86D9", transform = "log10") +
+  scale_size_continuous("Genes (n)", range = c(1.5, 5)) + guides(size = guide_legend(order = 1), colour = guide_colourbar(order = 2)) +
+  labs(x = "Gene ratio", y = NULL) + ths + theme(legend.position = "right", legend.title = element_text(size = 9), axis.text.y = element_text(size = 9), strip.text = element_text(size = 9))
+save_panel(sC_selected, "SuppFigure_cPPRE_RGs", "B", "ORA_top5000_selected_terms", 8, 5.86)
+
 cap <- "A: sites per promoter vs promoter length. B: ORA of the top 5,000 CM-expressed genes by PPRE score, genome-wide background (results with the CM-expressed background in Table S5). C: share of FIMO hits inside repeats per motif."
 supp <- ((sA / sC) + plot_layout(heights = c(1, 1.35))) | sB
 supp <- supp + plot_layout(widths = c(1, 1)) + plot_annotation(tag_levels = "A", caption = stringr::str_wrap(cap, 110), theme = theme(plot.caption = element_text(size = 8, hjust = 0), plot.tag = element_text(size = 14, face = "bold")))

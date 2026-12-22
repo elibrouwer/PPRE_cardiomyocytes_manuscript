@@ -65,6 +65,7 @@ Everything that is not a figure panel or a supplementary table; draft figures st
 | `PPRE_sitesperkb_ranked.bed` | The same list ranked by sites per kb, for comparison |
 | `PPRE_score_sitecount_CM_expressed_protein_coding.csv`, `PPRE_genes_protein_coding_42.csv`, `Motifs_GTEX_cm_expressed_42.csv` | The score restricted to protein-coding genes and to the genes expressed in the GTEx cardiomyocytes |
 | `ORA_GOBP_*.csv`, `ORA_dotplot_*.pdf` | Over-representation analysis (GO biological process) of the top genes, for four choices of gene set and universe |
+| `ORA_GOBP_list_size_*.csv`, `GSEA_GOBP_CM_expressed.csv` | ORA for shorter gene lists and GSEA of the full ranked list |
 | `venn_diagram_42.pdf`, `PPRE_sites_per_promoter_histogram.pdf`, `PPRE_score_reference_genes.pdf`, `sites_vs_promoter_length.pdf`, `PPRE_sites_vs_promoter_length_all_genes.pdf` | Draft versions of the panels of Figure 2 and its supplement (the panels are in `figures/`) |
 | `promoter_windows_by_gene.rds` | The promoter windows (-3 kb/+1 kb), the input of steps 5 and 6. R objects (`*.rds`) are not stored in the repository; step 4 makes this file again |
 
