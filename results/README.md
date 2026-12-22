@@ -104,6 +104,7 @@ One folder per Python step, written on MyDRE and brought back with git (see `cod
 | `step6_receptor_gating_and_variability/` | gating tables, constitutive and state-variable genes (`step6_*.csv`), `numbers_step6.md` |
 | `step7_separate_panels/` | every panel of the atlas figure as its own file (`A_control_genes` ... `G_score_without_depth`) and `atlas_figure_assembled` |
 | `step8_receptor_positive_genes/` | `step8_positive_vs_negative.csv`, `step8_continuum.csv`, `F_receptor_genes`, `numbers_step8.md` |
+| `step9_receptor_umaps/` | `F_receptor_umaps`: PPAR and RXR expression on the UMAP of all nuclei |
 
 Figures 4 and 5 and the supplementary figures on the cardiomyocyte states are drawn from these tables by `code/07_figures_and_numbers.Rmd`.
 The two largest tables of the repository are `step2_atlas_figures/atlas_module_scores.csv.gz` and `cardiomyocyte_scores.csv` (about 38 MB together).

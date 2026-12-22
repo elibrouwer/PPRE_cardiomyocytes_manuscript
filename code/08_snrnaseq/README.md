@@ -13,6 +13,7 @@ Open `run_snrna_analysis.ipynb` in JupyterLab and run the cells from top to bott
 | 6 | `step6_receptor_gating_and_variability.py` | receptor gating and variability |
 | 7 | `step7_separate_panels.py` | separate figure panels |
 | 8 | `step8_receptor_positive_genes.py` | high-PPRE genes in receptor-positive and -negative nuclei |
+| 9 | `step9_receptor_umaps.py` | expression of PPARA/D/G and RXRA/B/G on the UMAP of all nuclei |
 
 The manuscript figures (4, 5 and the supplementary figures on the cardiomyocyte states) are drawn in R from these tables by `code/07_figures_and_numbers.Rmd`.
 `make_fake_data.py` makes a small fake atlas to test that the code runs (`python make_fake_data.py fake_data`; set the environment variable `SNRNA_DIR` to that folder; results go to `fake_data/results/08_snrnaseq/`).

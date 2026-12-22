@@ -34,7 +34,7 @@ Every R step starts with `source(here("paths.R"))`, so no path has to be changed
 | 5 | `code/05_score_evaluation.Rmd` | evaluation of the score: published PPRE genes, hepatocyte response to a PPARα agonist (GEO), ChIP-seq binding (ChIP-Atlas), ceiling analysis, permutation test with 100 shuffled copies of the motifs | tables and the permutation test of Figure 4 |
 | 6 | `code/06_motif_controls.Rmd` | control motifs (5 column-permuted copies and the reversed copy), FIMO scan of the controls (Linux or WSL), specificity test | specificity figure (`results/06_motif_controls/specificity_auc_real_vs_controls.pdf`) |
 | 7 | `code/07_figures_and_numbers.Rmd` | Figure 1 (A, E, F, G), Figures 4 and 5, the supplementary figures on the cardiomyocyte states; the numbers quoted in the Results | the panels in `results/figures/` and the numbers in `results/07_figures_and_numbers/` |
-| 8 | `code/08_snrnaseq/run_snrna_analysis.ipynb` | snRNA-seq analysis of the top-scoring genes in the heart atlas (8 python files, run on MyDRE) | tables and figures in `results/08_snrnaseq/` (one folder per step) |
+| 8 | `code/08_snrnaseq/run_snrna_analysis.ipynb` | snRNA-seq analysis of the top-scoring genes in the heart atlas (9 python files, run on MyDRE) | tables and figures in `results/08_snrnaseq/` (one folder per step) |
 
 The site counts of the shuffled copies (step 5; column-permuted and reversed copies for Figure 4C) come from `code/promoter_window_scans/`, those of the 500 random-motif control scores from `code/random_motif_null/`.
 Both count sites in the same promoter windows as the score (UCSC windows of step 4).
