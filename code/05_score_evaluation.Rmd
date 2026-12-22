@@ -253,6 +253,10 @@ experiments$set <- case_when(
   experiments$antigen == "RXRA" ~ "RXRA_other_cells",
   TRUE ~ NA_character_)
 experiments <- experiments[!is.na(set)]
+
+# experiments that ChIP-Atlas flags as failed quality control in the sample title are not used (two LoVo experiments: SRX359915 and SRX359952)
+print(experiments[grepl("FailedQC", title), .(id, set, cell, title)])
+experiments <- experiments[!grepl("FailedQC", title)]
 print(table(experiments$set))
 ```
 
