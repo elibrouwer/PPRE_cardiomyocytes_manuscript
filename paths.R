@@ -20,6 +20,7 @@ motif_table     <- here("data", "tables", "motif_summary_42.csv")
 external_dir    <- get_path("PPRE_EXTERNAL_DIR", here("data_external"))
 fimo_dir        <- get_path("PPRE_FIMO_DIR", file.path(external_dir, "FIMO_results_human42_unmasked"))   # one folder per batch, each with fimo.tsv
 hit_ranges_dir  <- get_path("PPRE_HIT_RANGES_DIR", file.path(external_dir, "hit_ranges_rds"))             # written by 03_motif_hits.Rmd
+bed_dir         <- get_path("PPRE_BED_DIR", file.path(external_dir, "bed"))                             # BED files of all hits and merged regions (Zenodo), written by 03_motif_hits.Rmd
 gtex_dir        <- get_path("PPRE_GTEX_DIR", file.path(external_dir, "GTEX_single_nuclear_data"))
 h3k27ac_dir     <- get_path("PPRE_H3K27AC_DIR", file.path(external_dir, "H3K27ac"))                        # HCM and PLN tables + hg19ToHg38.over.chain
 rmsk_file       <- get_path("PPRE_RMSK", file.path(external_dir, "rmsk_hg38.bed"))                         # UCSC RepeatMasker hg38 (first three columns); downloaded by 03_motif_hits.Rmd if missing

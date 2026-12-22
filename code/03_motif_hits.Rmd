@@ -325,6 +325,52 @@ print(sprintf("Hits %s | merged regions %s | covered bp %s | coverage %.2f%% of 
 rm(all_hits, merged_regions)
 ```
 
+## BED files of all hits and merged regions
+
+The files that go to Zenodo, to overlap the hits with for example WGS or GWAS variants. BED starts at 0 and FIMO starts
+at 1, so 1 is subtracted from the start. One file per motif with all its hits, and one file with the merged regions
+(overlapping or directly adjacent hits of all motifs) and the motifs found in each region.
+
+```{r p03-export-bed}
+dir.create(file.path(bed_dir, "hits_per_motif"), showWarnings = FALSE, recursive = TRUE)
+ucsc_names <- seqnames(BSgenome.Hsapiens.UCSC.hg38)
+motif_ranges <- list()
+
+for (fimo_file_path in fimo_file_paths){
+  hits <- fread(fimo_file_path, sep = "\t", header = TRUE, fill = TRUE, colClasses = "character",
+                select = c("motif_id", "sequence_name", "start", "stop", "strand", "score", "p-value", "q-value"))
+  hits <- hits[!is.na(start) & start != "" & !startsWith(motif_id, "#")]           # fimo.tsv ends with comment lines
+  sequences <- unique(hits$sequence_name)
+  hits[, chrom := ensembl_to_ucsc(sequences, ucsc_names)[match(sequence_name, sequences)]]
+  hits[, `:=`(chromStart = as.integer(start) - 1L, chromEnd = as.integer(stop))]
+
+  for (motif in unique(hits$motif_id)){
+    bed <- hits[motif_id == motif, .(chrom, chromStart, chromEnd, motif_id, score, strand, `p-value`, `q-value`)]
+    setorder(bed, chrom, chromStart)
+    setnames(bed, "chrom", "#chrom")          # header line starts with #, so bedtools and tabix skip it
+    fwrite(bed, file.path(bed_dir, "hits_per_motif", paste0(motif, ".bed.gz")), sep = "\t", quote = FALSE)
+    motif_ranges[[motif]] <- GRanges(bed[["#chrom"]], IRanges(bed$chromStart + 1L, bed$chromEnd))
+  }
+  rm(hits); gc(verbose = FALSE)
+}
+
+regions <- reduce(do.call(c, unname(motif_ranges)))
+motifs_in_region <- character(length(regions))
+n_motifs_in_region <- integer(length(regions))
+for (motif in sort(names(motif_ranges))){
+  found <- which(overlapsAny(regions, motif_ranges[[motif]]))
+  motifs_in_region[found] <- paste0(motifs_in_region[found], motif, ",")
+  n_motifs_in_region[found] <- n_motifs_in_region[found] + 1L
+}
+region_bed <- data.table("#chrom" = as.character(seqnames(regions)), chromStart = start(regions) - 1L, chromEnd = end(regions),
+                         n_motifs = n_motifs_in_region, motifs = sub(",$", "", motifs_in_region))
+setorderv(region_bed, c("#chrom", "chromStart"))
+fwrite(region_bed, file.path(bed_dir, "PPRE_merged_regions_hg38.bed.gz"), sep = "\t", quote = FALSE)
+print(sprintf("BED files: %d motifs, %s hits, %s merged regions", length(motif_ranges),
+              format(sum(lengths(motif_ranges)), big.mark = ","), format(nrow(region_bed), big.mark = ",")))
+rm(motif_ranges, regions, region_bed)
+```
+
 ## Overlap with differential H3K27ac regions
 
 Two published sets of differentially acetylated regions in cardiomyopathy: HCM (MYBPC3 variants) and ACM/DCM
