@@ -18,7 +18,7 @@ Names follow the figure slides (`PPRE_manuscript_images`). Supplementary figures
 |---|---|---|
 | `Figure1/` | A motifs per receptor, B consensus of the manual and the unsupervised alignment, D Jaccard overlap of the motif hits, E hits against motif width, F hits by motif type, G width by motif type. C (scan schematic) is drawn by hand and not made by code. | 01 (B), 03 (D), 07 (A, E, F, G) |
 | `Figure2/` | A overlap of the promoter-PPRE genes with the GTEx cardiomyocyte genes, B PPRE sites per promoter, C percentile of the reference genes | 04 |
-| `Figure4/` | A hepatocyte responders, B published PPRE genes, C random and shuffled motifs, D permutation test | 07 (D in the section "Figure 4D as a separate figure") |
+| `Figure4/` | A hepatocyte responders, B cardiomyocyte responders, C published PPRE genes, D random and shuffled motifs, E permutation test | 07 (E in the section "Figure 4E as a separate figure") |
 | `Figure5/` | A module scores by cell type, B sequencing depth, C clusters against random gene sets, D gene-level slopes | 07, from the tables of `08_snrnaseq/` |
 | `SuppFigure1/` | motif similarity (one picture) | 01 |
 | `SuppFigure2/` | A logo stack of the unsupervised alignment, B of the manual alignment | 01 |
@@ -74,8 +74,9 @@ Everything that is not a figure panel or a supplementary table; draft figures st
 | File | Content |
 |---|---|
 | `evaluation_hepatocytes.csv`, `evaluation_published_genes.csv`, `evaluation_chip_binding.csv`, `evaluation_ceiling.csv` | AUROC of the score against the genes that respond to PPAR activation in hepatocytes, the published PPRE genes and ChIP-seq binding, and the ceiling that a perfect motif score could reach |
+| `evaluation_cardiomyocytes.csv` | AUROC of the score and of ChIP-seq binding for the genes that respond to the PPARδ agonist GW0742 in iPSC-derived cardiomyocytes (GSE160987) (Figure 4B) |
 | `chip_atlas_experiments_used.csv` | The ChIP-Atlas experiments of the evaluation |
-| `score_permutation_*.csv`, `score_permutation_test.pdf/png` | Permutation test of the score: 0.546/0.542, p = 0.0099 (Figure 4D) |
+| `score_permutation_*.csv`, `score_permutation_test.pdf/png` | Permutation test of the score: 0.546/0.542, p = 0.0099 (Figure 4E) |
 | `evaluation_ceiling_auroc.pdf` | Draft plot of the ceiling |
 
 ### `06_motif_controls/` (notebook `06_motif_controls.Rmd`)
@@ -112,7 +113,7 @@ The two largest tables of the repository are `step2_atlas_figures/atlas_module_s
 
 ## Not in this folder
 
-- `data/controls/`: the counts of the random and shuffled motifs (counted in the UCSC promoter windows of the score by `code/promoter_window_scans/` and `code/random_motif_null/`), the input of Figures 4C and 5D. Figure 4D uses the corrected table `data/tables/site_counts_real_and_shuffled_motifs.csv.gz` (see `docs/note_shuffled_counts_alignment.md`).
+- `data/controls/`: the counts of the random and shuffled motifs (counted in the UCSC promoter windows of the score by `code/promoter_window_scans/` and `code/random_motif_null/`), the input of Figures 4D and 5D. Figure 4E uses the corrected table `data/tables/site_counts_real_and_shuffled_motifs.csv.gz` (see `docs/note_shuffled_counts_alignment.md`).
 - Figure 1C (scan schematic) and the protein structure slides are drawn by hand in the figure slides.
 
 ## Open points

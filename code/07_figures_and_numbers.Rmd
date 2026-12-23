@@ -351,7 +351,7 @@ Figure 4 tests the PPRE score (hepatocyte responders, published PPRE genes, rand
 
 ```{r figures-4-5}
 # The figures for the Results statements in the abstract:
-#   Figure 4            testing the PPRE score (hepatocyte responders, published PPRE genes, random motifs, 100 shuffled copies)
+#   Figure 4            testing the PPRE score (hepatocyte and cardiomyocyte responders, published PPRE genes, random motifs, 100 shuffled copies)
 #   Figure 5            the score in the heart snRNA-seq atlas (cell types, depth, clusters, gene-level slopes)
 #   Supplementary fig.  variation between cardiomyocyte states, receptor-positive nuclei
 # Also writes figure_numbers.txt with every number shown, to check against the text.
@@ -413,14 +413,36 @@ p4a <- ggplot(ceiling_tab, aes(auroc, y)) +
   scale_shape_manual(values = c(GSE17251 = 16, GSE53399 = 17), name = "Responders from") +
   labs(x = "AUROC (0.5 = chance)", y = NULL, title = "Predicting hepatocyte PPARα-agonist responders")
 
-# ---- B. genes with a published PPRE
+# ---- B. cardiomyocyte responders (GW0742, GSE160987): score and ChIP-seq
+cm_labels <- c("PPRE score" = "PPRE score\n(promoter sequence only)",
+               "ChIP-seq binding in the promoter" = "ChIP-seq peak in promoter\n(PPARG / RXRA)")
+cm_tab <- read(out_evaluation, "evaluation_cardiomyocytes.csv") %>% mutate(
+  y = as.numeric(factor(cm_labels[predictor], levels = rev(cm_labels))),
+  panel = factor(paste0("Top ", top, " responders"), levels = c("Top 5% responders", "Top 1% responders")))
+cm_medians <- cm_tab %>% group_by(panel, y) %>% summarise(m = median(auroc), lo = min(auroc), hi = max(auroc), .groups = "drop")
+for (i in which(cm_medians$y == 1)) with(cm_medians[i, ], note("Fig4B %s | %s: median %.3f (%.3f-%.3f)", panel, rev(cm_labels)[y], m, lo, hi))
+for (i in which(cm_tab$predictor == "PPRE score")) with(cm_tab[i, ], note(
+  "Fig4B %s PPRE score: AUROC %.3f (%.3f-%.3f), %d of %d genes", panel, auroc, lower, upper, n_responders, n_genes))
+
+p4cm <- ggplot(cm_tab, aes(auroc, y)) +
+  geom_vline(xintercept = 0.5, linetype = "dashed", colour = GREY, linewidth = 0.3) +
+  geom_segment(data = cm_medians, aes(x = m, xend = m, y = y - 0.3, yend = y + 0.3), linewidth = 0.4) +
+  geom_linerange(data = filter(cm_tab, predictor == "PPRE score"), aes(xmin = lower, xmax = upper), colour = BLUE, linewidth = 0.4) +
+  geom_point(aes(colour = predictor), size = 1.7, alpha = 0.85) +
+  facet_wrap(~panel) +
+  scale_y_continuous(breaks = 1:2, labels = unname(rev(cm_labels)), limits = c(0.5, 2.5)) +
+  scale_x_continuous(limits = c(0.35, 0.65), breaks = seq(0.4, 0.6, 0.1)) +
+  scale_colour_manual(values = c("PPRE score" = BLUE, "ChIP-seq binding in the promoter" = RED), guide = "none") +
+  labs(x = "AUROC (0.5 = chance)", y = NULL, title = "Predicting cardiomyocyte PPARδ-agonist responders")
+
+# ---- C. genes with a published PPRE
 published <- read(out_evaluation, "evaluation_published_genes.csv")
 pub_labels <- c("PPRE score (percentile)" = "PPRE score", "Number of sites" = "Raw site count",
                 "Promoter length" = "Promoter length", "Promoter GC" = "Promoter GC")
 published <- published %>% mutate(row = factor(pub_labels[score], levels = rev(pub_labels)))
-for (i in seq_len(nrow(published))) with(published[i, ], note("Fig4B %s: AUROC %.3f (%.3f-%.3f), %d genes", row, auroc, lower, upper, n_genes))
+for (i in seq_len(nrow(published))) with(published[i, ], note("Fig4C %s: AUROC %.3f (%.3f-%.3f), %d genes", row, auroc, lower, upper, n_genes))
 
-p4b <- ggplot(published, aes(auroc, row, colour = row == "PPRE score")) +
+p4c <- ggplot(published, aes(auroc, row, colour = row == "PPRE score")) +
   geom_vline(xintercept = 0.5, linetype = "dashed", colour = GREY, linewidth = 0.3) +
   geom_linerange(aes(xmin = lower, xmax = upper), linewidth = 0.6) +
   geom_point(size = 2) +
@@ -430,7 +452,7 @@ p4b <- ggplot(published, aes(auroc, row, colour = row == "PPRE score")) +
   labs(x = "AUROC (95% CI)", y = NULL,
        title = sprintf("Ranking %d genes with a published PPRE above all other genes", published$n_genes[1]))
 
-# ---- C. known gene sets: real motifs against random and shuffled motifs (all from the same promoter scan)
+# ---- D. known gene sets: real motifs against random and shuffled motifs (all from the same promoter scan)
 step("reading score table and motif counts")
 score <- read(out_score, "PPRE_gene_scores_sitecount.csv") %>%
   filter(!is.na(ENSEMBL), ENSEMBL != "") %>% distinct(ENSEMBL, .keep_all = TRUE)
@@ -445,7 +467,7 @@ random_cols <- grep("^n_rand", names(genes), value = TRUE)
 strata <- interaction(genes$length_bin, genes$gc_tertile, drop = TRUE)
 percentile <- function(x) ave(x, strata, FUN = function(v) rank(v) / length(v) * 100)
 pct <- vapply(c("real", shuffled_cols, random_cols), function(k) percentile(genes[[k]]), numeric(nrow(genes)))
-note("Fig4C genes ranked: %d; random motif sets: %d; shuffled copies: %d", nrow(genes), length(random_cols), length(shuffled_cols))
+note("Fig4D genes ranked: %d; random motif sets: %d; shuffled copies: %d", nrow(genes), length(random_cols), length(shuffled_cols))
 
 gmt <- strsplit(readLines(here("data", "Reactome_2022.gmt")), "\t")
 reactome <- function(name) {
@@ -476,11 +498,11 @@ set_results <- bind_rows(lapply(names(gene_sets), function(name) {
 })) %>% mutate(p_adj = p.adjust(p, "BH"),
                row = factor(sprintf("%s (n = %d)", set, n), levels = rev(sprintf("%s (n = %d)", set, n))))
 for (i in seq_len(nrow(set_results))) with(set_results[i, ], note(
-  "Fig4C %s: real %.1f, random median %.1f (central 95%% %.1f-%.1f), shuffled max %.1f, p %.3f, BH %.3f",
+  "Fig4D %s: real %.1f, random median %.1f (central 95%% %.1f-%.1f), shuffled max %.1f, p %.3f, BH %.3f",
   row, real, mid, lo, hi, max(unlist(shuffled)), p, p_adj))
 
 key <- c(real = "Real 42 motifs", shuffled = "5 column-shuffled copies", random = "500 random motif sets (central 95%)")
-p4c <- ggplot(set_results, aes(y = row)) +
+p4d <- ggplot(set_results, aes(y = row)) +
   geom_linerange(aes(xmin = lo, xmax = hi, colour = key[["random"]]), linewidth = 2.4) +
   geom_point(aes(x = mid), shape = 124, size = 2, colour = "#555555") +
   geom_point(data = unnest(set_results, shuffled), aes(x = shuffled, colour = key[["shuffled"]]), shape = 4, size = 1.4) +
@@ -491,7 +513,7 @@ p4c <- ggplot(set_results, aes(y = row)) +
   scale_x_continuous(limits = c(36, 86), breaks = seq(40, 75, 5)) +
   labs(x = "Mean PPRE score percentile of the gene set", y = NULL, title = "Specificity for the PPAR/RXR motifs")
 
-# ---- D. permutation test: real motifs against 100 column-shuffled copies (score with 100 length groups)
+# ---- E. permutation test: real motifs against 100 column-shuffled copies (score with 100 length groups)
 # table written by 05_score_evaluation.Rmd; the same panel as a separate figure is made in the third section below
 perm <- read(out_evaluation, "score_permutation_auroc_per_set.csv")
 perm_summary <- perm %>% group_by(dataset) %>% summarise(
@@ -500,9 +522,9 @@ perm_summary <- perm %>% group_by(dataset) %>% summarise(
   p = (1 + sum(auroc[kind == "shuffled"] >= real)) / (1 + n_shuffled), .groups = "drop") %>%
   mutate(label = sprintf("real %.3f\nshuffled mean %.3f\nshuffled max %.3f\np = %.3f (1/%d)", real, shuf_mean, shuf_max, p, n_shuffled + 1))
 for (i in seq_len(nrow(perm_summary))) with(perm_summary[i, ], note(
-  "Fig4D %s: real AUROC %.4f, %d shuffled copies: mean %.4f, max %.4f, permutation p %.4f", dataset, real, n_shuffled, shuf_mean, shuf_max, p))
+  "Fig4E %s: real AUROC %.4f, %d shuffled copies: mean %.4f, max %.4f, permutation p %.4f", dataset, real, n_shuffled, shuf_mean, shuf_max, p))
 
-p4d <- ggplot(filter(perm, kind == "shuffled"), aes(auroc)) +
+p4e <- ggplot(filter(perm, kind == "shuffled"), aes(auroc)) +
   geom_vline(xintercept = 0.5, linetype = "dashed", colour = GREY, linewidth = 0.3) +
   geom_histogram(binwidth = 0.001, boundary = 0.5, fill = "white", colour = GREY, linewidth = 0.3) +
   geom_vline(data = perm_summary, aes(xintercept = real), colour = BLUE, linewidth = 0.8) +
@@ -514,13 +536,14 @@ p4d <- ggplot(filter(perm, kind == "shuffled"), aes(auroc)) +
   labs(x = "AUROC for the top 5% responders (0.5 = chance)", y = "Shuffled motif sets",
        title = "Real motifs against 100 column-shuffled copies of the motifs")
 
-figure4 <- p4a / p4b / p4c / p4d + plot_layout(heights = c(1.15, 0.7, 1.35, 0.85)) + plot_annotation(tag_levels = "A")
-save_fig(figure4, "Figure4", "", "assembled", 180, 240)
+figure4 <- p4a / p4cm / p4c / p4d / p4e + plot_layout(heights = c(1.15, 0.8, 0.7, 1.35, 0.85)) + plot_annotation(tag_levels = "A")
+save_fig(figure4, "Figure4", "", "assembled", 180, 285)
 # the panels as separate files, at the size they have in the figure (180 mm wide; the heights follow the layout above);
-# panel D is saved by the section on Figure 4D further down
+# panel E is saved by the section on Figure 4E further down
 save_fig(p4a, "Figure4", "A", "hepatocyte_responders", 180, 68)
-save_fig(p4b, "Figure4", "B", "published_genes", 180, 41)
-save_fig(p4c, "Figure4", "C", "random_and_shuffled_motifs", 180, 80)
+save_fig(p4cm, "Figure4", "B", "cardiomyocyte_responders", 180, 48)
+save_fig(p4c, "Figure4", "C", "published_genes", 180, 41)
+save_fig(p4d, "Figure4", "D", "random_and_shuffled_motifs", 180, 80)
 
 # ================================================================ Figure 5: the heart atlas
 step("Figure 5")
@@ -790,7 +813,7 @@ save_panel(p_b, "SuppFigure_constitutive_vs_dynamic", "B", "receptor_positive_nu
 writeLines(numbers, file.path(out_dir, "state_genes_numbers.txt")); cat(numbers, sep = "\n")
 ```
 
-# Figure 4D as a separate figure
+# Figure 4E as a separate figure
 
 
 ```{r figure-permutation}
@@ -799,7 +822,7 @@ writeLines(numbers, file.path(out_dir, "state_genes_numbers.txt")); cat(numbers,
 # PPARa agonist (24 h, expressed genes) is computed in GSE17251 and GSE53399. If the real motifs beat all shuffled sets,
 # the permutation p is 1 / (1 + 100) = 0.0099, the smallest value 100 sets can give.
 # Input : results/05_score_evaluation/score_permutation_auroc_per_set.csv  (written by 05_score_evaluation.Rmd)
-# Output: results/figures/Figure4/Figure4D_permutation_test.pdf / .png and results/07_figures_and_numbers/permutation_numbers.txt (every number shown, to check against the text)
+# Output: results/figures/Figure4/Figure4E_permutation_test.pdf / .png and results/07_figures_and_numbers/permutation_numbers.txt (every number shown, to check against the text)
 
 suppressPackageStartupMessages({ library(ggplot2); library(dplyr) })
 
@@ -852,7 +875,7 @@ p <- ggplot(shuffled, aes(auroc)) +
   theme(plot.caption = element_text(colour = INK, size = 6.5, hjust = 0), plot.caption.position = "plot",
         panel.spacing = unit(4, "mm"))
 
-save_panel(p, "Figure4", "D", "permutation_test", 180, 62, units = "mm", dpi = 400)
+save_panel(p, "Figure4", "E", "permutation_test", 180, 62, units = "mm", dpi = 400)
 
 # ---------------------------------------------------------------- numbers shown
 nums <- with(summ, sprintf("Permutation %s, %s: real AUROC %.4f, %d shuffled sets: mean %.4f, max %.4f, gap %+.4f, sets >= real %d, p = %.4f",

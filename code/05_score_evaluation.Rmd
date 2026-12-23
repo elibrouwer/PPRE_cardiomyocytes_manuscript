@@ -10,7 +10,7 @@ output:
     number_sections: true
 ---
 
-This file tests the PPRE score: published PPRE genes, the response of hepatocytes to a PPARα agonist (GEO), ChIP-seq binding (ChIP-Atlas), the highest AUROC a promoter score can reach, and a permutation test against 100 column-shuffled copies of the 42 motifs. The rules were set before the analysis (`docs/score_evaluation_pre_registration_v4.md`).
+This file tests the PPRE score: published PPRE genes, the response of hepatocytes to a PPARα agonist (GEO), ChIP-seq binding (ChIP-Atlas), the response of cardiomyocytes to a PPARδ agonist (GEO), the highest AUROC a promoter score can reach, and a permutation test against 100 column-shuffled copies of the 42 motifs. The rules were set before the analysis (`docs/score_evaluation_pre_registration_v4.md`).
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
@@ -514,6 +514,50 @@ length_bias <- data.frame(length_groups = n_length_groups,
                           mean_percentile_shortest_tenth = mean(percentiles$real[shortest_tenth]))
 write.csv(length_bias, file.path(out_evaluation, "score_permutation_length_bias.csv"), row.names = FALSE)
 print(length_bias, digits = 3)
+```
+
+## Cardiomyocyte response to a PPARδ agonist
+
+iPSC-derived cardiomyocytes treated with the PPARδ agonist GW0742 or left untreated (GSE160987, raw counts). Differential expression with DESeq2,
+genes with a mean normalised count of at least 10. Expressed genes have a mean count above the median, and the responders are the top 5% or 1% of
+these by the DESeq2 statistic. The score and the ChIP-seq peak sets are compared as for the hepatocytes.
+
+```{r p07-cardiomyocytes}
+counts_file <- file.path(evaluation_dir, "GSE160987_counts.csv.gz")
+if (!file.exists(counts_file)) download.file("https://ftp.ncbi.nlm.nih.gov/geo/series/GSE160nnn/GSE160987/suppl/GSE160987_20201015_Dubois_counts.csv.gz",
+                                             counts_file, mode = "wb", quiet = TRUE)
+raw_counts <- read.csv(gzfile(counts_file), check.names = FALSE)
+raw_counts <- raw_counts[!is.na(raw_counts$gene_symbol) & complete.cases(raw_counts[, -1]), ]
+count_matrix <- rowsum(as.matrix(raw_counts[, -1]), group = raw_counts$gene_symbol)     # one row per gene symbol
+
+samples <- grep("^(Control|GW0742) rep", colnames(count_matrix), value = TRUE)
+sample_table <- data.frame(row.names = samples, condition = factor(ifelse(grepl("^Control", samples), "control", "GW0742"), levels = c("control", "GW0742")))
+dds <- DESeq2::DESeqDataSetFromMatrix(round(count_matrix[, samples]), sample_table, ~ condition)
+dds <- DESeq2::estimateSizeFactors(dds)
+dds <- dds[rowMeans(DESeq2::counts(dds, normalized = TRUE)) >= 10, ]
+result <- DESeq2::results(DESeq2::DESeq(dds, quiet = TRUE), name = "condition_GW0742_vs_control")
+response_cm <- data.frame(symbol = rownames(result), expr = result$baseMean, t = result$stat, padj = result$padj)
+print(paste0("Samples: ", paste(samples, collapse = ", ")))
+print(paste0("Genes tested: ", nrow(response_cm), ", with adjusted p < 0.05: ", sum(response_cm$padj < 0.05, na.rm = TRUE)))
+
+cm <- merge(genes, response_cm, by.x = "SYMBOL", by.y = "symbol")
+cm <- cm[cm$expr > median(response_cm$expr), ]                                           # expressed genes
+
+cm_rows <- list()
+for (fraction in c(0.05, 0.01)){
+  responder <- rank(-cm$t) <= round(fraction * nrow(cm))
+  top <- paste0(fraction * 100, "%")
+  interval <- auroc_with_interval(cm$PPRE_score_percentile, responder)
+  cm_rows[[length(cm_rows) + 1]] <- data.frame(top = top, predictor = "PPRE score", detail = "", t(interval), n_genes = nrow(cm), n_responders = sum(responder))
+  for (set_name in used_sets){
+    bound <- as.character(cm$ENTREZID) %in% bound_genes[[set_name]]
+    cm_rows[[length(cm_rows) + 1]] <- data.frame(top = top, predictor = "ChIP-seq binding in the promoter", detail = set_name,
+                                                 auroc = auroc(as.numeric(bound), responder), lower = NA, upper = NA, n_genes = nrow(cm), n_responders = sum(responder))
+  }
+}
+cm_table <- do.call(rbind, cm_rows)
+write.csv(cm_table, file.path(out_evaluation, "evaluation_cardiomyocytes.csv"), row.names = FALSE)
+print(cm_table, digits = 3)
 ```
 
 ## Permutation test
