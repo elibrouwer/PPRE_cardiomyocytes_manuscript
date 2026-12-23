@@ -1,0 +1,4 @@
+# files read by bash and MEME in Linux/WSL keep Unix line endings, also on Windows
+*.sh text eol=lf
+*.meme text eol=lf
+*.txt text eol=lf
