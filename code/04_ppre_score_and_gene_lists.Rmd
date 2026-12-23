@@ -506,7 +506,7 @@ cm   <- read.csv(file.path(gtex_dir, "GTEx_non_zeros_ensembl.csv"))   # same lis
 vl   <- list("Promoter
 PPRE genes" = unique(prom$ENSEMBL), "GTEx CM-
 expressed genes" = unique(cm$ensembl_gene_id))
-p3a  <- ggvenn(vl, show_percentage = FALSE, fill_color = c("#9ecae1", "#fcbba1"), stroke_size = 0.6, set_name_size = 2.8, text_size = 3)
+p3a  <- ggvenn(vl, show_percentage = FALSE, fill_color = c("white", "white"), stroke_size = 0.6, set_name_size = 2.8, text_size = 3)
 n_both <- length(intersect(vl[[1]], vl[[2]])); cat("promoter PPRE genes:", length(vl[[1]]), "| intersection with CM-expressed:", n_both, "\n")
 
 # ---- Fig. 2B: PPRE sites per promoter (fixed -3 kb/+1 kb window) with reference genes
