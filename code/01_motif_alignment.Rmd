@@ -380,6 +380,9 @@ in both panels. Column 1 is the first column of the trimmed canvas.
 # half-sites of the rule-based consensus (columns 2-7 and 9-14 of its 15 columns), moved to the plotted columns
 informative_cols <- which(shared_ic(manual_pfm_padded) > 0.05)
 compact_columns <- max(1, min(informative_cols) - 1):min(ncol(manual_pfm_padded@mat), max(informative_cols) + 1)
+# used by code/09_figure_panels/figure1B.R
+saveRDS(list(manual = manual_pfm_padded@mat[, compact_columns], unsupervised = unsupervised_pfm_padded@mat[, compact_columns]),
+        file.path(out_alignment, "consensus_pfms.rds"))
 make_consensus_figure <- function(columns, save_it) {
   clean_pfm <- function(p, title) {
     m <- p@mat[, columns]; colnames(m) <- seq_along(columns); new("pfm", mat = m, name = title)

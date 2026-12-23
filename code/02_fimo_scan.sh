@@ -2,16 +2,18 @@
 # FIMO scan of the 42 human-source PPAR/RXR motifs over the human genome (GRCh38, not repeat-masked).
 # Run inside WSL / Linux with the MEME Suite (version 5.5.7) installed.
 #
+# Run from the repository folder:  bash code/02_fimo_scan.sh
 # Input  : data/motifs/human42_batches/*.meme   (the 42 motifs in 10 batches of at most four motifs)
-#          Homo_sapiens.GRCh38.dna.primary_assembly.fa   (Ensembl, downloaded separately, 194 sequences)
-# Output : FIMO_results_human42_unmasked/<batch>/fimo.tsv  (one folder per batch)
+#          data_external/Homo_sapiens.GRCh38.dna.primary_assembly.fa   (Ensembl, downloaded separately, 194 sequences)
+# Output : data_external/FIMO_results_human42_unmasked/<batch>/fimo.tsv  (one folder per batch)
 #
 # Settings: --thresh 1e-4 (FIMO default, every hit with p <= 1e-4 is kept), --max-stored-scores 20000000 (so that no
 # hits are dropped by the default limit of 100000) and an order-0 background model calculated from the genome itself.
 set -u
-GENOME=Homo_sapiens.GRCh38.dna.primary_assembly.fa
+EXTERNAL=${PPRE_EXTERNAL_DIR:-data_external}
+GENOME=$EXTERNAL/Homo_sapiens.GRCh38.dna.primary_assembly.fa
 BATCH_DIR=data/motifs/human42_batches
-OUT=FIMO_results_human42_unmasked
+OUT=${PPRE_FIMO_DIR:-$EXTERNAL/FIMO_results_human42_unmasked}
 mkdir -p $OUT/logs
 
 # order-0 background: nucleotide frequencies of the genome (A 0.295, C 0.205, G 0.205, T 0.295)

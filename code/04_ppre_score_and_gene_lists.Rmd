@@ -198,6 +198,40 @@ print(head(score_table, 10))
 saveRDS(promoter_by_gene[gene_table$ENTREZID], file.path(out_score, "promoter_windows_by_gene.rds"))
 ```
 
+## GTEx gene lists
+
+The GTEx gene lists need the score table above, so they are made here (python with `anndata`; set `PPRE_PYTHON` if `python` is not the right one).
+
+```{r p04-gtex-lists}
+Sys.setenv(PPRE_EXTERNAL_DIR = external_dir, PPRE_GTEX_DIR = gtex_dir, PPRE_RESULTS_DIR = results_dir)
+status <- system2(Sys.getenv("PPRE_PYTHON", "python"), shQuote(here("code", "04_make_gtex_gene_lists.py")))
+stopifnot(status == 0)
+```
+
+## Score without the motifs that are enriched in repeats
+
+Sensitivity control: motifs with at least 1.2 times more hits in repeats than expected for their GC content (step 3) are left out
+and the score is calculated again. `05_score_evaluation.Rmd` compares this score with the score of all 42 motifs.
+
+```{r p04-score-without-repeat-motifs}
+repeat_table <- read.csv(file.path(out_hits, "hits_in_repeats_gc_matched_42.csv"))
+repeat_motifs <- repeat_table$motif[repeat_table$fold_gc_matched >= 1.2]
+print(paste0("Motifs left out: ", paste(repeat_motifs, collapse = ", ")))
+
+kept <- !fimo_hits$motif_id %in% repeat_motifs
+kept_points <- GRanges(fimo_hits$chromosome[kept], IRanges(fimo_hits$centre[kept], fimo_hits$centre[kept]))
+kept_sites <- reduce(kept_points, min.gapwidth = merge_distance, ignore.strand = TRUE)
+kept_in_window <- findOverlaps(kept_points, promoter_windows, ignore.strand = TRUE)
+kept_site_gene <- unique(data.table(ENTREZID = promoter_windows$gene_id[subjectHits(kept_in_window)],
+                                    site = subjectHits(findOverlaps(kept_points, kept_sites))[queryHits(kept_in_window)]))
+kept_per_gene <- table(kept_site_gene$ENTREZID)
+n_kept <- as.integer(kept_per_gene[gene_table$ENTREZID])
+n_kept[is.na(n_kept)] <- 0L
+score_kept <- ave(n_kept, gene_table$group, FUN = function(x) rank(x, ties.method = "average") / length(x) * 100)
+write.csv(data.frame(ENTREZID = gene_table$ENTREZID, n_sites = n_kept, PPRE_score_percentile = score_kept),
+          file.path(out_score, "PPRE_score_without_repeat_motifs.csv"), row.names = FALSE)
+```
+
 ## Score against promoter size
 
 The score should not depend on the size or the GC content of the promoter. For comparison the number of sites itself is shown.
@@ -425,6 +459,15 @@ for (i in seq_along(list_sizes)){
 write.csv(size_summary, file.path(out_score, "ORA_GOBP_list_size_summary.csv"), row.names = FALSE)
 write.csv(bind_rows(size_results), file.path(out_score, "ORA_GOBP_list_size_terms.csv"), row.names = FALSE)
 print(size_summary)
+
+# the same list sizes with the default (genome-wide) background, for the summary sheet of Supplementary Table S5
+genome_results <- lapply(list_sizes, function(n){
+  top_entrez <- bitr(head(ranked_scores_cm$SYMBOL, n), fromType = "SYMBOL", toType = "ENTREZID", OrgDb = org.Hs.eg.db)
+  ora_df <- as.data.frame(enrichGO(gene = top_entrez$ENTREZID, OrgDb = org.Hs.eg.db, ont = "BP", pAdjustMethod = "BH",
+                                   pvalueCutoff = 0.05, qvalueCutoff = 0.2, minGSSize = 10, readable = TRUE))
+  data.frame(top_n = n, significant_terms = nrow(ora_df), top_terms = paste(head(ora_df$Description, 5), collapse = "; "))
+})
+write.csv(bind_rows(genome_results), file.path(out_score, "ORA_GOBP_list_size_summary_genome_background.csv"), row.names = FALSE)
 ```
 
 ```{r p05-GSEA}

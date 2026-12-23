@@ -27,3 +27,5 @@ Rplots.pdf
 # Jupyter/Anaconda leftovers
 .virtual_documents/
 anaconda_projects/
+
+results/figures/article/panels/

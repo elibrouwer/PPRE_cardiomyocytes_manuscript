@@ -119,3 +119,7 @@ The two largest tables of the repository are `step2_atlas_figures/atlas_module_s
 ## Open points
 
 - The numbering of the supplementary figures is provisional: SuppFigure1 = motif similarity, SuppFigure2 = logo alignment, SuppFigure3 = motif statistics. The other supplementary figures carry the name of their topic until the numbers are final; to rename one, change the string in its `save_panel()` call and run the notebook again.
+
+## Article figures and tables
+
+`figures/article/` holds Figure1-4 and FigureS1-S7 as numbered in the article (`code/09_figures/`). `tables/` holds Tables S1-S8 (`code/10_supplementary_tables.R` and step 4).

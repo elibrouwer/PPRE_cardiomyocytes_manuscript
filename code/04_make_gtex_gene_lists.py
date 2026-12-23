@@ -2,13 +2,13 @@
 
 Input:  GTEx_8_tissues_snRNAseq_atlas_071421.public_obs.h5ad
         results/04_ppre_score/PPRE_gene_scores_sitecount.csv
-Output: GTEx_non_zeros_ensembl.csv and GTEx_non_zeros_prt_coding.csv
+Output: GTEx_8_genes.csv, GTEx_non_zeros_ensembl.csv and GTEx_non_zeros_prt_coding.csv
 
 Genes are identified by the Ensembl ID stored in the atlas. A few genes have a
 different Ensembl ID in our score table than in the atlas. If the atlas ID has
 no score, the gene is matched by name instead.
 
-Run from the repository folder:  python code/04_make_gtex_gene_lists.py
+Step 4 runs this script itself after it has written the score table.
 The atlas is read from PPRE_GTEX_DIR, or data_external/GTEX_single_nuclear_data.
 """
 import os
@@ -18,10 +18,15 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-external = os.environ.get("PPRE_EXTERNAL_DIR", "data_external")
+repo = Path(__file__).resolve().parents[1]
+external = os.environ.get("PPRE_EXTERNAL_DIR", repo / "data_external")
+results = Path(os.environ.get("PPRE_RESULTS_DIR", repo / "results"))
 gtex_dir = Path(os.environ.get("PPRE_GTEX_DIR", Path(external) / "GTEX_single_nuclear_data"))
 
 atlas = ad.read_h5ad(gtex_dir / "GTEx_8_tissues_snRNAseq_atlas_071421.public_obs.h5ad")
+# every gene of the atlas (all 8 tissues)
+pd.DataFrame({"gene_name": atlas.var_names.astype(str)}).to_csv(gtex_dir / "GTEx_8_genes.csv", index=False)
+
 heart_cm = (atlas.obs["Tissue Site Detail"].astype(str).str.lower().str.contains("heart")
             & atlas.obs["Broad cell type"].astype(str).str.lower().str.contains("myocyte"))
 atlas = atlas[heart_cm.values]
@@ -35,7 +40,7 @@ genes = pd.DataFrame({
 })
 
 # match by name when the atlas ID has no score
-scores = pd.read_csv("results/04_ppre_score/PPRE_gene_scores_sitecount.csv")
+scores = pd.read_csv(results / "04_ppre_score" / "PPRE_gene_scores_sitecount.csv")
 id_of_name = dict(zip(scores["SYMBOL"], scores["ENSEMBL"]))
 atlas_ids = set(genes["ensembl"])
 scored_ids = set(scores["ENSEMBL"])

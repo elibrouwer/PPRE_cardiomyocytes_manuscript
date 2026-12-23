@@ -23,18 +23,23 @@ as a percentile among genes of a similar promoter length (100 groups) and GC con
 
 ## Order to run
 
-Every R step starts with `source(here("paths.R"))`, so no path has to be changed inside a step. Knit the files in RStudio or run `rmarkdown::render("code/03_motif_hits.Rmd")`.
+Every R step starts with `source(here("paths.R"))`, so no path has to be changed inside a step. Run the steps in this order. Knit the files in RStudio or run `rmarkdown::render("code/03_motif_hits.Rmd")`.
 
 | Step | File | What it does | Figures / tables |
 |---|---|---|---|
 | 1 | `code/01_motif_alignment.Rmd` | alignment of the 42 motifs, consensus logos | Figure 1B, Supplementary Figure 1 (motif similarity) and Supplementary Figure 2 (aligned motif logos) |
-| 2 | `code/02_fimo_scan.sh` | FIMO scan of the motifs over the human genome (MEME Suite 5.5.7; Linux or WSL) | |
+| 2 | `code/02_fimo_scan.sh` | `bash code/02_fimo_scan.sh`: FIMO scan of the motifs over the human genome (MEME Suite 5.5.7; Linux or WSL) | |
 | 3 | `code/03_motif_hits.Rmd` | ChIPseeker annotation of the hits, overlap between motifs, overlap with H3K27ac regions, motif statistics, hits in repeats | Figure 1D and Supplementary Figure 3 (motif characteristics); the tables of the Kruskal-Wallis tests |
 | 4 | `code/04_ppre_score_and_gene_lists.Rmd` | PPRE sites per promoter and the PPRE score, overlap with GTEx cardiomyocyte genes, the cPPRE-RGs list, over-representation analysis, Tables S3 and S4 | Figure 2 and the supplementary figure on the cPPRE-RGs (`SuppFigure_cPPRE_RGs`), Tables S3 and S4 |
 | 5 | `code/05_score_evaluation.Rmd` | evaluation of the score: published PPRE genes, hepatocyte response to a PPARα agonist and cardiomyocyte response to a PPARδ agonist (GEO), ChIP-seq binding (ChIP-Atlas), ceiling analysis, permutation test with 100 shuffled copies of the motifs | tables and the permutation test of Figure 4 |
 | 6 | `code/06_motif_controls.Rmd` | control motifs (5 column-permuted copies and the reversed copy), FIMO scan of the controls (Linux or WSL), specificity test | specificity figure (`results/06_motif_controls/specificity_auc_real_vs_controls.pdf`) |
 | 7 | `code/07_figures_and_numbers.Rmd` | Figure 1 (A, E, F, G), Figures 4 and 5, the supplementary figures on the cardiomyocyte states; the numbers quoted in the Results | the panels in `results/figures/` and the numbers in `results/07_figures_and_numbers/` |
 | 8 | `code/08_snrnaseq/run_snrna_analysis.ipynb` | snRNA-seq analysis of the top-scoring genes in the heart atlas (9 python files, run on MyDRE) | tables and figures in `results/08_snrnaseq/` (one folder per step) |
+| 9 | `code/09_figures/` | run `figure1B.R`, `figure1DEFG.R`, `supp_figures3_4.R`, `figureS2.R`, `figureS5A.R` and then `assemble_figures.R` (LaTeX through `tinytex`, R package `pdftools`) | the figures as numbered in the article, in `results/figures/article/` |
+| 10 | `code/10_supplementary_tables.R` | the supplementary tables that step 4 does not write | `results/tables/` (Tables S1, S2, S5, S6/S7, S8) |
+
+Figures 3 and 4 of the article are the files in `results/figures/Figure4/` and `results/figures/Figure5/`. Figure 1C is a hand-drawn scheme (`data/figure_parts/`); the hit and region counts in it are part of the drawing. Tables S6 and S7 are curated by hand.
+Step 4 runs `code/04_make_gtex_gene_lists.py` itself (python with `anndata`; set `PPRE_PYTHON` if needed).
 
 The site counts of the shuffled copies (step 5; column-permuted and reversed copies for Figure 4D) come from `code/promoter_window_scans/`, those of the 500 random-motif control scores from `code/random_motif_null/`.
 Both count sites in the same promoter windows as the score (UCSC windows of step 4).
@@ -49,8 +54,9 @@ Put these files in `data_external/` (or set the paths in `paths.R`, or the envir
 |---|---|
 | FIMO output of step 2 (`FIMO_results_human42_unmasked/`, about 45.7 million hits) | made by `02_fimo_scan.sh`; the tables are also on Zenodo (DOI will be added) |
 | Human genome, GRCh38 primary assembly | Ensembl (`Homo_sapiens.GRCh38.dna.primary_assembly.fa`) |
-| GTEx cardiomyocyte gene lists (`GTEx_non_zeros_ensembl.csv`, `GTEx_non_zeros_prt_coding.csv`, `GTEx_8_genes.csv`) | exported from the GTEx 8-tissue snRNA-seq atlas (`GTEx_8_tissues_snRNAseq_atlas_071421.public_obs.h5ad`). The two `GTEx_non_zeros*.csv` lists are made with `code/04_make_gtex_gene_lists.py` |
+| GTEx cardiomyocyte gene lists (`GTEx_non_zeros_ensembl.csv`, `GTEx_non_zeros_prt_coding.csv`, `GTEx_8_genes.csv`) | made by step 4 (`code/04_make_gtex_gene_lists.py`) from the GTEx 8-tissue snRNA-seq atlas; put `GTEx_8_tissues_snRNAseq_atlas_071421.public_obs.h5ad` in `data_external/GTEX_single_nuclear_data/` |
 | Differential H3K27ac regions of HCM and ACM/DCM (PLN) hearts, `hg19ToHg38.over.chain` | supplementary tables of the original publications, UCSC |
+| `HOCOMOCOv11_full_HUMAN_mono_meme_format.meme` (only to remake the random motif sets, `code/random_motif_null/`) | HOCOMOCO v11 download page |
 | UCSC RepeatMasker hg38 | downloaded by step 3 |
 | GEO series matrix files (GSE17251, GSE53399), ChIP-Atlas peak files | downloaded by step 5 |
 | snRNA-seq atlas of ACM/DCM hearts (`ACM_DCM_snRNAseq.h5ad`) | CELLxGENE data portal (January 2026); on MyDRE it is in the folder `Section2_snRNAseq` next to the repository folder, elsewhere in `data_external/` |

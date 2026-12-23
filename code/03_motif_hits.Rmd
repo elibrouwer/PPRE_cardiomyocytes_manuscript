@@ -77,6 +77,9 @@ The motifs are loaded in in a GRanges object, one motif at a time.
 promoter_zone <- reduce(suppressWarnings(trim(promoters(txdb, upstream = 3100, downstream = 1100))), ignore.strand = TRUE)
 txdb_seqlevels <- seqlevels(txdb)
 
+gene_types <- AnnotationDbi::select(org.Hs.eg.db, keys = keys(org.Hs.eg.db, "ENSEMBL"), keytype = "ENSEMBL", columns = "GENETYPE")
+protein_coding_ids <- gene_types$ENSEMBL[which(gene_types$GENETYPE == "protein-coding")]
+
 # Function to process and annotate one FIMO file (reads the file, annotates every motif in it)
 fimo_analyzer <- function(fimo_file_path, txdb){
   fimo_file <- fread(fimo_file_path, sep = "\t", header = TRUE, fill = TRUE, colClasses = "character",
@@ -111,7 +114,8 @@ fimo_analyzer <- function(fimo_file_path, txdb){
       Mean_width = mean(width(gr_current)),
       Motif_name = motif,
       Sequence = gr_current$motif_seq[1],
-      N_amount_genes = nrow(nearby_peaks),
+      N_amount_genes = nrow(nearby_peaks),            # hits in a promoter (one per hit)
+      N_unique_genes = length(intersect(nearby_peaks$ENSEMBL, protein_coding_ids)),   # protein-coding genes with a hit
       Mean_dist_tss = mean(nearby_peaks$distanceToTSS))
     print(paste0(motif, ": ", format(length(gr_current), big.mark = ","), " hits, ", format(nrow(nearby_peaks), big.mark = ","), " promoter hits"))
   }
@@ -159,6 +163,8 @@ FIMO_chipseeker_results
 write.csv(motif_summary_df, file.path(out_hits, "motif_summary_chipseeker_42.csv"), row.names = FALSE)
 print(paste0("Motifs: ", nrow(motif_summary_df), ", hits: ", format(sum(motif_summary_df$N_amount), big.mark = ","),
              ", promoter hits: ", format(sum(motif_summary_df$N_amount_genes), big.mark = ",")))
+print(sprintf("Protein-coding genes with a promoter hit per motif: mean %.0f, SD %.0f", mean(motif_summary_df$N_unique_genes), sd(motif_summary_df$N_unique_genes)))
+print(sprintf("Hits outside promoters (-3 kb to +1 kb of a TSS): %.1f%%", 100 * (1 - sum(motif_summary_df$N_amount_genes) / sum(motif_summary_df$N_amount))))
 ```
 
 ```{r p03-write-table-xlsx}

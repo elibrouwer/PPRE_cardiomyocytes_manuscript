@@ -309,6 +309,73 @@ write.csv(chip_table, file.path(out_evaluation, "evaluation_chip_binding.csv"), 
 print(chip_table, digits = 3)
 ```
 
+## Differences between two scores (paired bootstrap)
+
+The same resampled genes are used for both scores, so the interval is of the difference in AUROC.
+
+```{r p07-paired-bootstrap}
+paired_auroc_difference <- function(score_a, score_b, label, n_boot = 500){
+  positive <- which(label); negative <- which(!label)
+  differences <- numeric(n_boot)
+  for (b in 1:n_boot){
+    resampled <- c(sample(positive, length(positive), replace = TRUE), sample(negative, length(negative), replace = TRUE))
+    differences[b] <- auroc(score_a[resampled], label[resampled]) - auroc(score_b[resampled], label[resampled])
+  }
+  c(difference = auroc(score_a, label) - auroc(score_b, label), lower = unname(quantile(differences, 0.025)), upper = unname(quantile(differences, 0.975)))
+}
+
+# every gene set: the published genes and the hepatocyte responders
+gene_sets <- list("published PPRE genes" = data.frame(genes, label = genes$published))
+for (dataset in names(hepatocyte_data)){
+  for (fraction in c(0.05, 0.01)){
+    d <- make_responders(hepatocyte_data[[dataset]], fraction, genes)
+    d$label <- d$responder
+    gene_sets[[paste0(dataset, " top ", fraction * 100, "%")]] <- d
+  }
+}
+
+difference_rows <- list()
+for (set_name in names(gene_sets)){
+  d <- gene_sets[[set_name]]
+  for (other in c("n_sites", "promoter_length", "promoter_gc")){
+    difference <- paired_auroc_difference(d$PPRE_score_percentile, d[[other]], d$label)
+    difference_rows[[length(difference_rows) + 1]] <- data.frame(gene_set = set_name, compared_with = other, t(difference))
+  }
+}
+difference_table <- do.call(rbind, difference_rows)
+write.csv(difference_table, file.path(out_evaluation, "evaluation_auroc_differences.csv"), row.names = FALSE)
+print(difference_table, digits = 3)
+```
+
+## Sensitivity control: score without the repeat-enriched motifs
+
+Rule: the score without these motifs is accepted as equal when the hepatocyte AUROC and the published-gene AUROC differ by less than 0.02 and
+the odds ratio is at least 0.90 of the odds ratio of all motifs in at least four of the ChIP-seq sets.
+
+```{r p07-repeat-control}
+without <- read.csv(file.path(out_score, "PPRE_score_without_repeat_motifs.csv"))
+score_without <- function(d) without$PPRE_score_percentile[match(d$ENTREZID, without$ENTREZID)]
+
+control_rows <- list()
+for (set_name in names(gene_sets)){
+  d <- gene_sets[[set_name]]
+  all_motifs <- auroc(d$PPRE_score_percentile, d$label)
+  fewer_motifs <- auroc(score_without(d), d$label)
+  control_rows[[length(control_rows) + 1]] <- data.frame(test = "AUROC", gene_set = set_name, all_motifs = all_motifs,
+                                                         without_repeat_motifs = fewer_motifs, passed = abs(all_motifs - fewer_motifs) < 0.02)
+}
+for (set_name in used_sets){
+  bound <- as.character(genes$ENTREZID) %in% bound_genes[[set_name]]
+  all_motifs <- adjusted_odds_ratio(genes$PPRE_score_percentile, bound, gene_covariates(genes))["odds_ratio"]
+  fewer_motifs <- adjusted_odds_ratio(score_without(genes), bound, gene_covariates(genes))["odds_ratio"]
+  control_rows[[length(control_rows) + 1]] <- data.frame(test = "odds ratio", gene_set = set_name, all_motifs = unname(all_motifs),
+                                                         without_repeat_motifs = unname(fewer_motifs), passed = unname(fewer_motifs >= 0.90 * all_motifs))
+}
+control_table <- do.call(rbind, control_rows)
+write.csv(control_table, file.path(out_evaluation, "evaluation_without_repeat_motifs.csv"), row.names = FALSE)
+print(control_table, digits = 3)
+```
+
 ## What a promoter score can reach at most
 
 Real ChIP-seq binding in the promoter is used as the predictor of the responders (the best a promoter score can do), and the t statistic of the other
