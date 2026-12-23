@@ -40,7 +40,7 @@ as a percentile among genes of similar promoter: 100 groups by promoter length x
 
 ## Status
 
-* The analysis is not run by the R steps and was not re-run for the layout of this repository (only the code was tested on fake data).
-  The tables in `results/08_snrnaseq/` come from the MyDRE run of 17-19 December 2026; step 4 and the numbers that depend on it were run again on 21 December 2026.
+* The analysis is not run by the R steps. The tables in `results/08_snrnaseq/` come from the MyDRE run of 23 December 2026 with the current ranked gene list
+  (step 1 was not repeated: the clustering does not depend on the gene list).
 * The control counts of the earlier (Ensembl) promoter windows were replaced by the file in `data/controls/`, counted on the UCSC windows of the score (per-gene correlation with the old counts 0.99,
   mean 158.7 instead of 154.2 sites per gene). The re-run of step 4 used the new file.

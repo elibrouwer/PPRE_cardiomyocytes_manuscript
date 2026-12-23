@@ -40,7 +40,6 @@ The site counts of the shuffled copies (step 5; column-permuted and reversed cop
 Both count sites in the same promoter windows as the score (UCSC windows of step 4).
 Step 6 stops with a message if the FIMO output of the control motifs is missing: run the scan in the middle of that file (Linux or WSL) and knit it again.
 Step 7 reads the tables of step 8 from `results/08_snrnaseq/`.
-The committed results of step 8 were made with an earlier ranked gene list, in which some genes were missing because of wrong Ensembl IDs in the GTEx gene lists; step 8 has not been rerun with the current `PPRE_sitecount_ranked.bed`.
 
 ## Input data that is not on GitHub
 

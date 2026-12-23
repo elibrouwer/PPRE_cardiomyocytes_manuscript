@@ -34,18 +34,18 @@ Fig5A Four fatty acid oxidation genes | mast cell: median -0.208 (2113 nuclei)
 Fig5A Four fatty acid oxidation genes | mural cell: median -0.252 (170281 nuclei)
 Fig5A Four fatty acid oxidation genes | myeloid cell: median -0.245 (57036 nuclei)
 Fig5A Four fatty acid oxidation genes | unlabelled: median -0.175 (52981 nuclei)
-Fig5A Top 2,000 candidate genes | adipocyte: median 0.056 (2576 nuclei)
-Fig5A Top 2,000 candidate genes | cardiomyocyte: median 0.060 (311418 nuclei)
-Fig5A Top 2,000 candidate genes | neuron: median 0.053 (9586 nuclei)
-Fig5A Top 2,000 candidate genes | endothelial cell: median 0.051 (115548 nuclei)
-Fig5A Top 2,000 candidate genes | fibroblast: median 0.053 (142816 nuclei)
-Fig5A Top 2,000 candidate genes | lymphocyte: median 0.045 (16726 nuclei)
-Fig5A Top 2,000 candidate genes | mast cell: median 0.038 (2113 nuclei)
+Fig5A Top 2,000 candidate genes | adipocyte: median 0.053 (2576 nuclei)
+Fig5A Top 2,000 candidate genes | cardiomyocyte: median 0.062 (311418 nuclei)
+Fig5A Top 2,000 candidate genes | neuron: median 0.052 (9586 nuclei)
+Fig5A Top 2,000 candidate genes | endothelial cell: median 0.052 (115548 nuclei)
+Fig5A Top 2,000 candidate genes | fibroblast: median 0.051 (142816 nuclei)
+Fig5A Top 2,000 candidate genes | lymphocyte: median 0.046 (16726 nuclei)
+Fig5A Top 2,000 candidate genes | mast cell: median 0.039 (2113 nuclei)
 Fig5A Top 2,000 candidate genes | mural cell: median 0.041 (170281 nuclei)
-Fig5A Top 2,000 candidate genes | myeloid cell: median 0.057 (57036 nuclei)
+Fig5A Top 2,000 candidate genes | myeloid cell: median 0.058 (57036 nuclei)
 Fig5A Top 2,000 candidate genes | unlabelled: median 0.059 (52981 nuclei)
-Fig5B cardiomyocyte nuclei: 311418; R2 of score on log depth: 0.515
-Fig5C chosen cluster 5: 10.0%; 200 random sets: median 11.4%, 95th percentile 12.4%, at least as large in 200
+Fig5B cardiomyocyte nuclei: 311418; R2 of score on log depth: 0.561
+Fig5C chosen cluster 5: 10.1%; 200 random sets: median 10.8%, 95th percentile 11.7%, at least as large in 185
 Fig5D contrasts within mean +- 2 SD of the controls: 11 of 12
 Fig5D arrhythmogenic RV vs normal: slope 0.004, controls 0.011 +- 0.010, z -0.8
 Fig5D dilated vs normal: slope 0.029, controls 0.015 +- 0.015, z 1.0
