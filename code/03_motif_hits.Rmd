@@ -260,10 +260,10 @@ motif labels run along the diagonal. Cells with a Jaccard overlap of 30% or more
 
 ```{r p03-motif-jaccard-heatmap, fig.width=7.2, fig.height=5.6}
 inventory <- read.csv(motif_inventory, fileEncoding = "UTF-8-BOM")
-db_short <- c("JASPAR 2026" = "JASPAR", "HOCOMOCO v13/v14 CORE" = "HOCOMOCO", "CIS-BP 3.10" = "CIS-BP")
+db_short <- c("JASPAR 2026" = "JASPAR", "HOCOMOCO v14 CORE" = "HOCOMOCO", "CIS-BP 3.10" = "CIS-BP")
 receptor_levels <- c("PPARA:RXRA", "PPARG:RXRA", "PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG")
 short_label <- function(id) {
-  id <- sub("^(RXR[ABG])\\.H13CORE\\.", "H13.", id)     # HOCOMOCO: RXRA.H13CORE.0.PS.A -> H13.0.PS.A
+  id <- sub("^(RXR[ABG])\\.H14CORE\\.", "H14.", id)     # HOCOMOCO: RXRA.H14CORE.0.PS.A -> H14.0.PS.A
   id <- sub("^[A-Z]+_(M[0-9]+)_3\\.10$", "\\1", id)      # CIS-BP: RXRA_M05883_3.10 -> M05883
   id
 }

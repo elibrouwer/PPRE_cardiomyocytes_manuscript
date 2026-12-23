@@ -72,7 +72,7 @@ letter-probability matrix: alength= 4 w= 19 nsites= 28
 0.250000 0.000000 0.035714 0.714286
 URL https://jaspar.elixir.no/matrix/MA0066.2/
 
-MOTIF RXRA.H13CORE.0.PS.A
+MOTIF RXRA.H14CORE.0.PS.A
 letter-probability matrix: alength= 4 w= 9 nsites= 1000
 0.163	0.419	0.239	0.179
 0.441	0.211	0.149	0.199
@@ -83,5 +83,5 @@ letter-probability matrix: alength= 4 w= 9 nsites= 1000
 0.003	0.032	0.109	0.856
 0.002	0.939	0.014	0.045
 0.987	0.0	0.011	0.002
-URL https://hocomoco13.autosome.org/motif/RXRA.H13CORE.0.PS.A
+URL https://hocomoco14.autosome.org/motif/RXRA.H14CORE.0.PS.A
 

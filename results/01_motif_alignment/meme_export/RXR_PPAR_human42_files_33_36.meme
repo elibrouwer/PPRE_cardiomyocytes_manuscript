@@ -54,7 +54,7 @@ letter-probability matrix: alength= 4 w= 14 nsites= 100 E= 0
  0.010469  0.401457  0.025944  0.562130 
  0.063739  0.470255  0.106704  0.359301 
 
-MOTIF RXRG.H13CORE.1.SM.B 
+MOTIF RXRG.H14CORE.1.SM.B 
 letter-probability matrix: alength= 4 w= 16 nsites= 100 E= 0
  0.333275  0.154865  0.371268  0.140592 
  0.447960  0.082797  0.412780  0.056463 

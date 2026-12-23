@@ -24,7 +24,7 @@ letter-probability matrix: alength= 4 w= 14 nsites= 100 E= 0
  0.009809  0.471935  0.007629  0.510627 
  0.068774  0.481420  0.107598  0.342207 
 
-MOTIF RXRB.H13CORE.0.P.C 
+MOTIF RXRB.H14CORE.0.P.C 
 letter-probability matrix: alength= 4 w= 14 nsites= 100 E= 0
  0.434565  0.048951  0.336663  0.179820 
  0.187812  0.096903  0.614386  0.100899 
@@ -41,7 +41,7 @@ letter-probability matrix: alength= 4 w= 14 nsites= 100 E= 0
  0.926074  0.011988  0.036963  0.024975 
  0.207792  0.246753  0.428571  0.116883 
 
-MOTIF RXRB.H13CORE.1.SM.B 
+MOTIF RXRB.H14CORE.1.SM.B 
 letter-probability matrix: alength= 4 w= 17 nsites= 100 E= 0
  0.322855  0.180588  0.260990  0.235567 
  0.275132  0.079476  0.549709  0.095683 
@@ -61,7 +61,7 @@ letter-probability matrix: alength= 4 w= 17 nsites= 100 E= 0
  0.289725  0.281674  0.144280  0.284322 
  0.243220  0.151377  0.470021  0.135381 
 
-MOTIF RXRB.H13CORE.2.PS.A 
+MOTIF RXRB.H14CORE.2.PS.A 
 letter-probability matrix: alength= 4 w= 11 nsites= 100 E= 0
  0.352501  0.204494  0.240670  0.202336 
  0.327907  0.111989  0.450273  0.109831 

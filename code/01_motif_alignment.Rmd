@@ -166,7 +166,7 @@ manual_alignment
 ```{r validate-vs-hand}
 hand <- data.frame(
   Motif_name = c("MA1148.1","MA1148.2","MA0065.1","MA1550.1","MA1550.2","MA0066.1","MA0066.2",
-                 "RXRA.H13CORE.0.PS.A","RXRA.H13CORE.2.SM.B","RXRB.H13CORE.0.P.C","RXRB.H13CORE.1.SM.B",
+                 "RXRA.H14CORE.0.PS.A","RXRA.H14CORE.2.SM.B","RXRB.H14CORE.0.P.C","RXRB.H14CORE.1.SM.B",
                  "MA0855.1","MA1555.1","MA0856.1","MA1556.1"),
   Start_hand = c(2,2,2,4,5,4,5,10,5,6,4,5,12,5,12),
   RC_hand = c(rep(FALSE, 12), TRUE, FALSE, FALSE), stringsAsFactors = FALSE)
@@ -480,10 +480,10 @@ writeLines(summary_txt, file.path(output_directory, "motif_redundancy_summary_hu
 # ---- figure (Supplementary Fig. 1): lower triangle in the style of the Jaccard heatmap (Figure 1D) ------------------------
 receptor_levels <- c("PPARA:RXRA", "PPARG:RXRA", "PPARA", "PPARD", "PPARG", "RXRA", "RXRB", "RXRG")
 short_label <- function(id) {
-  id <- sub("^(RXR[ABG])[.]H13CORE[.]", "H13.", id)       # HOCOMOCO: RXRA.H13CORE.0.PS.A -> H13.0.PS.A
+  id <- sub("^(RXR[ABG])[.]H14CORE[.]", "H14.", id)       # HOCOMOCO: RXRA.H14CORE.0.PS.A -> H14.0.PS.A
   sub("^[A-Z]+_(M[0-9]+)_3[.]10$", "\\1", id)             # CIS-BP: RXRA_M05883_3.10 -> M05883
 }
-db_short <- c("JASPAR 2026" = "JASPAR", "HOCOMOCO v13/v14 CORE" = "HOCOMOCO", "CIS-BP 3.10" = "CIS-BP")
+db_short <- c("JASPAR 2026" = "JASPAR", "HOCOMOCO v14 CORE" = "HOCOMOCO", "CIS-BP 3.10" = "CIS-BP")
 motif_info <- data.frame(motif = inv$motif_id, receptor = factor(gsub("::", ":", inv$name), levels = receptor_levels),
   database = factor(db_short[inv$database], levels = c("JASPAR", "HOCOMOCO", "CIS-BP")), stringsAsFactors = FALSE)
 motif_info <- motif_info[motif_info$motif %in% ids, ]

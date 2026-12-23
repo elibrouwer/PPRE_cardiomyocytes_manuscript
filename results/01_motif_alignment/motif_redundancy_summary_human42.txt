@@ -5,7 +5,7 @@ related, distinct (0.5-0.92): 2
 near-identical (0.92-0.999): 19
 identical (r >= 0.999): 4
 identical (r >= 0.999): PPARD M05793 = MA1550.1; PPARG M02901 = MA0066.2; RXRB M05894 = MA1555.1; RXRG M05828 = MA1556.1
-r < 0.92: RXRB M10655 (r = 0.89, RXRA.H13CORE.0.PS.A); RXRA M10652 (r = 0.86, RXRA.H13CORE.0.PS.A)
+r < 0.92: RXRB M10655 (r = 0.89, RXRA.H14CORE.0.PS.A); RXRA M10652 (r = 0.86, RXRA.H14CORE.0.PS.A)
 
 Best hit of every motif among the other 41 motifs (Supplementary Fig. 1):
 median r 0.994; r >= 0.93 for 40 of 42 motifs; r < 0.93: RXRA M10652 (0.90, RXRA M08963); RXRB M10655 (0.90, RXRA M08962)
