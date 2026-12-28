@@ -63,7 +63,7 @@ Put these files in `data_external/` (or set the paths in `paths.R`, or the envir
 
 ## Software
 
-R 4.5.2 and the packages in `environment/R_packages.csv` (step 7 was run with R 4.4.2); MEME Suite 5.5.7 (FIMO); Python 3.12 with the packages in
+R 4.5.2 and the packages in `environment/R_packages.csv` (all R figures were drawn with ggplot2 4.0.2 and patchwork 1.3.2); MEME Suite 5.5.7 (FIMO); Python 3.12 with the packages in
 `environment/requirements_snRNAseq.txt` for the snRNA-seq analysis.
 
 ## Citation and license
