@@ -2,6 +2,7 @@
 
 1. Pseudobulk: add up the counts of all nuclei of one donor in one cluster (at least 100 nuclei).
 2. Mixed model: score ~ cluster + disease, with a random intercept for every donor.
+   Paired test: the same comparison within donors (Wilcoxon), only with the donors that have both clusters.
 3. Choose the target cluster with a rule that is fixed in advance:
    the cluster with the largest positive effect among the clusters with BH-adjusted p < 0.05.
 4. Per-gene test for the target cluster against the reference cluster (paired over donors).
@@ -76,6 +77,31 @@ def donor_cluster_table(cluster_labels, score_positions):
     return meta, summed
 
 
+def paired_tests(meta, reference):
+    """Compare every cluster with the reference cluster within the same donors (Wilcoxon signed-rank test).
+
+    Every donor counts once, so the p value depends on the number of donors that have both clusters.
+    The effect is the mean difference in log2 CPM as %, with a 95% confidence interval (t distribution over donors).
+    """
+    scores = meta.pivot(index="donor_id", columns="cluster", values="score")
+    rows = []
+    for cluster in sorted(scores.columns, key=int):
+        if cluster == reference:
+            continue
+        both = scores[[reference, cluster]].dropna()
+        if len(both) < 5:      # too few donors for a test
+            continue
+        difference = both[cluster] - both[reference]
+        interval = stats.ttest_1samp(difference, 0).confidence_interval(0.95)
+        rows.append({"cluster": cluster, "donors": len(both), "donors_higher": int((difference > 0).sum()),
+                     "effect_percent": (2 ** difference.mean() - 1) * 100,
+                     "ci_low": (2 ** interval.low - 1) * 100, "ci_high": (2 ** interval.high - 1) * 100,
+                     "p": stats.wilcoxon(difference)[1]})
+    table = pd.DataFrame(rows)
+    table["p_adjusted"] = helpers.benjamini_hochberg(table["p"])
+    return table
+
+
 def largest_effect(effects):
     best = effects.sort_values("effect_percent", ascending=False).iloc[0]
     return best["effect_percent"]
@@ -108,6 +134,14 @@ numbers["clusters"] = {"reference cluster": reference, "donors per cluster": ret
 numbers["mixed model"] = {f"cluster {r.cluster}": f"{r.effect_percent:.1f}% (adjusted p = {r.p_adjusted:.2g})" for r in effects.itertuples()}
 disease_terms = {n: f"{fit.params[n]:.3f} (p = {fit.pvalues[n]:.2f})" for n in fit.params.index if n.startswith("C(disease")}
 numbers["disease terms (log2)"] = disease_terms
+
+# the same comparison within donors; the scores are saved so that the test can be repeated without the atlas
+meta[["donor_id", "cluster", "disease", "n_nuclei", "score"]].to_csv(OUT / "donor_cluster_scores.csv", index=False)
+paired = paired_tests(meta, reference)
+paired.to_csv(OUT / "paired_cluster_tests.csv", index=False)
+numbers["paired test over donors"] = {
+    f"cluster {r.cluster}": f"{r.effect_percent:.1f}% (95% CI {r.ci_low:.1f} to {r.ci_high:.1f}), higher in {r.donors_higher} of {r.donors} donors, adjusted p = {r.p_adjusted:.2g}"
+    for r in paired.itertuples()}
 
 # ---------------------------------------------------------------- 3. target cluster (rule fixed in advance)
 candidates = effects[(effects["p_adjusted"] < 0.05) & (effects["effect_percent"] > 0)]

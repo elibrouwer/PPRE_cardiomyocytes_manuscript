@@ -100,7 +100,7 @@ One folder per Python step, written on MyDRE and brought back with git (see `cod
 | Folder | Content |
 |---|---|
 | `step2_atlas_figures/` | module scores per cell type (`atlas_module_scores.csv.gz`, `cardiomyocyte_scores.csv`, `module_score_median_per_celltype.csv`), cell-type shares, depth figure, `numbers_step2.md` |
-| `step3_cluster_tests/` | cluster effects, mixed model, per-gene test, random gene sets, re-clustering, `numbers_step3.md` |
+| `step3_cluster_tests/` | cluster effects, mixed model, paired test over donors (`paired_cluster_tests.csv`), score per donor and cluster (`donor_cluster_scores.csv`), per-gene test, random gene sets, re-clustering, `numbers_step3.md` |
 | `step4_gene_level_tests/` | `gene_level_slopes.csv` (slopes against the 500 control scores), `numbers_step4.md` |
 | `step5_celltype_checks/` | the three adipocyte checks, `numbers_step5.md` |
 | `step6_receptor_gating_and_variability/` | gating tables, constitutive and state-variable genes (`step6_*.csv`), `numbers_step6.md` |

@@ -7,7 +7,7 @@ Open `run_snrna_analysis.ipynb` in JupyterLab and run the cells from top to bott
 |---|---|---|
 | 1 | `step1_cluster_cardiomyocytes.py` | clusters the ventricular cardiomyocytes (skipped if `data_external/vcm_clustered.h5ad` exists) |
 | 2 | `step2_atlas_figures.py` | atlas figures and depth numbers |
-| 3 | `step3_cluster_tests.py` | cluster effects, per-gene test, random gene sets, re-clustering |
+| 3 | `step3_cluster_tests.py` | cluster effects (mixed model and paired test over donors), per-gene test, random gene sets, re-clustering |
 | 4 | `step4_gene_level_tests.py` | gene-level slopes against 500 control scores |
 | 5 | `step5_celltype_checks.py` | cell-type checks (adipocytes) |
 | 6 | `step6_receptor_gating_and_variability.py` | receptor gating and variability |
