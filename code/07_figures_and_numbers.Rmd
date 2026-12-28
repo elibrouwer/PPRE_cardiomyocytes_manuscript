@@ -682,6 +682,7 @@ pSa <- ggplot(null_tab, aes(value)) +
   geom_histogram(bins = 50, fill = "#c4c4c4") +
   geom_vline(data = obs_tab, aes(xintercept = value), colour = BLUE, linewidth = 0.8) +
   facet_wrap(~panel, scales = "free") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +   # bars start on the x axis
   labs(x = "Variance between cardiomyocyte states (% of within-donor variance)", y = "Matched draws",
        title = "High-score genes (blue line) against matched genes (grey)")
 
