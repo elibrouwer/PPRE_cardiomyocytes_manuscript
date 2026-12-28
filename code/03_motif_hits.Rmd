@@ -258,6 +258,13 @@ write.csv(round(jaccard_matrix, 2), file.path(out_hits, "motif_jaccard_percent_4
 off_diagonal <- !diag(n)
 print(sprintf("Overlap (percent of hits): mean %.1f, median %.1f, maximum %.1f", mean(overlap_matrix[off_diagonal]), median(overlap_matrix[off_diagonal]), max(overlap_matrix[off_diagonal])))
 print(sprintf("Jaccard (base pairs): mean %.1f, median %.1f, maximum %.1f", mean(jaccard_matrix[upper.tri(jaccard_matrix)]), median(jaccard_matrix[upper.tri(jaccard_matrix)]), max(jaccard_matrix[upper.tri(jaccard_matrix)])))
+
+# do motifs that look alike also find the same sites? (motif similarity: highest Pearson r, from step 1)
+similarity <- as.matrix(read.csv(file.path(out_alignment, "motif_pairwise_similarity_human42.csv"), row.names = 1, check.names = FALSE))
+similarity <- similarity[motif_names, motif_names]
+pairs <- upper.tri(jaccard_matrix)                                              # every pair of motifs once
+similarity_rho <- cor(similarity[pairs], jaccard_matrix[pairs], method = "spearman")
+print(sprintf("Motif similarity vs Jaccard overlap: Spearman rho = %.2f (%d pairs)", similarity_rho, sum(pairs)))
 ```
 
 Lower triangle of the pairwise Jaccard overlap (base pairs) between the hits of the 42 motifs. Motifs are grouped by receptor
