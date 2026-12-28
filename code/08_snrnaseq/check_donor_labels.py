@@ -117,16 +117,68 @@ if sample_column is not None:
 else:
     numbers["sex per sample"] = {"result": "no sample column found, only checked per donor"}
 
-fig, axes = plt.subplots(1, 2, figsize=(10, 4))
-for ax, column, name in zip(axes, ["percent_EIF1AY", "percent_Y"], ["EIF1AY", "any Y gene"]):
-    for sex, colour in [("female", "tab:red"), ("male", "tab:blue")]:
-        group = donors[donors["sex_label"] == sex]
-        ax.scatter(group["percent_XIST"], group[column], s=18, color=colour, label=f"label {sex} ({len(group)})")
-    for _, r in wrong.iterrows():
-        ax.annotate(r["donor_id"], (r["percent_XIST"], r[column]), fontsize=9)
-    ax.set_xlabel("cardiomyocyte nuclei with XIST (%)")
-    ax.set_ylabel(f"cardiomyocyte nuclei with {name} (%)")
-axes[0].legend(frameon=False)
+# ---------------------------------------------------------------- figure of the sex check
+# A: every dot is one sample (or one donor, if there is no sample column); wrong or unclear ones are large and have a name
+# B: all samples of the donors that have a wrong or unclear sample
+COLOURS = {"female": "#f47230", "male": "#257de0"}
+if sample_column is not None:
+    dots = enough.copy()
+    # the donor first: the sample names of some donors have another number (BS_H15 is donor H5, not H15)
+    dots["name"] = dots["donor_id"] + ": " + dots["sample"].str.replace("_premrna", "")
+else:
+    dots = donors.copy()
+    dots["name"] = dots["donor_id"]
+marked = dots[~dots["sex_ok"]]
+shown = dots[dots["donor_id"].isin(marked["donor_id"])].sort_values(["donor_id", "name"]).reset_index(drop=True)
+
+if len(marked) > 0:
+    fig, (ax, ax_bar) = plt.subplots(1, 2, figsize=(14, max(6.5, 0.6 * len(shown))), gridspec_kw={"width_ratios": [1.2, 1]})
+else:
+    fig, ax = plt.subplots(figsize=(8, 6.5))
+for sex, colour in COLOURS.items():
+    group = dots[dots["sex_label"] == sex]
+    ax.scatter(group["percent_XIST"], group["percent_EIF1AY"], s=55, color=colour, edgecolor="white", linewidth=0.5, label=f"label {sex} ({len(group)})")
+n_left, n_right = 0, 0
+for r in marked.itertuples():
+    ax.scatter(r.percent_XIST, r.percent_EIF1AY, s=190, color=COLOURS[r.sex_label], edgecolor="black", linewidth=1.8, zorder=3)
+    if r.percent_XIST < 50:                # text to the lower right of the dot
+        place, side = (45, -40 - 40 * n_left), "left"
+        n_left += 1
+    else:                                  # text above the dot
+        place, side = (0, 45 + 40 * n_right), "center"
+        n_right += 1
+    ax.annotate(f"{r.name}\nlabel {r.sex_label}, expected {r.expected_sex}", (r.percent_XIST, r.percent_EIF1AY), xytext=place,
+                textcoords="offset points", ha=side, fontsize=12, fontweight="bold", arrowprops={"arrowstyle": "-", "shrinkB": 8}, zorder=4)
+ax.set_xlim(-4, 104)
+ax.set_xlabel("nuclei with XIST, the female gene (%)", fontsize=13)
+ax.set_ylabel("nuclei with EIF1AY, the male gene (%)", fontsize=13)
+ax.set_title(f"All {len(dots)} {'samples' if sample_column is not None else 'donors'}", fontsize=14, fontweight="bold", loc="left", pad=32)
+ax.legend(frameon=False, fontsize=12, loc="lower left", bbox_to_anchor=(-0.02, 1.0), ncol=2)
+
+if len(marked) > 0:
+    y = np.arange(len(shown))
+    ax_bar.barh(y - 0.19, shown["percent_XIST"], height=0.34, color=COLOURS["female"], label="XIST (female)")
+    ax_bar.barh(y + 0.19, shown["percent_EIF1AY"], height=0.34, color=COLOURS["male"], label="EIF1AY (male)")
+    for i, r in shown.iterrows():
+        for value, height in [(r["percent_XIST"], i - 0.19), (r["percent_EIF1AY"], i + 0.19)]:
+            ax_bar.text(value + 1, height, "<1" if value < 1 else f"{value:.0f}", va="center", fontsize=11)
+    ax_bar.set_yticks(y)
+    ax_bar.set_yticklabels([f"{r.name}\n(label {r.sex_label})" for r in shown.itertuples()], fontsize=11)
+    for i, tick in enumerate(ax_bar.get_yticklabels()):
+        if not shown["sex_ok"][i]:
+            tick.set_fontweight("bold")    # the wrong samples
+    for i in range(1, len(shown)):         # a line between the donors
+        if shown["donor_id"][i] != shown["donor_id"][i - 1]:
+            ax_bar.axhline(i - 0.5, color="grey", linewidth=0.8)
+    ax_bar.invert_yaxis()
+    ax_bar.set_xlim(0, 104)
+    ax_bar.set_xlabel("cardiomyocyte nuclei with the gene (%)", fontsize=13)
+    ax_bar.set_title("Donors with a wrong sample (in bold)", fontsize=14, fontweight="bold", loc="left", pad=32)
+    ax_bar.legend(frameon=False, fontsize=12, loc="lower left", bbox_to_anchor=(-0.02, 1.0), ncol=2)
+for a in fig.axes:
+    a.spines[["top", "right"]].set_visible(False)
+    a.tick_params(axis="x", labelsize=11)
+ax.tick_params(axis="y", labelsize=11)
 fig.tight_layout()
 fig.savefig(OUT / "F_sex_check.pdf")
 fig.savefig(OUT / "F_sex_check.png", dpi=200)
