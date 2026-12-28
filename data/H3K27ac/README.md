@@ -6,5 +6,6 @@ published under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The MI
 
 Step 3 reads this table from `data_external/H3K27ac/`, so copy it there first. That folder also needs:
 
-- `PLN_differentially_regions.xlsx`: regions of PLN-R14del hearts, Pei et al. (2020), bioRxiv, https://doi.org/10.1101/2020.11.30.402792 (not included here)
+- `PLN_differentially_regions.xlsx` (not included here): regions of PLN-R14del hearts. Download `TableS2.xlsx` under "Supplementary Files" at
+  https://www.researchsquare.com/article/rs-1902254/v1 (Harakalova, Pei et al. 2022, preprint, CC BY 4.0) and rename it to this file name
 - `hg19ToHg38.over.chain`: unzip https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz
