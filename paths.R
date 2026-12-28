@@ -21,6 +21,7 @@ motif_table     <- here("data", "tables", "motif_summary_42.csv")
 external_dir    <- get_path("PPRE_EXTERNAL_DIR", here("data_external"))
 fimo_dir        <- get_path("PPRE_FIMO_DIR", file.path(external_dir, "FIMO_results_human42_unmasked"))   # one folder per batch, each with fimo.tsv
 hit_ranges_dir  <- get_path("PPRE_HIT_RANGES_DIR", file.path(external_dir, "hit_ranges_rds"))             # written by 03_motif_hits.Rmd
+promoter_hits_dir <- get_path("PPRE_PROMOTER_HITS_DIR", file.path(external_dir, "promoter_hits_rds"))     # hits in gene promoters per motif, written by 03_motif_hits.Rmd
 bed_dir         <- get_path("PPRE_BED_DIR", file.path(external_dir, "bed"))                             # BED files of all hits and merged regions (Zenodo), written by 03_motif_hits.Rmd
 gtex_dir        <- get_path("PPRE_GTEX_DIR", file.path(external_dir, "GTEX_single_nuclear_data"))
 h3k27ac_dir     <- get_path("PPRE_H3K27AC_DIR", file.path(external_dir, "H3K27ac"))                        # HCM and PLN tables + hg19ToHg38.over.chain
@@ -48,9 +49,8 @@ out_evaluation  <- file.path(results_dir, "05_score_evaluation")
 out_controls    <- file.path(results_dir, "06_motif_controls")
 out_step7       <- file.path(results_dir, "07_figures_and_numbers")
 out_snrna       <- file.path(results_dir, "08_snrnaseq")        # written by the Python steps in code/08_snrnaseq/ (one folder per step)
-chipseeker_dir  <- get_path("PPRE_CHIPSEEKER_DIR", file.path(out_hits, "ChIPseeker_output"))   # promoter annotation per motif, written by `03_motif_hits.Rmd`
 for (d in c(figures_dir, tables_dir, out_alignment, out_hits, out_score, out_evaluation, out_controls, out_step7,
-            chipseeker_dir, evaluation_dir, controls_dir, window_scan_dir)) dir.create(d, showWarnings = FALSE, recursive = TRUE)
+            promoter_hits_dir, evaluation_dir, controls_dir, window_scan_dir)) dir.create(d, showWarnings = FALSE, recursive = TRUE)
 
 # File name of a panel: results/figures/<figure>/<figure><letter>_<title> (without extension). A panel is called <figure><letter>_<title>,
 # for example Figure1E_hits_vs_motif_width. A figure that is saved as one picture has no letter: Figure4_assembled.

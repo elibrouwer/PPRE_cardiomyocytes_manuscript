@@ -1,4 +1,4 @@
-# Writes the other supplementary tables to results/tables/ (Tables S3 and S4 are written by step 4). Needs steps 3, 4 and 8.
+# Writes the other supplementary tables to results/tables/ (Tables S3 and S6 are written by step 4). Needs steps 3, 4 and 8.
 source(here::here("paths.R"))
 library(writexl)
 save_table <- function(sheets, name) write_xlsx(sheets, file.path(tables_dir, name))
@@ -8,7 +8,7 @@ read_table <- function(...) read.csv(file.path(...), check.names = FALSE)
 save_table(list(motifs = read.csv(motif_inventory, fileEncoding = "UTF-8-BOM", check.names = FALSE)), "Table_S1_42motifs.xlsx")
 
 # Table S2: scan statistics per motif and the overlap between the motifs
-save_table(list(FIMO_statistics = read_table(out_hits, "motif_summary_chipseeker_42.csv"),
+save_table(list(FIMO_statistics = read_table(out_hits, "motif_hit_summary_42.csv"),
                 overlap_percent = read_table(out_hits, "motif_overlap_percent_42.csv"),
                 jaccard_percent = read_table(out_hits, "motif_jaccard_percent_42.csv")), "Table_S2_42motifs.xlsx")
 
@@ -28,8 +28,8 @@ save_table(list(S5_summary = summary_sheet,
                 S5_ORA_CM_background = cm_terms,
                 S5_GSEA_CM_ranked = gsea), "Table_S5_42motifs.xlsx")
 
-# Tables S6 and S7 are curated by hand (ChIP-Atlas experiments and published PPREs) and are part of the repository
-file.copy(here::here("data", "tables", "Table_S6_S7_ChIPAtlas_experiments_and_published_PPREs.xlsx"), tables_dir, overwrite = TRUE)
+# Tables S4 and S7 are curated by hand (ChIP-Atlas experiments and published PPREs) and are part of the repository
+file.copy(here::here("data", "tables", "Table_S4_S7_ChIPAtlas_experiments_and_published_PPREs.xlsx"), tables_dir, overwrite = TRUE)
 
 # Table S8: high-scoring genes (top 10% of the score) that are well expressed in ventricular cardiomyocytes
 states <- read_table(out_snrna, "step6_receptor_gating_and_variability", "step6_highPPRE_constitutive_vs_dynamic.csv")

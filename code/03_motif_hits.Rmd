@@ -1,5 +1,5 @@
 ---
-title: "Step 3: FIMO hits of the 42 motifs (annotation, H3K27ac overlap, statistics, repeats)"
+title: "Step 3: FIMO hits of the 42 motifs (promoters, H3K27ac overlap, statistics, repeats)"
 author: "Eli Brouwer"
 date: "`r Sys.Date()`"
 output:
@@ -10,7 +10,7 @@ output:
     number_sections: true
 ---
 
-This file annotates the FIMO hits of the 42 motifs (`02_fimo_scan.sh`) and describes them: promoter annotation with ChIPseeker, overlap between the motifs, overlap with differential H3K27ac regions, motif properties against the number of hits and hits in repeat elements. It was three notebooks before; the three parts below can be run one after the other.
+This file describes the FIMO hits of the 42 motifs (`02_fimo_scan.sh`): hits in gene promoters, overlap between the motifs, overlap with differential H3K27ac regions, motif properties against the number of hits and hits in repeat elements. It was three notebooks before; the three parts below can be run one after the other.
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
@@ -19,21 +19,20 @@ p_load(here)
 source(here("paths.R"))
 ```
 
-# Annotation of the FIMO hits with ChIPseeker
+# FIMO hits and gene promoters
 
 ```{r p03-setup, include=FALSE}
-p_load(data.table, tidyr, ChIPseeker, dplyr, org.Hs.eg.db, TxDb.Hsapiens.UCSC.hg38.knownGene, gt, writexl, readxl, pheatmap, grid, stringr,
+p_load(data.table, tidyr, dplyr, GenomicFeatures, org.Hs.eg.db, TxDb.Hsapiens.UCSC.hg38.knownGene, gt, writexl, readxl, pheatmap, grid, stringr,
        GenomicRanges, GenomeInfoDb, rtracklayer, BSgenome.Hsapiens.UCSC.hg38, ggplot2, here)
 ```
 
 This file is used to analyse the FIMO files of the 42 human-source PPAR/RXR motifs, for objective 1. In this file the
-FIMO hits are annotated with ChIPseeker, the overlap between the motifs is calculated (Jaccard heatmap, Figure 1D) and the hits are
+FIMO hits are assigned to the genes with the hit in their promoter, the overlap between the motifs is calculated (Jaccard heatmap, Figure 1D) and the hits are
 overlapped with the differential H3K27ac regions of two cardiomyopathy datasets (HCM and PLN).
 
 The 42 motifs give about 45 million hits (p <= 1e-4). That does not fit in one GRanges object, so the FIMO files are
 processed one motif at a time: the ranges of every motif are saved (`hit_ranges_rds`) and used again for the overlap
-heatmap. ChIPseeker annotates every hit independent of the other hits, so only the hits close to a TSS are given to
-ChIPseeker; this gives the same "Promoter" rows as annotating all hits.
+heatmap. The promoter hits of every motif are saved too (`promoter_hits_rds`) and used in step 4.
 
 
 ## Data Input
@@ -67,104 +66,143 @@ rownames(motif_groups) <- motif_groups$Motif
 table(motif_groups$Motif_type)
 ```
 
-## Annotate Motifs with ChIPseeker
+## Promoter hits per motif
 
-The motifs are loaded in in a GRanges object, one motif at a time.
+A hit belongs to a gene when the centre of the hit lies in the promoter window of one of its transcripts (3 kb upstream to
+1 kb downstream of the TSS, on both strands). This is the same rule as for the PPRE score in step 4. A hit in the windows of two genes counts for both
+genes. Only protein-coding genes with an Ensembl gene ID are used, as in step 4.
+
+```{r p03-promoter-windows}
+transcripts_gr <- transcripts(txdb, columns = c("tx_name", "gene_id"))
+transcripts_gr <- transcripts_gr[lengths(transcripts_gr$gene_id) == 1]            # transcripts that belong to one gene
+transcripts_gr$gene_id <- as.character(unlist(transcripts_gr$gene_id))
+
+# promoters() counts the TSS as the first downstream position, so downstream + 1 gives -3000 to +1000
+promoter_windows <- trim(suppressWarnings(promoters(transcripts_gr, upstream = promoter_up, downstream = promoter_down + 1)))
+all_promoters <- reduce(promoter_windows, ignore.strand = TRUE)                   # promoters of all genes, also not protein-coding
+
+gene_annotation <- AnnotationDbi::select(org.Hs.eg.db, keys = unique(promoter_windows$gene_id), keytype = "ENTREZID",
+                                         columns = c("ENSEMBL", "SYMBOL", "GENETYPE"))
+gene_annotation <- gene_annotation %>%
+  filter(GENETYPE == "protein-coding", !is.na(ENSEMBL)) %>%
+  distinct(ENTREZID, .keep_all = TRUE)                                            # one Ensembl ID per gene
+
+is_protein_coding <- transcripts_gr$gene_id %in% gene_annotation$ENTREZID
+promoter_windows <- promoter_windows[is_protein_coding]
+tss <- start(resize(transcripts_gr[is_protein_coding], 1, "start"))                # TSS of every window
+print(paste0("Protein-coding genes: ", nrow(gene_annotation), ", promoter windows: ", length(promoter_windows)))
+```
+
+The motifs are loaded in a GRanges object, one motif at a time.
 
 ```{r p03-annotate-fimo, verbose = FALSE, message = FALSE}
-# Only hits within 3.1 kb upstream and 1.1 kb downstream of a TSS (a small margin around the ChIPseeker window)
-# are given to ChIPseeker
-promoter_zone <- reduce(suppressWarnings(trim(promoters(txdb, upstream = 3100, downstream = 1100))), ignore.strand = TRUE)
-txdb_seqlevels <- seqlevels(txdb)
+# Centre of every hit, the same definition as in step 4
+hit_centres <- function(gr){
+  centre <- (start(gr) - 1L + end(gr)) %/% 2L
+  GRanges(seqnames(gr), IRanges(centre, centre))
+}
 
-gene_types <- AnnotationDbi::select(org.Hs.eg.db, keys = keys(org.Hs.eg.db, "ENSEMBL"), keytype = "ENSEMBL", columns = "GENETYPE")
-protein_coding_ids <- gene_types$ENSEMBL[which(gene_types$GENETYPE == "protein-coding")]
+# Finds the genes of the hits of one motif: one row per hit and gene, with the distance to the nearest TSS of that gene
+find_promoter_hits <- function(gr, centres){
+  centre <- start(centres)
+  in_window <- findOverlaps(centres, promoter_windows, ignore.strand = TRUE)
+  hit <- queryHits(in_window)
+  window <- subjectHits(in_window)
+  minus <- as.character(strand(promoter_windows))[window] == "-"
+  distance <- ifelse(minus, tss[window] - centre[hit], centre[hit] - tss[window])  # negative = upstream of the TSS
 
-# Function to process and annotate one FIMO file (reads the file, annotates every motif in it)
-fimo_analyzer <- function(fimo_file_path, txdb){
+  hits <- data.table(hit = hit, ENTREZID = promoter_windows$gene_id[window], transcriptId = promoter_windows$tx_name[window], distanceToTSS = distance)
+  hits <- hits[order(hit, ENTREZID, abs(distanceToTSS))]
+  hits <- hits[!duplicated(hits[, .(hit, ENTREZID)])]                              # a gene with several transcripts: keep the nearest TSS
+  data.table(ENTREZID = hits$ENTREZID, transcriptId = hits$transcriptId, distanceToTSS = hits$distanceToTSS,
+             chrom = as.character(seqnames(gr))[hits$hit], start = start(gr)[hits$hit], end = end(gr)[hits$hit], strand = as.character(strand(gr))[hits$hit],
+             motif = gr$motif_id[hits$hit], FIMO_score = gr$score[hits$hit], pvalue = gr$pvalue[hits$hit])
+}
+
+# Function to process one FIMO file (reads the file, finds the promoter hits of every motif in it)
+fimo_analyzer <- function(fimo_file_path){
   fimo_file <- fread(fimo_file_path, sep = "\t", header = TRUE, fill = TRUE, colClasses = "character",
-                     select = c("motif_id", "sequence_name", "start", "stop", "strand", "score", "p-value", "q-value", "matched_sequence"))
+                     select = c("motif_id", "sequence_name", "start", "stop", "strand", "score", "p-value", "matched_sequence"))
   # fimo.tsv ends with comment lines that fread does not skip
   fimo_file <- fimo_file[!is.na(start) & start != "" & !startsWith(motif_id, "#")]
-  fimo_file[, `:=`(start = as.integer(start), stop = as.integer(stop), score = as.numeric(score),
-                   pvalue = as.numeric(`p-value`), qvalue = as.numeric(`q-value`))]
+  fimo_file[, `:=`(start = as.integer(start), stop = as.integer(stop), score = as.numeric(score), pvalue = as.numeric(`p-value`))]
   summary_list <- list()
 
   for (motif in unique(fimo_file$motif_id)){
     fimo_motif <- fimo_file[motif_id == motif]
     gr_current <- GRanges(seqnames = fimo_motif$sequence_name, ranges = IRanges(start = fimo_motif$start, end = fimo_motif$stop),
                           strand = fimo_motif$strand, score = fimo_motif$score, pvalue = fimo_motif$pvalue,
-                          qvalue = fimo_motif$qvalue, motif_id = fimo_motif$motif_id, motif_seq = fimo_motif$matched_sequence)
+                          motif_id = fimo_motif$motif_id, motif_seq = fimo_motif$matched_sequence)
     # all 194 sequences of the scan are renamed to the UCSC names (no sequence is dropped)
     seqlevels(gr_current) <- ensembl_to_ucsc(seqlevels(gr_current), seqnames(BSgenome.Hsapiens.UCSC.hg38))
     saveRDS(granges(gr_current, use.mcols = FALSE), file.path(hit_ranges_dir, paste0(motif, ".rds")))   # ranges only, used for the overlap heatmap
 
-    #ChIPseeker, specify the search window 3kb up and 1kb down, default strand settings (sameStrand = FALSE)
-    near_tss <- gr_current[overlapsAny(gr_current, promoter_zone, ignore.strand = TRUE)]
-    near_tss <- keepSeqlevels(near_tss, intersect(seqlevelsInUse(near_tss), txdb_seqlevels), pruning.mode = "coarse")   # scaffolds without a gene model have no promoter hits
-    peaks <- annotatePeak(near_tss, tssRegion = c(-3000, 1000), TxDb = txdb, annoDb = "org.Hs.eg.db", sameStrand = FALSE, verbose = FALSE)
-    peaks_df <- as.data.frame(peaks)
-    nearby_peaks <- peaks_df[grepl("Promoter", peaks_df$annotation), ] #only keep the genes that are in the promoter
-    write.table(nearby_peaks, file.path(chipseeker_dir, paste0(motif, ".txt")), sep = " ")
+    centres <- hit_centres(gr_current)
+    promoter_hits <- find_promoter_hits(gr_current, centres)
+    saveRDS(promoter_hits, file.path(promoter_hits_dir, paste0(motif, ".rds")))    # used for the gene lists and Tables S3 and S6 in step 4
 
-    #Generate Fimo and chipseeker summary results, per motif
+    # hits in the promoter of any gene (also not protein-coding), every hit counted once
+    n_promoter_hits <- sum(overlapsAny(centres, all_promoters, ignore.strand = TRUE))
+
+    #Generate the summary results, per motif
     summary_list[[motif]] <- data.frame(
       N_amount = length(gr_current),                    # hits on all 194 sequences
       Min_pvalue = min(gr_current$pvalue),
       Mean_width = mean(width(gr_current)),
       Motif_name = motif,
       Sequence = gr_current$motif_seq[1],
-      N_amount_genes = nrow(nearby_peaks),            # hits in a promoter (one per hit)
-      N_unique_genes = length(intersect(nearby_peaks$ENSEMBL, protein_coding_ids)),   # protein-coding genes with a hit
-      Mean_dist_tss = mean(nearby_peaks$distanceToTSS))
-    print(paste0(motif, ": ", format(length(gr_current), big.mark = ","), " hits, ", format(nrow(nearby_peaks), big.mark = ","), " promoter hits"))
+      N_promoter_hits = n_promoter_hits,                # hits in the promoter of any gene
+      N_genes = length(unique(promoter_hits$ENTREZID)), # protein-coding genes with a hit in the promoter
+      Mean_dist_tss = mean(promoter_hits$distanceToTSS))
+    print(paste0(motif, ": ", format(length(gr_current), big.mark = ","), " hits, ", format(n_promoter_hits, big.mark = ","), " promoter hits"))
   }
   return(summary_list)
 }
 
-# Run annotation
+# Run for all FIMO files
 motif_summary_list <- list()
 for (i in 1:length(fimo_file_paths)){
   print(paste0("Fimo file: ", i, " / ", length(fimo_file_paths)))
-  motif_summary_list <- c(motif_summary_list, fimo_analyzer(fimo_file_paths[i], txdb))
+  motif_summary_list <- c(motif_summary_list, fimo_analyzer(fimo_file_paths[i]))
   gc(verbose = FALSE)
 }
-print("The ranges of every motif are saved in hit_ranges_dir, the promoter annotation in chipseeker_dir")
+print("The ranges of every motif are saved in hit_ranges_dir, the promoter hits in promoter_hits_dir")
 ```
 
-## Summary Table of FIMO and ChIPseeker results
+## Summary table per motif
 
 ```{r p03-summary-table}
 motif_summary_df <- do.call(rbind, motif_summary_list)
 rownames(motif_summary_df) <- motif_summary_df$Motif_name
 
-#Combined table with both chipseeker and FIMO results summary
-FIMO_chipseeker_results <- motif_summary_df %>%
+#Table with the hits, genes and distance to the TSS of every motif
+motif_summary_gt <- motif_summary_df %>%
   left_join(motif_groups, by = c("Motif_name" = "Motif")) %>%
   mutate(Motif_gene = str_remove(Motif_type, "^(Half-|Full-)")) %>%
-  dplyr::select(Motif_gene, Motif_name, N_amount, N_amount_genes, Mean_dist_tss, Mean_width) %>%
+  dplyr::select(Motif_gene, Motif_name, N_amount, N_genes, Mean_dist_tss, Mean_width) %>%
   gt(rowname_col = "Motif_name") %>%
   cols_label(
     Motif_gene = "Motif gene",
     N_amount = "Peaks",
     Mean_width = "Mean Width",
-    N_amount_genes = "Amount of genes",
-    Mean_dist_tss = "Average to TSS"
+    N_genes = "Number of genes",
+    Mean_dist_tss = "Mean distance to TSS"
   ) %>%
   grand_summary_rows(
-    columns = c(N_amount, Mean_width, N_amount_genes, Mean_dist_tss),
+    columns = c(N_amount, Mean_width, N_genes, Mean_dist_tss),
     fns = list(
       "Mean (SD)" = ~ sprintf("%.1f (%.1f)", mean(., na.rm = TRUE), sd(., na.rm = TRUE))
       )
   ) %>%
-  fmt_number(columns = c("N_amount", "Mean_width", "N_amount_genes", "Mean_dist_tss"), decimals = 0)
-FIMO_chipseeker_results
+  fmt_number(columns = c("N_amount", "Mean_width", "N_genes", "Mean_dist_tss"), decimals = 0)
+motif_summary_gt
 
-write.csv(motif_summary_df, file.path(out_hits, "motif_summary_chipseeker_42.csv"), row.names = FALSE)
+write.csv(motif_summary_df, file.path(out_hits, "motif_hit_summary_42.csv"), row.names = FALSE)
 print(paste0("Motifs: ", nrow(motif_summary_df), ", hits: ", format(sum(motif_summary_df$N_amount), big.mark = ","),
-             ", promoter hits: ", format(sum(motif_summary_df$N_amount_genes), big.mark = ",")))
-print(sprintf("Protein-coding genes with a promoter hit per motif: mean %.0f, SD %.0f", mean(motif_summary_df$N_unique_genes), sd(motif_summary_df$N_unique_genes)))
-print(sprintf("Hits outside promoters (-3 kb to +1 kb of a TSS): %.1f%%", 100 * (1 - sum(motif_summary_df$N_amount_genes) / sum(motif_summary_df$N_amount))))
+             ", promoter hits: ", format(sum(motif_summary_df$N_promoter_hits), big.mark = ",")))
+print(sprintf("Protein-coding genes with a promoter hit per motif: mean %.0f, SD %.0f", mean(motif_summary_df$N_genes), sd(motif_summary_df$N_genes)))
+print(sprintf("Distance to the TSS: mean %.1f, SD %.1f bp", mean(motif_summary_df$Mean_dist_tss), sd(motif_summary_df$Mean_dist_tss)))
+print(sprintf("Hits outside promoters (-3 kb to +1 kb of a TSS): %.1f%%", 100 * (1 - sum(motif_summary_df$N_promoter_hits) / sum(motif_summary_df$N_amount))))
 ```
 
 ```{r p03-write-table-xlsx}
@@ -176,8 +214,8 @@ display_df_num <-
     `Motif name`      = Motif_name,
     `Motif gene`      = Motif_gene,
     `Peaks`           = as.numeric(N_amount),
-    `Amount of genes` = as.numeric(N_amount_genes),
-    `Average to TSS`  = as.numeric(Mean_dist_tss),
+    `Number of genes` = as.numeric(N_genes),
+    `Mean distance to TSS` = as.numeric(Mean_dist_tss),
     `Mean Width`      = as.numeric(Mean_width)
   )
 
@@ -187,8 +225,8 @@ sum_row <- tibble(
   `Motif name`      = "Mean (SD)",
   `Motif gene`      = "—",
   `Peaks`           = ms(display_df_num$`Peaks`),
-  `Amount of genes` = ms(display_df_num$`Amount of genes`),
-  `Average to TSS`  = ms(display_df_num$`Average to TSS`),
+  `Number of genes` = ms(display_df_num$`Number of genes`),
+  `Mean distance to TSS` = ms(display_df_num$`Mean distance to TSS`),
   `Mean Width`      = ms(display_df_num$`Mean Width`)
 )
 
@@ -198,8 +236,8 @@ fmt_1   <- function(x) formatC(x, format = "f", digits = 1)
 display_df_chr <- display_df_num %>%
   mutate(
     `Peaks`           = fmt_int(`Peaks`),
-    `Amount of genes` = fmt_int(`Amount of genes`),
-    `Average to TSS`  = paste0(ifelse(`Average to TSS` < 0, "−", ""), fmt_1(abs(`Average to TSS`))),
+    `Number of genes` = fmt_int(`Number of genes`),
+    `Mean distance to TSS` = paste0(ifelse(`Mean distance to TSS` < 0, "−", ""), fmt_1(abs(`Mean distance to TSS`))),
     `Mean Width`      = fmt_1(`Mean Width`)
   )
 
@@ -618,7 +656,7 @@ repeat masking). It uses the summary table of `03_motif_hits.Rmd` and the saved 
 
 ```{r p06-load-data}
 # motif_table (receptor, family and database of the 42 motifs) was read at the top of this file
-motif_summary <- read.csv(file.path(out_hits, "motif_summary_chipseeker_42.csv"))   # written by 03_motif_hits.Rmd
+motif_summary <- read.csv(file.path(out_hits, "motif_hit_summary_42.csv"))   # written by 03_motif_hits.Rmd
 
 scatter_df <- motif_summary %>%
   dplyr::rename(motif = Motif_name) %>%

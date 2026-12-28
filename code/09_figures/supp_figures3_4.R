@@ -6,7 +6,7 @@ suppressMessages({library(ggplot2); library(dplyr); library(tidyr); library(ggre
 rd <- function(...) read.csv(file.path(...), stringsAsFactors = FALSE)
 
 motifs <- read.csv(motif_table)
-d <- rd(out_hits, "motif_summary_chipseeker_42.csv") %>% rename(motif = Motif_name) %>%
+d <- rd(out_hits, "motif_hit_summary_42.csv") %>% rename(motif = Motif_name) %>%
   left_join(select(motifs, motif, database), by = "motif") %>%
   left_join(select(read.csv(motif_inventory, fileEncoding = "UTF-8-BOM"), motif = motif_id, native_id, data_type), by = "motif")
 d$db <- factor(d$database, levels = c("HOCOMOCO", "JASPAR", "CIS-BP"))

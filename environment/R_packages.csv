@@ -20,7 +20,7 @@
 "GenomicRanges","1.62.0"
 "GenomeInfoDb","1.46.2"
 "rtracklayer","1.70.0"
-"ChIPseeker","1.46.1"
+"GenomicFeatures","1.62.0"
 "TxDb.Hsapiens.UCSC.hg38.knownGene","3.22.0"
 "org.Hs.eg.db","3.22.0"
 "BSgenome.Hsapiens.UCSC.hg38","1.4.5"

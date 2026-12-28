@@ -256,8 +256,8 @@ ggsave(file.path(out_score, "PPRE_sites_vs_promoter_length_all_genes.pdf"), size
 p_load(tidyr, dplyr, stringr, ggplot2, ggrepel, ggvenn, org.Hs.eg.db, clusterProfiler, here)
 ```
 
-This file is used to make the final gene lists of objective 1. The ChIPseeker promoter annotation of the 42 motifs
-(`03_motif_hits.Rmd`) is combined to one list of protein-coding genes with a PPRE in the promoter, and overlapped
+This file is used to make the final gene lists of objective 1. The promoter hits of the 42 motifs
+(`03_motif_hits.Rmd`) are combined to one list of protein-coding genes with a PPRE in the promoter, and overlapped
 with the genes that are expressed in cardiomyocytes in the GTEx snRNA-seq data. The PPRE score (`04_ppre_score_and_gene_lists.Rmd`) is used to rank
 the genes (cPPRE-RGs list) and to run an over-representation analysis (ORA) of the highest scoring genes.
 
@@ -275,45 +275,30 @@ score_file           <- file.path(out_score, "PPRE_gene_scores_sitecount.csv")  
 ## Expression Overlap with GTEx Cardiomyocyte Genes
 
 ```{r p05-gene-overlap}
-# Build the combined gene list from all ChIPseeker output files
-chip_file_list <- list.files(chipseeker_dir)
-chip_file_list_txt <- chip_file_list[str_ends(chip_file_list, ".txt")]
+# All promoter hits of the 42 motifs (one file per motif, written by 03_motif_hits.Rmd): one row per hit and gene
+promoter_hits <- rbindlist(lapply(list.files(promoter_hits_dir, pattern = "\\.rds$", full.names = TRUE), readRDS))
+print(paste0("Promoter hits: ", format(nrow(promoter_hits), big.mark = ","), " of ", length(unique(promoter_hits$motif)), " motifs"))
 
-#for all motifs
-chip_data_list <- list()
-for (i in 1:length(chip_file_list_txt)){
-  chiptable <- read.delim(file.path(chipseeker_dir, chip_file_list_txt[i]), sep = " ", header = TRUE)
-  chip_data_list[[i]] <- chiptable
-}
-chip_all <- do.call(rbind, chip_data_list) #this is a dataframe with all the promoter hits of all motifs
+# best hit per gene (lowest p value, at equal p value the highest FIMO score) and the number of motifs with a hit
+setorder(promoter_hits, ENTREZID, pvalue, -FIMO_score)
+best_hit <- promoter_hits[!duplicated(ENTREZID)]
+motifs_per_gene <- promoter_hits[, .(n_motifs_with_hit = uniqueN(motif)), by = ENTREZID]
 
-gene_type <- AnnotationDbi::select(
-  org.Hs.eg.db,
-  keys = unique(na.omit(chip_all$ENSEMBL)),
-  keytype = "ENSEMBL",
-  columns = c("ENSEMBL", "GENETYPE")
-)
-
-# Join gene type and keep only protein-coding genes
-chip_all <- chip_all %>%
-  left_join(gene_type, by = "ENSEMBL", relationship = "many-to-many") %>%
-  filter(GENETYPE == "protein-coding")
-
-overlapping_genes <- chip_all %>%
-  dplyr::select(c(seqnames, motif_id, annotation, geneId, transcriptId, ENSEMBL, SYMBOL, pvalue, distanceToTSS)) %>%
-  distinct(transcriptId, motif_id, .keep_all = TRUE) %>%
-  add_count(transcriptId, name = "n_motifs") %>%
-  distinct(ENSEMBL, .keep_all = TRUE) %>%
-  dplyr::arrange(desc(n_motifs))
+score_table <- read.csv(score_file, colClasses = c(ENTREZID = "character"))
+overlapping_genes <- score_table[, c("ENTREZID", "ENSEMBL", "SYMBOL")] %>%
+  inner_join(best_hit, by = "ENTREZID") %>%
+  inner_join(motifs_per_gene, by = "ENTREZID") %>%
+  dplyr::arrange(desc(n_motifs_with_hit))
 write.csv(overlapping_genes, file.path(out_score, "PPRE_genes_protein_coding_42.csv"), row.names = FALSE)
-print(paste0("Promoter hits: ", format(nrow(chip_all), big.mark = ","), ", protein-coding genes with a promoter PPRE: ", nrow(overlapping_genes)))
+print(paste0("Protein-coding genes with a promoter PPRE: ", nrow(overlapping_genes)))
+stopifnot(nrow(overlapping_genes) == sum(score_table$n_sites > 0))                 # the same genes as in the score
 ```
 
 ```{r p05-add-GTEX-nozero}
 ##add snRNA seq data to overlap the expressed cardiomyocyte genes
 GTEX_snRNA_cardiomyocyte_nonzero <- read.csv(gtex_non_zero_file)
 motif_hits_cardiomyocytes_nonzero <- GTEX_snRNA_cardiomyocyte_nonzero %>%
-  left_join(overlapping_genes, by = c("ensembl_gene_id" = "ENSEMBL"), keep = TRUE) %>%
+  left_join(distinct(overlapping_genes, ENSEMBL, .keep_all = TRUE), by = c("ensembl_gene_id" = "ENSEMBL"), keep = TRUE) %>%   # every Ensembl ID once
   drop_na(c(ensembl_gene_id, ENSEMBL))
 write.csv(motif_hits_cardiomyocytes_nonzero, file.path(out_score, "Motifs_GTEX_cm_expressed_42.csv"), row.names = FALSE)
 print(paste0("Genes expressed in cardiomyocytes (GTEx list): ", length(unique(GTEX_snRNA_cardiomyocyte_nonzero$ensembl_gene_id)),
@@ -502,7 +487,7 @@ th    <- theme_classic(base_size = 9) + theme(legend.title = element_blank(), le
 
 # ---- Fig. 2A: overlap of promoter-PPRE genes and CM-expressed protein-coding genes
 prom <- read.csv(file.path(out_score, "PPRE_genes_protein_coding_42.csv"))
-cm   <- read.csv(file.path(gtex_dir, "GTEx_non_zeros_ensembl.csv"))   # same list as used for Table S4 (pipeline42_part2.R)
+cm   <- read.csv(file.path(gtex_dir, "GTEx_non_zeros_ensembl.csv"))   # same list as used for Table S6
 vl   <- list("Promoter
 PPRE genes" = unique(prom$ENSEMBL), "GTEx CM-
 expressed genes" = unique(cm$ensembl_gene_id))
@@ -605,51 +590,33 @@ print(paste0("Spearman of sites per kb with promoter length: ", round(cor(densit
 print(paste0("Spearman of sites per kb with promoter GC: ", round(cor(density_list$sites_per_kb, density_list$promoter_gc, method = "spearman"), 2)))
 ```
 
-# Supplementary Tables S3 and S4
+# Supplementary Tables S3 and S6
 
-Table S3 has one row per gene with at least one promoter hit: the best hit (lowest p value; at equal p value the highest FIMO score), the number of motifs
-with a hit and the PPRE score with its interval. Table S4 is Table S3 for the protein-coding genes that are expressed in cardiomyocytes, with the GTEx expression and the number of hits per motif.
+Table S3 has one row per scored gene: the best hit in the promoter (lowest p value; at equal p value the highest FIMO score), the number of motifs
+with a hit and the PPRE score with its interval. The hit columns are empty for the genes without a hit. Table S6 is Table S3 for the protein-coding genes
+that are expressed in cardiomyocytes (cPPRE-RGs), with the GTEx expression and the number of hits per motif.
 
-```{r p-tables-s3-s4}
-# promoter hits (3 kb upstream to 1 kb downstream of the TSS) of the 42 motifs, from the ChIPseeker output of `03_motif_hits.Rmd`
-read_promoter_hits <- function(file){
-  hits <- fread(file, sep = " ", quote = "\"", select = c("seqnames", "start", "end", "strand", "score", "pvalue", "motif_id", "annotation", "transcriptId", "distanceToTSS", "ENSEMBL"))
-  hits[startsWith(annotation, "Promoter") & distanceToTSS >= -3000 & distanceToTSS <= 1000 & !is.na(ENSEMBL)]
-}
-promoter_hits <- rbindlist(lapply(list.files(chipseeker_dir, pattern = "\\.txt$", full.names = TRUE), read_promoter_hits))
-print(paste0("promoter hits: ", nrow(promoter_hits), "; genes: ", length(unique(promoter_hits$ENSEMBL))))
+```{r p-tables-s3-s6}
+# `promoter_hits`, `best_hit` and `motifs_per_gene` were made in the chunk "Expression Overlap with GTEx Cardiomyocyte Genes"
+score_table <- read.csv(score_file, colClasses = c(ENTREZID = "character"))
+table_s3 <- score_table %>%
+  left_join(best_hit, by = "ENTREZID") %>%
+  left_join(motifs_per_gene, by = "ENTREZID") %>%
+  mutate(n_motifs_with_hit = ifelse(is.na(n_motifs_with_hit), 0L, n_motifs_with_hit)) %>%
+  dplyr::select(ENSEMBL, SYMBOL, ENTREZID, chrom, start, end, strand, best_motif = motif, FIMO_score, best_hit_pvalue = pvalue, distanceToTSS, transcriptId,
+                n_motifs_with_hit, n_sites, promoter_length, promoter_gc, length_bin, gc_tertile, PPRE_score_percentile, pct_lo, pct_hi)
+write.csv(table_s3, file.path(tables_dir, "Table_S3_42motifs.csv"), row.names = FALSE, na = "")
 
-# best hit per gene
-setorder(promoter_hits, ENSEMBL, pvalue, -score)
-best_hit <- promoter_hits[!duplicated(ENSEMBL), .(ENSEMBL, chrom = seqnames, start, end, strand, best_motif = motif_id, FIMO_score = score,
-                                                 best_hit_pvalue = pvalue, distanceToTSS, transcriptId)]
-motifs_per_gene <- promoter_hits[, .(n_motifs_with_hit = uniqueN(motif_id)), by = ENSEMBL]
-
-score_columns <- c("ENSEMBL", "SYMBOL", "n_sites", "promoter_length", "promoter_gc", "length_bin", "gc_tertile", "PPRE_score_percentile", "pct_lo", "pct_hi")
-score_table <- read.csv(file.path(out_score, "PPRE_gene_scores_sitecount.csv"))
-score_table <- score_table[!duplicated(score_table$ENSEMBL), score_columns]
-
-table_s3 <- best_hit %>%
-  inner_join(motifs_per_gene, by = "ENSEMBL") %>%
-  inner_join(score_table, by = "ENSEMBL") %>%
-  select(ENSEMBL, SYMBOL, chrom, start, end, strand, best_motif, FIMO_score, best_hit_pvalue, distanceToTSS, transcriptId, n_motifs_with_hit,
-         n_sites, promoter_length, promoter_gc, length_bin, gc_tertile, PPRE_score_percentile, pct_lo, pct_hi) %>%
-  arrange(desc(PPRE_score_percentile), desc(n_sites))
-write.csv(table_s3, file.path(tables_dir, "Table_S3_42motifs.csv"), row.names = FALSE)
-
-# Table S4: cardiomyocyte-expressed protein-coding genes, GTEx expression and hits per motif
-expressed_genes <- read.csv(file.path(out_score, "PPRE_score_sitecount_CM_expressed_protein_coding.csv"))$ENSEMBL
-gtex_expression <- read.csv(file.path(out_score, "Motifs_GTEX_cm_expressed_42.csv"))[, c("ensembl_gene_id", "expression_value")]
-gtex_expression <- gtex_expression[!duplicated(gtex_expression$ensembl_gene_id), ]
-colnames(gtex_expression) <- c("ENSEMBL", "GTEx_CM_expression")
-hits_per_motif <- as.data.frame.matrix(table(promoter_hits$ENSEMBL, promoter_hits$motif_id))
+# Table S6: cardiomyocyte-expressed protein-coding genes, GTEx expression and hits per motif
+expressed_genes <- read.csv(file.path(out_score, "PPRE_score_sitecount_CM_expressed_protein_coding.csv"), colClasses = c(ENTREZID = "character"))
+gtex_expression <- read.csv(gtex_non_zero_file)
+hits_per_motif <- as.data.frame.matrix(table(promoter_hits$ENTREZID, promoter_hits$motif))
 colnames(hits_per_motif) <- paste0("motif_", colnames(hits_per_motif))
-hits_per_motif$ENSEMBL <- rownames(hits_per_motif)
+hits_per_motif$ENTREZID <- rownames(hits_per_motif)
 
-table_s4 <- table_s3 %>%
-  filter(ENSEMBL %in% expressed_genes) %>%
-  left_join(gtex_expression, by = "ENSEMBL") %>%
-  left_join(hits_per_motif, by = "ENSEMBL")
-write.csv(table_s4, file.path(tables_dir, "Table_S4_42motifs.csv"), row.names = FALSE)
-print(paste0("Table S3 rows: ", nrow(table_s3), "; Table S4 rows: ", nrow(table_s4)))
+table_s6 <- table_s3[match(expressed_genes$ENTREZID, table_s3$ENTREZID), ]
+table_s6$GTEx_CM_expression <- gtex_expression$expression_value[match(table_s6$ENSEMBL, gtex_expression$ensembl_gene_id)]
+table_s6 <- left_join(table_s6, hits_per_motif, by = "ENTREZID")
+write.csv(table_s6, file.path(tables_dir, "Table_S6_42motifs.csv"), row.names = FALSE, na = "")
+print(paste0("Table S3 rows: ", nrow(table_s3), "; Table S6 rows: ", nrow(table_s6)))
 ```

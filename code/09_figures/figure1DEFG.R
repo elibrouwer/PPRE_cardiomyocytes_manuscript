@@ -26,7 +26,7 @@ d <- suppressMessages(d +
         legend.spacing.x = unit(0.1, "cm"), plot.margin = margin(0, 0, 0, 0)))
 
 inv <- read.csv(motif_inventory, fileEncoding = "UTF-8-BOM")
-s <- read.csv(file.path(out_hits, "motif_summary_chipseeker_42.csv")) %>% rename(motif = Motif_name) %>%
+s <- read.csv(file.path(out_hits, "motif_hit_summary_42.csv")) %>% rename(motif = Motif_name) %>%
   left_join(inv %>% select(motif = motif_id, name), by = "motif")
 stopifnot(nrow(s) == 42, !anyNA(s$name))
 s$family <- factor(ifelse(grepl("::", s$name), "Full-PPAR::RXR", ifelse(startsWith(s$name, "PPAR"), "Half-PPAR", "Half-RXR")),

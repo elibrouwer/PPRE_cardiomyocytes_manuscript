@@ -63,7 +63,7 @@ panel_a
 
 ```{r p13-panel-e-g}
 motif_info <- read.csv(motif_table)                                                   # receptor, type and database of the 42 motifs
-motif_summary <- read.csv(file.path(out_hits, "motif_summary_chipseeker_42.csv"))   # written by `03_motif_hits.Rmd`
+motif_summary <- read.csv(file.path(out_hits, "motif_hit_summary_42.csv"))   # written by `03_motif_hits.Rmd`
 motif_stats <- motif_summary %>% dplyr::rename(motif = Motif_name) %>%
   left_join(motif_info %>% dplyr::select(motif, receptor, type), by = "motif")
 motif_stats$family <- factor(ifelse(motif_stats$type == "heterodimer", "Full-PPAR::RXR", paste0("Half-", motif_stats$type)),
@@ -474,7 +474,7 @@ reactome <- function(name) {
   hit <- which(vapply(gmt, function(x) startsWith(x[1], paste0(name, " R-HSA")), logical(1)))
   stopifnot(length(hit) == 1); gmt[[hit]][-(1:2)]
 }
-literature <- read_xlsx(here("data", "tables", "Table_S6_S7_ChIPAtlas_experiments_and_published_PPREs.xlsx"),
+literature <- read_xlsx(here("data", "tables", "Table_S4_S7_ChIPAtlas_experiments_and_published_PPREs.xlsx"),
                         sheet = "S7 published PPRE sites") %>%
   filter(is_human == "yes", window_final == "yes", tier %in% c(1, 2, 3)) %>%
   mutate(symbol = sub(" \\(.*", "", Gene_symbol), symbol = recode(symbol, LASS1 = "CERS1"))
@@ -890,7 +890,7 @@ cat(nums, sep = "\n")
 
 ```{r p11-setup, include=FALSE}
 p_load(dplyr, knitr, here)
-read_result <- function(file){      # file = folder of the step and file name, for example file.path("03_motif_hits", "motif_summary_chipseeker_42.csv")
+read_result <- function(file){      # file = folder of the step and file name, for example file.path("03_motif_hits", "motif_hit_summary_42.csv")
   path <- file.path(results_dir, file)
   if (file.exists(path)) read.csv(path, check.names = FALSE) else { message("not found: ", file); NULL }
 }
@@ -905,11 +905,13 @@ can be checked against one table. Nothing is calculated here that is not in thos
 ## Motif scan (`03_motif_hits.Rmd`)
 
 ```{r p11-motif-scan}
-motifs <- read_result(file.path("03_motif_hits", "motif_summary_chipseeker_42.csv"))
+motifs <- read_result(file.path("03_motif_hits", "motif_hit_summary_42.csv"))
 if (!is.null(motifs)){
   print(paste0("Motifs: ", nrow(motifs)))
   print(paste0("Hits (p <= 1e-4), all motifs: ", format(sum(motifs$N_amount), big.mark = ",")))
-  print(paste0("Genes with a hit in the promoter, per motif: median ", median(motifs$N_amount_genes), ", range ", min(motifs$N_amount_genes), "-", max(motifs$N_amount_genes)))
+  print(sprintf("Genes with a hit in the promoter, per motif: mean %.0f, SD %.0f, range %d-%d", mean(motifs$N_genes), sd(motifs$N_genes), min(motifs$N_genes), max(motifs$N_genes)))
+  print(sprintf("Distance of the hits to the TSS, per motif: mean %.1f, SD %.1f bp", mean(motifs$Mean_dist_tss), sd(motifs$Mean_dist_tss)))
+  print(sprintf("Hits outside promoters: %.1f%%", 100 * (1 - sum(motifs$N_promoter_hits) / sum(motifs$N_amount))))
 }
 show(read_result(file.path("03_motif_hits", "H3K27ac_overlap_percent_42.csv")), "Overlap of the hits with differential H3K27ac regions (%)")
 ```

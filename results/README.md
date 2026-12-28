@@ -5,7 +5,7 @@ Everything here is written by the steps in `code/`: the R steps, and on MyDRE th
 | Folder | Content |
 |---|---|
 | `figures/` | One folder per figure; every panel is its own file, `Figure<N><letter>_<title>.pdf` and `.png` (for example `Figure1E_hits_vs_motif_width.pdf`); combined pictures are `Figure<N>_assembled`. |
-| `tables/` | The supplementary tables of the manuscript (Tables S3 and S4). |
+| `tables/` | The supplementary tables of the manuscript, numbered as in the article: S1 motifs, S2 scan statistics, S3 score of all genes, S4 ChIP-Atlas experiments, S5 over-representation analysis and GSEA, S6 cPPRE-RGs, S7 published PPREs, S8 cardiomyocyte state genes. |
 | `01_motif_alignment/` ... `08_snrnaseq/` | Everything else a step writes: tables, gene lists, extra plots and the numbers quoted in the text. |
 
 A step reads the folders of the steps before it, so no file has to be moved by hand. Locations are set in `paths.R` (`figures_dir`, `tables_dir`, `out_hits`, `out_score`, ...); `save_panel()` there makes the file names.
@@ -49,12 +49,11 @@ Everything that is not a figure panel or a supplementary table; draft figures st
 
 | File | Content |
 |---|---|
-| `motif_summary_chipseeker_42.csv`, `motif_results_42.xlsx` | Number of hits and regions per motif (the numbers of Figure 1E-G) |
+| `motif_hit_summary_42.csv`, `motif_results_42.xlsx` | Per motif: number of hits, hits in promoters, protein-coding genes with a hit in the promoter and mean distance to the TSS (the numbers of Figure 1E-G) |
 | `motif_overlap_percent_42.csv`, `motif_jaccard_percent_42.csv` | Overlap and Jaccard similarity of the hits of every pair of motifs (Figure 1D) |
 | `H3K27ac_overlap_*_42.csv`, `H3K27ac_region_widths_42.csv`, `H3K27ac_overlap_*.pdf/png` | Overlap of the hits with the H3K27ac regions of the heart, with the null model |
 | `hits_in_repeats_vs_expected_42.csv`, `hits_in_repeats_gc_matched_42.csv` | Hits in repeats against what is expected from the repeat content, and against GC-matched regions |
 | `statistics/` | Tests and plots behind Supplementary Figure 3: normality, boxplots with Dunn post-hoc tests per database and per source, the Q-Q plot, the repeat plots |
-| `ChIPseeker_output/` | Annotation of the hits of every motif to genes and regions (ChIPseeker); only created when the step is run, not stored in the repository |
 
 ### `04_ppre_score/` (notebook `04_ppre_score_and_gene_lists.Rmd`)
 
