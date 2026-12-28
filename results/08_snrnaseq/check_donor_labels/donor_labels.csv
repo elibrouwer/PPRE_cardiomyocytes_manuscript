@@ -1,0 +1,80 @@
+donor_id,n_nuclei,percent_XIST,percent_EIF1AY,percent_Y,sex_label,expected_sex,expected_sex_EIF1AY,sex_ok,disease,genetic_diagnosis
+D1,5752,72.03,0.0,1.25,female,female,female,True,normal,control
+D2,6291,0.02,19.0,74.28,male,male,male,True,normal,control
+D4,8482,72.11,0.02,2.39,female,female,female,True,normal,control
+D5,9100,73.55,0.01,1.59,female,female,female,True,normal,control
+D6,5823,0.03,29.66,81.09,male,male,male,True,normal,control
+D7,6396,0.03,21.14,70.89,male,male,male,True,normal,control
+DL2,2569,0.04,7.55,54.85,male,male,male,True,dilated cardiomyopathy,LMNA
+DL3,66,0.0,3.03,53.03,male,male,male,True,dilated cardiomyopathy,LMNA
+DO1,214,0.0,16.82,82.71,male,male,male,True,dilated cardiomyopathy,TNNT2
+DP1,2629,58.35,0.0,0.49,female,female,female,True,dilated cardiomyopathy,PLN
+DP2,1338,72.5,0.3,2.62,female,female,female,True,dilated cardiomyopathy,PLN
+DS3,363,0.28,20.39,74.66,male,male,male,True,dilated cardiomyopathy,DSP
+DT4,3979,0.08,23.83,72.35,male,male,male,True,dilated cardiomyopathy,TTN
+H01,2913,0.14,22.52,67.01,male,male,male,True,dilated cardiomyopathy,PVneg
+H02,1854,0.22,29.07,81.28,male,male,male,True,dilated cardiomyopathy,PVneg
+H03,3194,66.56,0.0,0.88,female,female,female,True,dilated cardiomyopathy,PVneg
+H04,1736,0.12,27.53,78.63,male,male,male,True,dilated cardiomyopathy,LMNA
+H05,4094,0.02,26.43,70.15,male,male,male,True,dilated cardiomyopathy,LMNA
+H06,3726,62.18,0.11,1.96,female,female,female,True,dilated cardiomyopathy,LMNA
+H07,2440,0.0,27.25,88.32,male,male,male,True,arrhythmogenic right ventricular cardiomyopathy,PKP2
+H08,6146,88.85,0.03,1.87,female,female,female,True,arrhythmogenic right ventricular cardiomyopathy,PKP2
+H09,1464,3.48,26.43,79.71,male,male,male,True,arrhythmogenic right ventricular cardiomyopathy,PKP2
+H10,3955,0.18,28.24,77.98,male,male,male,True,arrhythmogenic right ventricular cardiomyopathy,PKP2
+H11,2901,0.03,29.06,78.21,male,male,male,True,arrhythmogenic right ventricular cardiomyopathy,PKP2
+H12,8993,0.01,31.76,90.14,male,male,male,True,dilated cardiomyopathy,DES
+H13,4384,0.14,27.4,82.87,male,male,male,True,dilated cardiomyopathy,DES
+H14,3533,0.03,33.09,90.23,male,male,male,True,dilated cardiomyopathy,TTN
+H15,534,0.0,28.09,80.34,male,male,male,True,dilated cardiomyopathy,RBM20
+H16,2202,0.0,40.92,91.51,male,male,male,True,dilated cardiomyopathy,TTN
+H17,1818,0.17,26.18,87.73,male,male,male,True,dilated cardiomyopathy,RBM20
+H18,952,0.21,19.33,92.54,male,male,male,True,dilated cardiomyopathy,RBM20
+H19,2400,0.17,21.62,85.08,male,male,male,True,dilated cardiomyopathy,RBM20
+H2,5961,0.05,13.55,69.54,male,male,male,True,normal,control
+H20,2835,0.0,24.41,83.42,male,male,male,True,dilated cardiomyopathy,RBM20
+H21,186,72.04,0.0,1.61,female,female,female,True,dilated cardiomyopathy,RBM20
+H22,3334,0.09,25.46,83.65,male,male,male,True,dilated cardiomyopathy,RBM20
+H24,3366,69.28,0.06,0.89,female,female,female,True,dilated cardiomyopathy,LMNA
+H25,5071,0.04,26.86,72.35,male,male,male,True,dilated cardiomyopathy,LMNA
+H26,3909,72.58,0.05,0.95,female,female,female,True,dilated cardiomyopathy,LMNA
+H27,3771,63.19,0.03,1.54,female,female,female,True,dilated cardiomyopathy,LMNA
+H28,4036,0.05,25.1,76.71,male,male,male,True,dilated cardiomyopathy,LMNA
+H29,4201,91.72,0.05,1.12,female,female,female,True,arrhythmogenic right ventricular cardiomyopathy,LMNA
+H3,10824,0.06,18.26,73.03,male,male,male,True,normal,control
+H31,7505,0.05,16.31,71.87,male,male,male,True,dilated cardiomyopathy,LMNA
+H32,213,0.0,27.23,80.75,male,male,male,True,dilated cardiomyopathy,FLNC
+H33,4947,0.06,21.95,77.93,male,male,male,True,dilated cardiomyopathy,RBM20
+H34,4402,82.33,0.0,1.16,female,female,female,True,dilated cardiomyopathy,TTN
+H35,3885,0.13,34.59,91.2,male,male,male,True,dilated cardiomyopathy,TTN
+H36,2557,0.04,32.89,85.18,male,male,male,True,dilated cardiomyopathy,TTN
+H37,1864,0.05,27.95,89.0,male,male,male,True,dilated cardiomyopathy,TTN
+H39,3215,0.09,30.58,90.64,male,male,male,True,dilated cardiomyopathy,TTN
+H4,10130,0.03,15.42,68.96,male,male,male,True,normal,control
+H40,2127,22.66,22.33,59.1,male,unclear,unclear,False,dilated cardiomyopathy,TTN
+H41,4454,87.63,0.02,1.68,female,female,female,True,dilated cardiomyopathy,TTN
+H42,2240,0.09,32.01,90.49,male,male,male,True,arrhythmogenic right ventricular cardiomyopathy,PKP2
+H44,226,81.42,0.0,0.0,female,female,female,True,arrhythmogenic right ventricular cardiomyopathy,PLN
+H46,5355,0.02,15.13,87.21,male,male,male,True,normal,control
+H49,8531,92.38,0.01,0.88,female,female,female,True,normal,control
+H5,20568,61.47,3.81,17.81,female,unclear,female,False,normal,control
+H51,3812,0.03,48.56,94.83,male,male,male,True,normal,control
+H53,5307,0.06,31.05,92.39,male,male,male,True,normal,control
+H55,2942,0.1,29.13,91.16,male,male,male,True,normal,control
+H56,585,0.0,36.58,91.45,male,male,male,True,dilated cardiomyopathy,PVneg
+H57,326,0.0,24.85,91.41,male,male,male,True,dilated cardiomyopathy,PVneg
+H58,60,76.67,0.0,1.67,female,female,female,True,dilated cardiomyopathy,PVneg
+H59,797,0.0,18.57,71.27,male,male,male,True,dilated cardiomyopathy,PVneg
+H6,13564,81.57,0.0,0.91,female,female,female,True,normal,control
+H67,1781,0.0,23.19,90.17,male,male,male,True,normal,control
+H7,11206,79.97,0.07,1.1,female,female,female,True,normal,control
+H73,752,0.0,28.99,75.0,male,male,male,True,dilated cardiomyopathy,FKTN
+H78,1214,0.0,35.58,87.48,male,male,male,True,dilated cardiomyopathy,BAG3
+H79,12609,0.02,22.79,83.35,male,male,male,True,dilated cardiomyopathy,TNNC1
+H80,5839,0.03,30.88,89.33,male,male,male,True,dilated cardiomyopathy,TNNC1
+H81,2180,93.58,0.05,1.83,female,female,female,True,dilated cardiomyopathy,TNNT2
+H84,3074,92.13,0.0,2.05,female,female,female,True,non-compaction cardiomyopathy,TPM1
+IC_H01,868,0.0,28.8,85.02,male,male,male,True,dilated cardiomyopathy,TTN
+IC_H02,1624,0.0,37.32,91.13,male,male,male,True,dilated cardiomyopathy,TTN
+IC_H03,35,2.86,14.29,54.29,male,male,male,True,dilated cardiomyopathy,DSP
+IC_H04,889,88.41,0.34,1.91,female,female,female,True,dilated cardiomyopathy,PVneg

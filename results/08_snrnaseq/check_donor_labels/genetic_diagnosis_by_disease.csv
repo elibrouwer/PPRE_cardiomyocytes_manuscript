@@ -1,0 +1,16 @@
+genetic_diagnosis,arrhythmogenic right ventricular cardiomyopathy,dilated cardiomyopathy,non-compaction cardiomyopathy,normal
+BAG3,0,1,0,0
+DES,0,2,0,0
+DSP,0,2,0,0
+FKTN,0,1,0,0
+FLNC,0,1,0,0
+LMNA,1,11,0,0
+PKP2,6,0,0,0
+PLN,1,2,0,0
+PVneg,0,8,0,0
+RBM20,0,8,0,0
+TNNC1,0,2,0,0
+TNNT2,0,2,0,0
+TPM1,0,0,1,0
+TTN,0,12,0,0
+control,0,0,0,18
