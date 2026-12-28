@@ -55,7 +55,7 @@ Put these files in `data_external/` (or set the paths in `paths.R`, or the envir
 | FIMO output of step 2 (`FIMO_results_human42_unmasked/`, about 45.7 million hits) | made by `02_fimo_scan.sh`; the tables are also on Zenodo (DOI will be added) |
 | Human genome, GRCh38 primary assembly | Ensembl (`Homo_sapiens.GRCh38.dna.primary_assembly.fa`) |
 | GTEx cardiomyocyte gene lists (`GTEx_non_zeros_ensembl.csv`, `GTEx_non_zeros_prt_coding.csv`, `GTEx_8_genes.csv`) | made by step 4 (`code/04_make_gtex_gene_lists.py`) from the GTEx 8-tissue snRNA-seq atlas; put `GTEx_8_tissues_snRNAseq_atlas_071421.public_obs.h5ad` in `data_external/GTEX_single_nuclear_data/` |
-| Differential H3K27ac regions of HCM and ACM/DCM (PLN) hearts, `hg19ToHg38.over.chain` | put them in `data_external/H3K27ac/`; the HCM table is in `data/H3K27ac/`, see the README there for the PLN table and the chain file |
+| Differential H3K27ac regions of HCM and ACM/DCM (PLN) hearts, `hg19ToHg38.over.chain` | put them in `data_external/H3K27ac/`; both tables are in `data/H3K27ac/`, see the README there for their sources and the chain file |
 | `HOCOMOCOv11_full_HUMAN_mono_meme_format.meme` (only to remake the random motif sets, `code/random_motif_null/`) | HOCOMOCO v11 download page |
 | UCSC RepeatMasker hg38 | downloaded by step 3 |
 | GEO series matrix files (GSE17251, GSE53399), ChIP-Atlas peak files | downloaded by step 5 |
