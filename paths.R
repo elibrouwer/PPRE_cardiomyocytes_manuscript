@@ -9,6 +9,7 @@
 # Sys.setenv(PPRE_FIMO_DIR = "D:/PPRE/FIMO_results_human42_unmasked")
 
 library(here)
+options(timeout = 3600)   # large downloads (ChIP-Atlas, 390 MB) need more than the 60 s default of R
 get_path <- function(variable, default) Sys.getenv(variable, unset = default)
 
 # ---- inputs in the repository
