@@ -296,7 +296,8 @@ write.csv(as.data.frame(experiments), file.path(out_evaluation, "chip_atlas_expe
 ```
 
 ```{r p07-chip-evaluation}
-# sets with fewer than 1,000 merged peaks are too small and not used (PPARG in cardiovascular cells)
+# sets with fewer than 1,000 merged peaks are too small and not used; all seven sets are large enough
+# (ChIP-Atlas labels the cardiovascular set as PPARG, but these eight HUVEC experiments used a PPARD antibody)
 used_sets <- chip_sets$set[chip_sets$n_merged_peaks >= 1000]
 bound_genes <- list()
 for (set_name in used_sets){

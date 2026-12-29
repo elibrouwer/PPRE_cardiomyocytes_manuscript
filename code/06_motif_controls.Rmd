@@ -134,7 +134,7 @@ If the real motifs have a higher AUC than their controls, the signal is specific
 
 ```{r p10-load-data}
 peak_sets <- readRDS(file.path(out_evaluation, "chip_atlas_peak_sets.rds"))        # written by 05_score_evaluation.Rmd
-peak_sets <- peak_sets[sapply(peak_sets, length) >= 1000]                       # the six sets that are used there
+peak_sets <- peak_sets[sapply(peak_sets, length) >= 1000]                       # the seven sets that are used there
 print(sapply(peak_sets, length))
 
 promoter_sequences <- readDNAStringSet(file.path(controls_dir, "promoter_union.fa"))   # written by part 1 of this file
@@ -218,7 +218,7 @@ write.csv(auc_table, file.path(out_controls, "specificity_auc_per_motif_and_chip
 
 ## Real motifs against controls
 
-For every motif the median AUC over the six ChIP-seq sets is taken; the five permuted copies are averaged. Real, permuted and reversed are
+For every motif the median AUC over the seven ChIP-seq sets is taken; the five permuted copies are averaged. Real, permuted and reversed are
 compared over the 42 motifs (paired, one-sided Wilcoxon signed-rank test, real > control).
 
 ```{r p10-compare}
