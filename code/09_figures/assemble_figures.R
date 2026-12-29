@@ -12,15 +12,16 @@ repo <- function(...) file.path(figures_dir, ...)
 part <- function(name) file.path(parts_dir, paste0(name, ".pdf"))
 
 # one picture, placed x inches from the left and y inches from the top, w inches wide
-img <- function(file, x, y, w) {
+# trim: what is cut off at the left, bottom, right and top (points, for pdf files)
+img <- function(file, x, y, w, trim = c(0, 0, 0, 0)) {
   stopifnot(file.exists(file))
   if (grepl("png$", file)) {
     size <- dim(png::readPNG(file))[2:1]                       # width, height
   } else {
     page <- pdftools::pdf_pagesize(file)[1, ]
-    size <- c(page$width, page$height)
+    size <- c(page$width - trim[1] - trim[3], page$height - trim[2] - trim[4])
   }
-  list(file = file, x = x, y = y, w = w, h = w * size[2] / size[1])
+  list(file = file, x = x, y = y, w = w, h = w * size[2] / size[1], trim = trim)
 }
 # a text label (panel letter or title)
 txt <- function(label, x, y, pt = 11) list(label = label, x = x, y = y, pt = pt, h = pt / 72)
@@ -38,7 +39,8 @@ compose <- function(name, items) {
       bottom <- i$y + i$h
       copy <- sprintf("%s_%d.%s", name, k, tools::file_ext(i$file))     # short file names without spaces for LaTeX
       file.copy(i$file, file.path(work_dir, copy), overwrite = TRUE)
-      content <- sprintf("\\includegraphics[width=%.3fin]{%s}", i$w, copy)
+      cut <- if (any(i$trim > 0)) paste0(",trim=", paste(i$trim, collapse = " "), ",clip") else ""
+      content <- sprintf("\\includegraphics[width=%.3fin%s]{%s}", i$w, cut, copy)
     }
     lines <- c(lines, sprintf("\\put(%.3f,%.3f){%s}", i$x, height - bottom, content))
   }
@@ -96,4 +98,9 @@ compose("FigureS6", list(
   txt("A", 0, 0), img(states("A_variance_between_states"), 0.12, 0.08, 7.05),
   txt("B", 0, 2.65), img(classes("A_gene_classes"), 0.12, 2.72, 4.0),
   txt("C", 4.15, 2.65), img(classes("B_receptor_positive_nuclei"), 4.27, 2.72, 2.9)))
-copy_figure("FigureS7", states("B_receptor_positive_nuclei"))
+
+# A: the UMAPs of step 8 (step9_receptor_umaps.py) without their own title, which is set again in the font of the figure
+compose("FigureS7", list(
+  txt("A", 0, 0), txt("PPAR::RXR heterogeneity on RNA level in human heart nuclei", 0.26, 0.03, 9),
+  img(file.path(out_snrna, "step9_receptor_umaps", "F_receptor_umaps.pdf"), 0.1, 0.24, 7.0, trim = c(9, 8, 12, 47)),
+  txt("B", 0, 4.96), img(states("B_receptor_positive_nuclei"), 0.2, 4.96, 6.95)))
