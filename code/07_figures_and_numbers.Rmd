@@ -626,7 +626,7 @@ p5d <- ggplot(slopes, aes(y = row)) +
   geom_point(data = filter(slopes, inside), aes(x = slope_PPRE, colour = key_d[["inside"]]), size = 2.2) +
   geom_point(data = filter(slopes, !inside), aes(x = slope_PPRE, colour = key_d[["outside"]]), size = 2.2, shape = 1, stroke = 0.9) +
   geom_text(data = filter(slopes, !inside), aes(x = slope_PPRE, label = sprintf("z = %.1f", z_vs_controls)),
-            hjust = 1.25, size = 2.3, colour = INK) +
+            hjust = -0.25, size = 2.3, colour = INK) +   # on the right of the point, the grey bar lies on the left
   scale_colour_manual(values = setNames(c(BLUE, BLUE, "#c4c4c4"), key_d), breaks = unname(key_d), name = NULL) +
   guides(colour = guide_legend(override.aes = list(shape = c(16, 1, NA), linetype = c(0, 0, 1)))) +
   labs(x = "Slope of expression effect on PPRE score", y = NULL, title = "Gene-level tests against random-motif controls")
