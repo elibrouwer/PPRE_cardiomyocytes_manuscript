@@ -17,7 +17,7 @@ Names follow the figure slides (`PPRE_manuscript_images`). Supplementary figures
 | Folder in `figures/` | Panels | Made in |
 |---|---|---|
 | `Figure1/` | A motifs per receptor, B consensus of the manual and the unsupervised alignment, D Jaccard overlap of the motif hits, E hits against motif width, F hits by motif type, G width by motif type. C (scan schematic) is drawn by hand and not made by code. | 01 (B), 03 (D), 07 (A, E, F, G) |
-| `Figure2/` | A overlap of the promoter-PPRE genes with the GTEx cardiomyocyte genes, B PPRE sites per promoter, C percentile of the reference genes | 04 |
+| `Figure2/` | B PPRE sites per promoter, C percentile of the reference genes, and the complete figure. A (from motif hits to genes with a PPRE) is made in BioRender and not by code. | 04 |
 | `Figure4/` | A hepatocyte responders, B cardiomyocyte responders, C published PPRE genes, D random and shuffled motifs, E permutation test | 07 (E in the section "Figure 4E as a separate figure") |
 | `Figure5/` | A module scores by cell type, B sequencing depth, C clusters against random gene sets, D gene-level slopes | 07, from the tables of `08_snrnaseq/` |
 | `SuppFigure1/` | motif similarity (one picture) | 01 |
@@ -60,7 +60,7 @@ Everything that is not a figure panel or a supplementary table; draft figures st
 | File | Content |
 |---|---|
 | `PPRE_gene_scores_sitecount.csv` | The score table: 19,576 genes with the number of sites, the percentile score and its bootstrap interval |
-| `PPRE_sitecount_ranked.bed` | The ranked cPPRE-RGs list (14,759 genes), the input of `code/08_snrnaseq/` |
+| `PPRE_sitecount_ranked.bed` | The ranked cPPRE-RGs list (16,547 genes), the input of `code/08_snrnaseq/` |
 | `PPRE_sitesperkb_ranked.bed` | The same list ranked by sites per kb, for comparison |
 | `PPRE_score_sitecount_CM_expressed_protein_coding.csv`, `PPRE_genes_protein_coding_42.csv`, `Motifs_GTEX_cm_expressed_42.csv` | The score restricted to protein-coding genes and to the genes expressed in the GTEx cardiomyocytes |
 | `ORA_GOBP_*.csv`, `ORA_dotplot_*.pdf` | Over-representation analysis (GO biological process) of the top genes, for four choices of gene set and universe |
@@ -113,7 +113,7 @@ The two largest tables of the repository are `step2_atlas_figures/atlas_module_s
 ## Not in this folder
 
 - `data/controls/`: the counts of the random and shuffled motifs (counted in the UCSC promoter windows of the score by `code/promoter_window_scans/` and `code/random_motif_null/`), the input of Figures 4D and 5D. Figure 4E uses the corrected table `data/tables/site_counts_real_and_shuffled_motifs.csv.gz` (see `docs/note_shuffled_counts_alignment.md`).
-- Figure 1C (scan schematic) and the protein structure slides are drawn by hand in the figure slides.
+- Figure 1C (scan schematic) and the protein structure slides are drawn by hand in the figure slides; Figure 2A is drawn in BioRender. The two drawings are in `data/figure_parts/`.
 
 ## Open points
 

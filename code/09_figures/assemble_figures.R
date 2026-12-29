@@ -65,10 +65,8 @@ compose("Figure1", list(
   txt("\\color{white}\\rule{0.24in}{0.2in}", 0.21, 3.31), txt("C", 0.02, 3.22),
   img(part("Figure1DEFG"), 0, 4.55, 7.2)))
 
-compose("Figure2", list(
-  txt("A", 0, 0), img(repo("Figure2", "Figure2A_gene_overlap.pdf"), 0.15, 0.05, 3.0),
-  txt("B", 3.35, 0), img(repo("Figure2", "Figure2B_sites_per_promoter.pdf"), 3.5, 0.05, 3.65),
-  txt("C", 0, 3.05), img(repo("Figure2", "Figure2C_reference_gene_percentile.pdf"), 0.15, 3.1, 6.9)))
+# Figure 2 is put together in step 4
+copy_figure("Figure2", repo("Figure2", "Figure2_assembled.pdf"))
 
 # the folders Figure4 and Figure5 of step 7 are Figures 3 and 4 of the article
 copy_figure("Figure3", repo("Figure4", "Figure4_assembled.pdf"))

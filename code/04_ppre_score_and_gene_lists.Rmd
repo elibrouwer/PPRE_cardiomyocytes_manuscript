@@ -472,7 +472,7 @@ print(paste0("GSEA of ", length(gene_list), " Entrez IDs: ", nrow(gsea_df), " si
 
 ## Figure 2 and the supplementary figure on the cPPRE-RGs list
 
-Main Fig. 2: **A** overlap of the promoter-PPRE genes with the GTEx cardiomyocyte-expressed genes, **B** PPRE sites per promoter with the five reference genes, **C** percentile of the reference genes in the PPRE score.
+Main Fig. 2: **A** schematic of the steps from motif hits to genes with a PPRE (made in BioRender, `data/figure_parts/Figure2A_schematic.png`), **B** PPRE sites per promoter with the reference genes, **C** percentile of the reference genes in the PPRE score.
 Supplementary figure (`SuppFigure_cPPRE_RGs`): **A** PPRE sites vs promoter length, **B** ORA of the top 5,000 CM-expressed genes (genome-wide background; results with the CM-expressed background and GSEA are in Supplementary Table S5), **C** share of FIMO hits inside repeat elements per motif.
 
 ```{r p05-figure2}
@@ -483,31 +483,46 @@ known <- c("CPT1A", "CPT1B", "HADHA", "HADHB", "ACADVL"); recep <- c("PPARA", "P
 s$grp <- ifelse(s$SYMBOL %in% known, "Known PPRE-responsive", ifelse(s$SYMBOL %in% recep, "PPAR / RXR gene", "other"))
 cols  <- c("Known PPRE-responsive" = "#D96C6C", "PPAR / RXR gene" = "#4F86D9")
 ref   <- s[s$grp != "other", ]
-th    <- theme_classic(base_size = 9) + theme(legend.title = element_blank(), legend.position = "bottom")
+th    <- theme_classic(base_size = 10) + theme(legend.title = element_blank(), legend.position = "bottom", legend.text = element_text(size = 10),
+                                               axis.text = element_text(colour = "black", size = 9), axis.title = element_text(size = 10))
 
-# ---- Fig. 2A: overlap of promoter-PPRE genes and CM-expressed protein-coding genes
-prom <- read.csv(file.path(out_score, "PPRE_genes_protein_coding_42.csv"))
-cm   <- read.csv(file.path(gtex_dir, "GTEx_non_zeros_ensembl.csv"))   # same list as used for Table S6
-vl   <- list("Promoter
-PPRE genes" = unique(prom$ENSEMBL), "GTEx CM-
-expressed genes" = unique(cm$ensembl_gene_id))
-p3a  <- ggvenn(vl, show_percentage = FALSE, fill_color = c("white", "white"), stroke_size = 0.6, set_name_size = 2.8, text_size = 3)
-n_both <- length(intersect(vl[[1]], vl[[2]])); cat("promoter PPRE genes:", length(vl[[1]]), "| intersection with CM-expressed:", n_both, "\n")
+# ---- Fig. 2A: schematic made in BioRender; the empty border is cut off and it is fitted to the page width
+schematic <- png::readPNG(here("data", "figure_parts", "Figure2A_schematic.png"))
+rows      <- range(which(rowSums(schematic[, , 4]) > 0))
+columns   <- range(which(colSums(schematic[, , 4]) > 0))
+schematic <- schematic[rows[1]:rows[2], columns[1]:columns[2], ]
+a_width   <- 6.85                                                                                # inch
+a_height  <- a_width * nrow(schematic) / ncol(schematic)
+p2a <- wrap_elements(full = grid::rasterGrob(schematic, width = unit(a_width, "in"), height = unit(a_height, "in")))
+cat("genes with at least one PPRE site:", sum(s$n_sites > 0), "of", nrow(s), "\n")                 # the number in the schematic
 
-# ---- Fig. 2B: PPRE sites per promoter (fixed -3 kb/+1 kb window) with reference genes
-bw <- 5; mx <- max(table(cut(s$n_sites, seq(0, max(s$n_sites) + bw, bw), right = FALSE)))      # height of the tallest bar
-ref <- ref[order(ref$n_sites), ]; ref$ly <- mx * (1.15 + 0.12 * (seq_len(nrow(ref)) %% 4))        # staggered label heights so the labels do not overlap
-p3b <- ggplot(s, aes(n_sites)) + geom_histogram(binwidth = bw, fill = "grey80", colour = "white") +
-  geom_segment(data = ref, aes(x = n_sites, xend = n_sites, y = 0, yend = ly - 0.02 * mx, colour = grp), linewidth = 0.4, show.legend = FALSE) +
-  geom_label(data = ref, aes(x = n_sites, y = ly, label = SYMBOL, colour = grp), size = 2.4, fill = "white", label.size = 0, label.padding = unit(0.08, "lines"), show.legend = FALSE) +
-  scale_colour_manual(values = cols) + coord_cartesian(xlim = c(0, 220), ylim = c(0, mx * 1.75)) + labs(x = "PPRE sites per promoter (n)", y = "Genes (n)") + th
+# ---- Fig. 2B: PPRE sites per promoter (fixed -3 kb/+1 kb window) with reference genes; bars of 5 sites (0-4, 5-9, ...)
+bw <- 5
+x_max <- 220
+tallest <- max(table(cut(s$n_sites, seq(0, max(s$n_sites) + bw, bw), right = FALSE)))              # height of the tallest bar
+ref <- ref[order(ref$n_sites), ]
+ref$label_y <- tallest * (1.12 + 0.155 * (seq_len(nrow(ref)) %% 4))                               # four label heights, so the labels do not overlap
+p2b <- ggplot(s, aes(n_sites)) +
+  geom_histogram(binwidth = bw, boundary = 0, closed = "left", fill = "grey80", colour = "white", linewidth = 0.3) +
+  geom_segment(data = ref, aes(x = n_sites, xend = n_sites, y = 0, yend = label_y, colour = grp), linewidth = 0.5, show.legend = FALSE) +
+  geom_label(data = ref, aes(x = n_sites, y = label_y, label = SYMBOL, colour = grp), size = 3.2, fill = "white", linewidth = 0, label.padding = unit(0.1, "lines"), show.legend = FALSE) +
+  scale_colour_manual(values = cols) +
+  scale_x_continuous(expand = c(0, 0), breaks = seq(0, 200, 50)) + scale_y_continuous(expand = c(0, 0)) +
+  coord_cartesian(xlim = c(0, x_max), ylim = c(0, tallest * 1.68)) + labs(x = "PPRE sites per promoter (n)", y = "Genes (n)") + th
+cat("genes with", x_max, "sites or more (outside the x-axis):", sum(s$n_sites >= x_max), "\n")
 
-# ---- Fig. 2C: percentile of the reference genes
-r2 <- s[s$grp != "other", ]; r2 <- r2[order(r2$PPRE_score_percentile), ]; r2$SYMBOL <- factor(r2$SYMBOL, levels = r2$SYMBOL)
-p3c <- ggplot(r2, aes(PPRE_score_percentile, SYMBOL, colour = grp)) + geom_vline(xintercept = 50, linetype = "dashed", colour = "grey50") + geom_point(size = 2.5) +
-  scale_colour_manual(values = cols) + scale_x_continuous(limits = c(0, 100)) + labs(x = "PPRE score (percentile within promoter length x GC group)", y = NULL) + th
-fig3 <- (p3a | p3b) / p3c + plot_annotation(tag_levels = "A") + plot_layout(heights = c(1, 0.8), guides = "collect") & theme(legend.position = "bottom")
-save_panel(fig3, "Figure2", "", "assembled", 7.2, 6.4)
+# ---- Fig. 2C: percentile of the reference genes, highest at the top
+r2 <- ref[order(ref$PPRE_score_percentile), ]
+r2$SYMBOL <- factor(r2$SYMBOL, levels = r2$SYMBOL)
+p2c <- ggplot(r2, aes(PPRE_score_percentile, SYMBOL, colour = grp)) + geom_vline(xintercept = 50, linetype = "dashed", colour = "grey50") + geom_point(size = 2.6) +
+  scale_colour_manual(values = cols) + scale_x_continuous(limits = c(0, 100), breaks = c(0, 50, 100)) +
+  labs(x = "PPRE score (percentile within\npromoter length x GC group)", y = NULL) + th
+
+# ---- the complete figure: A across the page, B and C below it with one legend
+bc   <- p2b + p2c + plot_layout(widths = c(2.15, 1), guides = "collect") & theme(legend.position = "bottom", legend.margin = margin(0, 0, 0, 0))
+fig2 <- p2a / bc + plot_layout(heights = unit(c(a_height + 0.25, 1), c("in", "null"))) +
+  plot_annotation(tag_levels = "A") & theme(plot.tag = element_text(face = "bold", size = 12))
+save_panel(fig2, "Figure2", "", "assembled", 7.2, a_height + 4.25, dpi = 600)
 
 # ---- Supplementary figure panels (larger, readable text; same colours as before)
 ths <- theme_classic(base_size = 10) + theme(legend.title = element_blank(), legend.position = "bottom", axis.text = element_text(colour = "black"))
@@ -554,9 +569,8 @@ supp <- ((sA / sC) + plot_layout(heights = c(1, 1.35))) | sB
 supp <- supp + plot_layout(widths = c(1, 1)) + plot_annotation(tag_levels = "A", caption = stringr::str_wrap(cap, 110), theme = theme(plot.caption = element_text(size = 8, hjust = 0), plot.tag = element_text(size = 14, face = "bold")))
 save_panel(supp, "SuppFigure_cPPRE_RGs", "", "assembled", 9, 10.5)
 # ---- every panel as its own file
-save_panel(p3a, "Figure2", "A", "gene_overlap", 3.6, 3.2)
-save_panel(p3b, "Figure2", "B", "sites_per_promoter", 4, 3.2)
-save_panel(p3c + theme(legend.position = "bottom"), "Figure2", "C", "reference_gene_percentile", 6, 3.2)
+save_panel(p2b, "Figure2", "B", "sites_per_promoter", 4.6, 3.7)
+save_panel(p2c + theme(legend.position = "none"), "Figure2", "C", "reference_gene_percentile", 2.6, 3.5)
 save_panel(sA, "SuppFigure_cPPRE_RGs", "A", "sites_vs_promoter_length", 5, 4.5)
 save_panel(sC, "SuppFigure_cPPRE_RGs", "B", "ORA_top5000", 7, 7.5)
 save_panel(sB, "SuppFigure_cPPRE_RGs", "C", "hits_in_repeats_per_motif", 5, 8)
