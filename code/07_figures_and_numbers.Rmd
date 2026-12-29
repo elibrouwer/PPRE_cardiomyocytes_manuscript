@@ -55,7 +55,8 @@ panel_a <- ggplot(motif_counts, aes(n, receptor, fill = database_short)) +
   geom_col(position = position_dodge2(preserve = "single", reverse = TRUE), width = 0.85, colour = "black", linewidth = 0.2) +
   scale_fill_manual(values = c(JASPAR = "#4DAF4A", HOCOMOCO = "#E4572E", "CIS-BP" = "#3A7DBF")) +
   scale_x_continuous(breaks = seq(0, 10, 2), expand = expansion(mult = c(0, 0.05))) + scale_y_discrete(drop = FALSE) +
-  labs(x = "Number of motifs", y = NULL) + base_theme + theme(legend.position = c(0.72, 0.22))
+  labs(x = "Number of motifs", y = NULL) + base_theme +
+  theme(legend.position = c(0.72, 0.22), axis.ticks.y = element_blank(), axis.text.y = element_text(margin = margin(r = 11)))   # names in one column with those of panel D
 panel_a
 ```
 
@@ -86,7 +87,7 @@ panel_e <- ggplot(motif_stats, aes(Mean_width, N_amount)) +
   theme(legend.position = "top", legend.margin = margin(0, 0, -6, -20), legend.key.spacing.x = unit(1, "pt"), legend.key.spacing.y = unit(0, "pt")) +
   guides(colour = guide_legend(nrow = 2))
 
-make_boxplot <- function(y, ylab, y_labels = waiver()) {
+make_boxplot <- function(y, ylab, y_scale) {
   p_value <- kruskal.test(motif_stats[[y]] ~ motif_stats$family)$p.value
   ggplot(motif_stats, aes(family, .data[[y]], fill = family)) +
     geom_boxplot(alpha = 0.7, width = 0.55, outlier.shape = NA, linewidth = 0.3) +
@@ -97,11 +98,12 @@ make_boxplot <- function(y, ylab, y_labels = waiver()) {
 half", "RXR
 half", "PPAR::
 RXR")) +
-    scale_y_continuous(labels = y_labels, expand = expansion(mult = c(0.05, 0.22))) +
+    y_scale +
     labs(x = NULL, y = ylab) + base_theme + theme(legend.position = "none")
 }
-panel_f <- make_boxplot("N_amount", "FIMO hits", millions)
-panel_g <- make_boxplot("Mean_width", "Motif width (bp)")
+room <- expansion(mult = c(0.05, 0.22))   # space for the p value above the points
+panel_f <- make_boxplot("N_amount", "FIMO hits", scale_y_log10(breaks = c(5e5, 1e6, 2e6, 4e6), labels = millions, expand = room))
+panel_g <- make_boxplot("Mean_width", "Motif width (bp)", scale_y_continuous(expand = room))
 print(table(motif_stats$family))
 panel_e; panel_f; panel_g
 ```
@@ -112,7 +114,7 @@ Every panel is saved as its own PDF and PNG at the size it takes in the figure o
 so the panels can be placed without rescaling. Panels B and D are made by notebooks 01 and 03; panel C is the schematic.
 
 ```{r p13-save-panels}
-save_panel(panel_a, "Figure1", "A", "motifs_per_receptor", 3.3, 2.8)
+save_panel(panel_a, "Figure1", "A", "motifs_per_receptor", 3.3, 2.64)
 save_panel(panel_e, "Figure1", "E", "hits_vs_motif_width", 2.0, 1.85)
 save_panel(panel_f, "Figure1", "F", "hits_by_motif_type", 1.82, 1.85)
 save_panel(panel_g, "Figure1", "G", "width_by_motif_type", 1.82, 1.72)

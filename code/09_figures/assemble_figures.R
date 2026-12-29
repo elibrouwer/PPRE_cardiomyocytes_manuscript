@@ -56,14 +56,15 @@ compose <- function(name, items) {
 # a figure that is already complete only gets its article number
 copy_figure <- function(name, file) file.copy(file, file.path(article_dir, paste0(name, ".pdf")), overwrite = TRUE)
 
-# Figure 1 (C is a hand-drawn scheme; the white box covers the letter in the drawing)
+# Figure 1 (C is drawn in BioRender, 7 inches wide)
+centred <- function(label) sprintf("\\makebox[7.2in][c]{%s}", label)      # title in the middle of the page
 compose("Figure1", list(
-  txt("Characterisation of publicly available PPRE motifs", 1.55, 0),
-  txt("A", 0.02, 0.25), img(repo("Figure1", "Figure1A_motifs_per_receptor.pdf"), 0.1, 0.4, 2.5),
-  txt("B", 2.75, 0.25), img(part("Figure1B"), 2.95, 0.3, 4.15),
-  img(here::here("data", "figure_parts", "Figure1C_scheme.png"), 0.25, 3.08, 6.7),
-  txt("\\color{white}\\rule{0.24in}{0.2in}", 0.21, 3.31), txt("C", 0.02, 3.22),
-  img(part("Figure1DEFG"), 0, 4.55, 7.2)))
+  txt(centred("Characterisation of publicly available PPRE motifs"), 0, 0.03, 10),
+  txt("A", 0.02, 0.28), img(repo("Figure1", "Figure1A_motifs_per_receptor.pdf"), 0.125, 0.44, 3.0),
+  txt("B", 3.3, 0.28), img(part("Figure1B"), 3.45, 0.44, 3.7),
+  txt("C", 0.02, 2.97), txt(centred("Genome-wide prediction of PPRE binding sites"), 0, 2.97, 10),
+  img(here::here("data", "figure_parts", "Figure1C_scheme.png"), 0.1, 3.14, 7.0),
+  img(part("Figure1DEFG"), 0, 4.3, 7.2)))
 
 # Figure 2 is put together in step 4
 copy_figure("Figure2", repo("Figure2", "Figure2_assembled.pdf"))
