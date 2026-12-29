@@ -12,7 +12,7 @@ save_table(list(FIMO_statistics = read_table(out_hits, "motif_hit_summary_42.csv
                 overlap_percent = read_table(out_hits, "motif_overlap_percent_42.csv"),
                 jaccard_percent = read_table(out_hits, "motif_jaccard_percent_42.csv")), "Table_S2_42motifs.xlsx")
 
-# Table S5: over-representation analysis and GSEA
+# Table S7: over-representation analysis and GSEA
 cm <- read_table(out_score, "ORA_GOBP_list_size_summary.csv")
 genome <- read_table(out_score, "ORA_GOBP_list_size_summary_genome_background.csv")
 cm_terms <- read_table(out_score, "ORA_GOBP_list_size_terms.csv")
@@ -23,13 +23,13 @@ summary_sheet <- rbind(
   data.frame(Analysis = paste("ORA top", genome$top_n), Background = "genome (default)", Significant_GO_BP_terms = genome$significant_terms, Top_terms = genome$top_terms),
   data.frame(Analysis = "GSEA, full ranking", Background = "ranking of CM-expressed scored genes", Significant_GO_BP_terms = nrow(gsea),
              Top_terms = paste(head(gsea$Description, 5), collapse = "; ")))
-save_table(list(S5_summary = summary_sheet,
-                S5_ORA_top5000_genome_bg = read_table(out_score, "ORA_GOBP_CM_expressed_default_universe.csv"),
-                S5_ORA_CM_background = cm_terms,
-                S5_GSEA_CM_ranked = gsea), "Table_S5_42motifs.xlsx")
+save_table(list(S7_summary = summary_sheet,
+                S7_ORA_top5000_genome_bg = read_table(out_score, "ORA_GOBP_CM_expressed_default_universe.csv"),
+                S7_ORA_CM_background = cm_terms,
+                S7_GSEA_CM_ranked = gsea), "Table_S7_42motifs.xlsx")
 
-# Tables S4 and S7 are curated by hand (ChIP-Atlas experiments and published PPREs) and are part of the repository
-file.copy(here::here("data", "tables", "Table_S4_S7_ChIPAtlas_experiments_and_published_PPREs.xlsx"), tables_dir, overwrite = TRUE)
+# Tables S4 and S5 are curated by hand (ChIP-Atlas experiments and published PPREs) and are part of the repository
+file.copy(here::here("data", "tables", "Table_S4_S5_ChIPAtlas_experiments_and_published_PPREs.xlsx"), tables_dir, overwrite = TRUE)
 
 # Table S8: high-scoring genes (top 10% of the score) that are well expressed in ventricular cardiomyocytes
 states <- read_table(out_snrna, "step6_receptor_gating_and_variability", "step6_highPPRE_constitutive_vs_dynamic.csv")

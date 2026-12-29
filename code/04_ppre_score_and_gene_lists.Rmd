@@ -445,7 +445,7 @@ write.csv(size_summary, file.path(out_score, "ORA_GOBP_list_size_summary.csv"), 
 write.csv(bind_rows(size_results), file.path(out_score, "ORA_GOBP_list_size_terms.csv"), row.names = FALSE)
 print(size_summary)
 
-# the same list sizes with the default (genome-wide) background, for the summary sheet of Supplementary Table S5
+# the same list sizes with the default (genome-wide) background, for the summary sheet of Supplementary Table S7
 genome_results <- lapply(list_sizes, function(n){
   top_entrez <- bitr(head(ranked_scores_cm$SYMBOL, n), fromType = "SYMBOL", toType = "ENTREZID", OrgDb = org.Hs.eg.db)
   ora_df <- as.data.frame(enrichGO(gene = top_entrez$ENTREZID, OrgDb = org.Hs.eg.db, ont = "BP", pAdjustMethod = "BH",
@@ -473,7 +473,7 @@ print(paste0("GSEA of ", length(gene_list), " Entrez IDs: ", nrow(gsea_df), " si
 ## Figure 2 and the supplementary figure on the cPPRE-RGs list
 
 Main Fig. 2: **A** schematic of the steps from motif hits to genes with a PPRE (made in BioRender, `data/figure_parts/Figure2A_schematic.png`), **B** PPRE sites per promoter with the reference genes, **C** percentile of the reference genes in the PPRE score.
-Supplementary figure (`SuppFigure_cPPRE_RGs`): **A** PPRE sites vs promoter length, **B** ORA of the top 5,000 CM-expressed genes (genome-wide background; results with the CM-expressed background and GSEA are in Supplementary Table S5), **C** share of FIMO hits inside repeat elements per motif.
+Supplementary figure (`SuppFigure_cPPRE_RGs`): **A** PPRE sites vs promoter length, **B** ORA of the top 5,000 CM-expressed genes (genome-wide background; results with the CM-expressed background and GSEA are in Supplementary Table S7), **C** share of FIMO hits inside repeat elements per motif.
 
 ```{r p05-figure2}
 library(patchwork)
@@ -564,7 +564,7 @@ sC_selected <- ggplot(go_two, aes(GeneRatioNum, label, size = Count, colour = p.
   labs(x = "Gene ratio", y = NULL) + ths + theme(legend.position = "right", legend.title = element_text(size = 9), axis.text.y = element_text(size = 9), strip.text = element_text(size = 9))
 save_panel(sC_selected, "SuppFigure_cPPRE_RGs", "B", "ORA_top5000_selected_terms", 8, 5.86)
 
-cap <- "A: sites per promoter vs promoter length. B: ORA of the top 5,000 CM-expressed genes by PPRE score, genome-wide background (results with the CM-expressed background in Table S5). C: share of FIMO hits inside repeats per motif."
+cap <- "A: sites per promoter vs promoter length. B: ORA of the top 5,000 CM-expressed genes by PPRE score, genome-wide background (results with the CM-expressed background in Table S7). C: share of FIMO hits inside repeats per motif."
 supp <- ((sA / sC) + plot_layout(heights = c(1, 1.35))) | sB
 supp <- supp + plot_layout(widths = c(1, 1)) + plot_annotation(tag_levels = "A", caption = stringr::str_wrap(cap, 110), theme = theme(plot.caption = element_text(size = 8, hjust = 0), plot.tag = element_text(size = 14, face = "bold")))
 save_panel(supp, "SuppFigure_cPPRE_RGs", "", "assembled", 9, 10.5)

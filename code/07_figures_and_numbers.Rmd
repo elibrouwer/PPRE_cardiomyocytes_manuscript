@@ -474,8 +474,8 @@ reactome <- function(name) {
   hit <- which(vapply(gmt, function(x) startsWith(x[1], paste0(name, " R-HSA")), logical(1)))
   stopifnot(length(hit) == 1); gmt[[hit]][-(1:2)]
 }
-literature <- read_xlsx(here("data", "tables", "Table_S4_S7_ChIPAtlas_experiments_and_published_PPREs.xlsx"),
-                        sheet = "S7 published PPRE sites") %>%
+literature <- read_xlsx(here("data", "tables", "Table_S4_S5_ChIPAtlas_experiments_and_published_PPREs.xlsx"),
+                        sheet = "S5 published PPRE sites") %>%
   filter(is_human == "yes", window_final == "yes", tier %in% c(1, 2, 3)) %>%
   mutate(symbol = sub(" \\(.*", "", Gene_symbol), symbol = recode(symbol, LASS1 = "CERS1"))
 gene_sets <- list(

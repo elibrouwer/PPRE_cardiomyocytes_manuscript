@@ -38,7 +38,7 @@ Every R step starts with `source(here("paths.R"))`, so no path has to be changed
 | 9 | `code/09_figures/` | run `figure1B.R`, `figure1DEFG.R`, `supp_figures3_4.R`, `figureS2.R`, `figureS5A.R` and then `assemble_figures.R` (LaTeX through `tinytex`, R package `pdftools`) | the figures as numbered in the article, in `results/figures/article/` |
 | 10 | `code/10_supplementary_tables.R` | the supplementary tables that step 4 does not write | `results/tables/` (Tables S1, S2, S4, S5, S7, S8) |
 
-Figures 3 and 4 of the article are the files in `results/figures/Figure4/` and `results/figures/Figure5/`. Figures 1C and 2A are drawn by hand (`data/figure_parts/`); the hit, region and gene counts in them are part of the drawing. Figure 2A was created in BioRender (https://BioRender.com). Tables S4 and S7 are curated by hand.
+Figures 3 and 4 of the article are the files in `results/figures/Figure4/` and `results/figures/Figure5/`. Figures 1C and 2A are drawn by hand (`data/figure_parts/`); the hit, region and gene counts in them are part of the drawing. Figure 2A was created in BioRender (https://BioRender.com). Tables S4 and S5 are curated by hand.
 Step 4 runs `code/04_make_gtex_gene_lists.py` itself (python with `anndata`; set `PPRE_PYTHON` if needed).
 
 The site counts of the shuffled copies (step 5; column-permuted and reversed copies for Figure 4D) come from `code/promoter_window_scans/`, those of the 500 random-motif control scores from `code/random_motif_null/`.

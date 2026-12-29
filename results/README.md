@@ -5,7 +5,7 @@ Everything here is written by the steps in `code/`: the R steps, and on MyDRE th
 | Folder | Content |
 |---|---|
 | `figures/` | One folder per figure; every panel is its own file, `Figure<N><letter>_<title>.pdf` and `.png` (for example `Figure1E_hits_vs_motif_width.pdf`); combined pictures are `Figure<N>_assembled`. |
-| `tables/` | The supplementary tables of the manuscript, numbered as in the article: S1 motifs, S2 scan statistics, S3 score of all genes, S4 ChIP-Atlas experiments, S5 over-representation analysis and GSEA, S6 cPPRE-RGs, S7 published PPREs, S8 cardiomyocyte state genes. |
+| `tables/` | The supplementary tables of the manuscript, numbered as in the article: S1 motifs, S2 scan statistics, S3 score of all genes, S4 ChIP-Atlas experiments, S5 published PPREs, S6 cPPRE-RGs, S7 over-representation analysis and GSEA, S8 cardiomyocyte state genes. |
 | `01_motif_alignment/` ... `08_snrnaseq/` | Everything else a step writes: tables, gene lists, extra plots and the numbers quoted in the text. |
 
 A step reads the folders of the steps before it, so no file has to be moved by hand. Locations are set in `paths.R` (`figures_dir`, `tables_dir`, `out_hits`, `out_score`, ...); `save_panel()` there makes the file names.
