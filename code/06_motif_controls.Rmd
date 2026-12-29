@@ -33,7 +33,7 @@ shuffled order should not do as well. Two control sets are made of the 42 motifs
   information content are the same),
 * **reversed**: the columns are put in the reverse order.
 
-All motifs (real and control) are scanned with FIMO over the promoter windows of all genes (part 2 below, run in Linux or WSL) and compared in part 3.
+All motifs (real and control) are scanned with FIMO over the promoter windows of all genes (`06_scan_controls.sh`, run in Linux or WSL) and compared in part 3.
 
 
 ## Data Input
@@ -98,40 +98,14 @@ print(paste0("Largest difference in total information content: permuted ", signi
              ", reversed ", signif(max(abs(real_information - reversed_information)), 3)))
 ```
 
-Next step: run the FIMO scan of the controls (the next part, in Linux or WSL), then knit this file again.
+Next step: run the FIMO scan of the controls (`06_scan_controls.sh`, in Linux or WSL), then knit this file again.
 
 # FIMO scan of the control motifs
 
-The scan is run outside R, in Linux or WSL with the MEME Suite (version 5.5.7). Run the commands below in a terminal (`bash` from the folder that holds the genome background file) and knit this file again afterwards.
+The scan is run outside R, in Linux or WSL with the MEME Suite (version 5.5.7), with the script `06_scan_controls.sh`. Run this command in a terminal from the repository folder and knit this file again afterwards:
 
-```{bash p09-fimo-controls, eval=FALSE}
-#!/bin/bash
-# FIMO scan of the real motifs and of their column-permuted (5 sets) and reversed copies over the promoter windows of all genes.
-# Run inside WSL / Linux with the MEME Suite (version 5.5.7) installed, after part 1 of this file.
-#
-# Input  : <controls folder>/promoter_union.fa       (promoter windows, made by part 1 of this file)
-#          <controls folder>/memes/{real,perm01,...,perm05,rev}.meme
-#          genome_bg_order0.txt                       (order-0 background of the genome, made in 02_fimo_scan.sh)
-# Output : <controls folder>/out/<set>/fimo.tsv
-#
-# Usage  : save these lines as run_fimo_controls.sh and run: bash run_fimo_controls.sh <controls folder> [background file]
-#          (for example: bash run_fimo_controls.sh data_external/controls genome_bg_order0.txt)
-set -u
-CONTROLS=${1:-data_external/controls}
-BG=${2:-genome_bg_order0.txt}
-mkdir -p "$CONTROLS/out" "$CONTROLS/logs"
-rm -f "$CONTROLS/logs/_done.txt"
-
-run_one () {
-  n="$1"
-  fimo --thresh 1e-4 --max-stored-scores 50000000 --bgfile "$BG"     --oc "$CONTROLS/out/$n" "$CONTROLS/memes/$n.meme" "$CONTROLS/promoter_union.fa" > "$CONTROLS/logs/$n.log" 2>&1
-  echo "$n exit=$?" >> "$CONTROLS/logs/_done.txt"
-}
-export -f run_one; export CONTROLS BG
-
-# the seven sets at the same time
-printf "real\nperm01\nperm02\nperm03\nperm04\nperm05\nrev\n" | xargs -P 7 -I{} bash -c 'run_one {}'
-echo ALL_DONE >> "$CONTROLS/logs/_done.txt"
+```
+bash code/06_scan_controls.sh
 ```
 
 # Specificity of the motifs against the control motifs
@@ -143,7 +117,7 @@ set.seed(20261023)
 
 ```{r p10-check-fimo-output}
 if (!file.exists(file.path(controls_dir, "out", "real", "fimo.tsv")))
-  stop("The FIMO output of the control motifs is missing: run the scan of the previous part in Linux or WSL first, then knit this file again.")
+  stop("The FIMO output of the control motifs is missing: run `bash code/06_scan_controls.sh` in Linux or WSL first, then knit this file again.")
 ```
 
 Question: do the FIMO hits of the PPAR/RXR motifs lie in ChIP-seq peaks of PPARG and RXRA because of the sequence the motif describes, or only

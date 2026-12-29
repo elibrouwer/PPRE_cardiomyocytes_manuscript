@@ -32,7 +32,7 @@ Every R step starts with `source(here("paths.R"))`, so no path has to be changed
 | 3 | `code/03_motif_hits.Rmd` | hits in the gene promoters (3 kb upstream to 1 kb downstream of the TSS), overlap between motifs, overlap with H3K27ac regions, motif statistics, hits in repeats | Figure 1D and Supplementary Figure 3 (motif characteristics); the tables of the Kruskal-Wallis tests |
 | 4 | `code/04_ppre_score_and_gene_lists.Rmd` | PPRE sites per promoter and the PPRE score, overlap with GTEx cardiomyocyte genes, the cPPRE-RGs list, over-representation analysis, Tables S3 and S6 | Figure 2 and the supplementary figure on the cPPRE-RGs (`SuppFigure_cPPRE_RGs`), Tables S3 and S6 |
 | 5 | `code/05_score_evaluation.Rmd` | evaluation of the score: published PPRE genes, hepatocyte response to a PPARα agonist and cardiomyocyte response to a PPARδ agonist (GEO), ChIP-seq binding (ChIP-Atlas), ceiling analysis, permutation test with 100 shuffled copies of the motifs | tables and the permutation test of Figure 4 |
-| 6 | `code/06_motif_controls.Rmd` | control motifs (5 column-permuted copies and the reversed copy), FIMO scan of the controls (Linux or WSL), specificity test | specificity figure (`results/06_motif_controls/specificity_auc_real_vs_controls.pdf`) |
+| 6 | `code/06_motif_controls.Rmd` and `code/06_scan_controls.sh` | control motifs (5 column-permuted copies and the reversed copy), FIMO scan of the controls (Linux or WSL), specificity test | specificity figure (`results/06_motif_controls/specificity_auc_real_vs_controls.pdf`) |
 | 7 | `code/07_figures_and_numbers.Rmd` | Figure 1 (A, E, F, G), Figures 4 and 5, the supplementary figures on the cardiomyocyte states; the numbers quoted in the Results | the panels in `results/figures/` and the numbers in `results/07_figures_and_numbers/` |
 | 8 | `code/08_snrnaseq/run_snrna_analysis.ipynb` | snRNA-seq analysis of the top-scoring genes in the heart atlas (9 python files, run on MyDRE) | tables and figures in `results/08_snrnaseq/` (one folder per step) |
 | 9 | `code/09_figures/` | run `figure1B.R`, `figure1DEFG.R`, `supp_figures3_4.R`, `figureS2.R`, `figureS5A.R` and then `assemble_figures.R` (LaTeX through `tinytex`, R package `pdftools`) | the figures as numbered in the article, in `results/figures/article/` |
@@ -43,7 +43,8 @@ Step 4 runs `code/04_make_gtex_gene_lists.py` itself (python with `anndata`; set
 
 The site counts of the shuffled copies (step 5; column-permuted and reversed copies for Figure 4D) come from `code/promoter_window_scans/`, those of the 500 random-motif control scores from `code/random_motif_null/`.
 Both count sites in the same promoter windows as the score (UCSC windows of step 4).
-Step 6 stops with a message if the FIMO output of the control motifs is missing: run the scan in the middle of that file (Linux or WSL) and knit it again.
+Step 6 stops with a message if the FIMO output of the control motifs is missing: run `bash code/06_scan_controls.sh` (Linux or WSL) and knit the file again.
+The genome scan of step 2 runs one batch at a time (about 8 GB of memory per batch); set `PPRE_FIMO_JOBS` to run more batches at the same time.
 Step 7 reads the tables of step 8 from `results/08_snrnaseq/`.
 
 ## Input data that is not on GitHub

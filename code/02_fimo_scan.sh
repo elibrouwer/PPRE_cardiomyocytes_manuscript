@@ -3,7 +3,7 @@
 # Run inside WSL / Linux with the MEME Suite (version 5.5.7) installed.
 #
 # Run from the repository folder:  bash code/02_fimo_scan.sh
-# Input  : data/motifs/human42_batches/*.meme   (the 42 motifs in 10 batches of at most four motifs)
+# Input  : data/motifs/human42_batches/*.meme   (the 42 motifs in 11 batches of at most four motifs)
 #          data_external/Homo_sapiens.GRCh38.dna.primary_assembly.fa   (Ensembl, downloaded separately, 194 sequences)
 # Output : data_external/FIMO_results_human42_unmasked/<batch>/fimo.tsv  (one folder per batch)
 #
@@ -27,6 +27,6 @@ run_one () {
 }
 export -f run_one; export OUT BATCH_DIR GENOME
 
-# four batches at the same time (every batch needs about 8 GB of memory)
-cat $BATCH_DIR/batches.txt | xargs -P 4 -I{} bash -c 'run_one {}'
+# one batch at a time (every batch needs about 8 GB of memory); with more memory: PPRE_FIMO_JOBS=4 bash code/02_fimo_scan.sh
+cat $BATCH_DIR/batches.txt | xargs -P ${PPRE_FIMO_JOBS:-1} -I{} bash -c 'run_one {}'
 echo ALL_DONE >> $OUT/logs/_done.txt
