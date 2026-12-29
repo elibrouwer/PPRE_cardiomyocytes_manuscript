@@ -257,6 +257,13 @@ experiments <- experiments[!is.na(set)]
 # experiments that ChIP-Atlas flags as failed quality control in the sample title are not used (two LoVo experiments: SRX359915 and SRX359952)
 print(experiments[grepl("FailedQC", title), .(id, set, cell, title)])
 experiments <- experiments[!grepl("FailedQC", title)]
+
+# ChIP-Atlas adds new experiments over time, so only the experiments of the fixed sets are kept (Supplementary Table S4, status "used")
+table_s4 <- readxl::read_xlsx(here("data", "tables", "Table_S4_S5_ChIPAtlas_experiments_and_published_PPREs.xlsx"), sheet = "S4 ChIP-Atlas experiments")
+used_ids <- table_s4$ChIP_Atlas_experiment[table_s4$inclusion_status == "used"]
+print(paste0("Experiments that are not in the fixed sets: ", sum(!experiments$id %in% used_ids)))
+experiments <- experiments[id %in% used_ids]
+stopifnot(nrow(experiments) == length(used_ids))
 print(table(experiments$set))
 ```
 
@@ -590,6 +597,7 @@ genes with a mean normalised count of at least 10. Expressed genes have a mean c
 these by the DESeq2 statistic. The score and the ChIP-seq peak sets are compared as for the hepatocytes.
 
 ```{r p07-cardiomyocytes}
+set.seed(20261008)      # the same intervals when this part is run on its own
 counts_file <- file.path(evaluation_dir, "GSE160987_counts.csv.gz")
 if (!file.exists(counts_file)) download.file("https://ftp.ncbi.nlm.nih.gov/geo/series/GSE160nnn/GSE160987/suppl/GSE160987_20201015_Dubois_counts.csv.gz",
                                              counts_file, mode = "wb", quiet = TRUE)
