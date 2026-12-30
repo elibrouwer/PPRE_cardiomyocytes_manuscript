@@ -37,22 +37,22 @@ Everything that is not a figure panel or a supplementary table; draft figures st
 
 | File | Content |
 |---|---|
-| `manual_alignment_human42.csv` | Offset of every motif in the manual alignment (the PPAR half-site on the same positions) |
+| `manual_alignment_human33.csv` | Offset of every motif in the manual alignment (the PPAR half-site on the same positions) |
 | `manual_alignment_validation_vs_hand_curated.csv` | The manual alignment against the hand-curated alignment |
-| `motif_pairwise_similarity_human42.csv`, `motif_redundancy_summary_human42.txt` | Similarity between the 42 motifs and the summary of how redundant they are |
-| `cisbp25_best_match_to_jaspar_hocomoco.csv` | Best JASPAR/HOCOMOCO match of every CIS-BP motif |
-| `consensus_manual_vs_unsupervised_human42_full_tails.pdf` | Version of Figure 1B with the full tails of the logos |
-| `PPRE_architecture_validation_human42_preoriented.pdf` | Check of the PPRE architecture (half-sites and spacer) on the oriented motifs |
+| `motif_pairwise_similarity_human33.csv`, `motif_redundancy_summary_human33.txt` | Similarity between the 33 motifs and the summary of how redundant they are |
+| `cisbp19_best_match_to_jaspar_hocomoco.csv` | Best JASPAR/HOCOMOCO match of every CIS-BP motif |
+| `consensus_manual_vs_unsupervised_human33_full_tails.pdf` | Version of Figure 1B with the full tails of the logos |
+| `PPRE_architecture_validation_human33_preoriented.pdf` | Check of the PPRE architecture (half-sites and spacer) on the oriented motifs |
 | `meme_export/` | The aligned motifs as MEME files, the input of FIMO in step 2 |
 
 ### `03_motif_hits/` (notebook `03_motif_hits.Rmd`)
 
 | File | Content |
 |---|---|
-| `motif_hit_summary_42.csv`, `motif_results_42.xlsx` | Per motif: number of hits, hits in promoters, protein-coding genes with a hit in the promoter and mean distance to the TSS (the numbers of Figure 1E-G) |
-| `motif_overlap_percent_42.csv`, `motif_jaccard_percent_42.csv` | Overlap and Jaccard similarity of the hits of every pair of motifs (Figure 1D) |
-| `H3K27ac_overlap_*_42.csv`, `H3K27ac_region_widths_42.csv`, `H3K27ac_overlap_*.pdf/png` | Overlap of the hits with the H3K27ac regions of the heart, with the null model |
-| `hits_in_repeats_vs_expected_42.csv`, `hits_in_repeats_gc_matched_42.csv` | Hits in repeats against what is expected from the repeat content, and against GC-matched regions |
+| `motif_hit_summary_33.csv`, `motif_results_33.xlsx` | Per motif: number of hits, hits in promoters, protein-coding genes with a hit in the promoter and mean distance to the TSS (the numbers of Figure 1E-G) |
+| `motif_overlap_percent_33.csv`, `motif_jaccard_percent_33.csv` | Overlap and Jaccard similarity of the hits of every pair of motifs (Figure 1D) |
+| `H3K27ac_overlap_*_33.csv`, `H3K27ac_region_widths_33.csv`, `H3K27ac_overlap_*.pdf/png` | Overlap of the hits with the H3K27ac regions of the heart, with the null model |
+| `hits_in_repeats_vs_expected_33.csv`, `hits_in_repeats_gc_matched_33.csv` | Hits in repeats against what is expected from the repeat content, and against GC-matched regions |
 | `statistics/` | Tests and plots behind Supplementary Figure 3: normality, boxplots with Dunn post-hoc tests per database and per source, the Q-Q plot, the repeat plots |
 
 ### `04_ppre_score/` (notebook `04_ppre_score_and_gene_lists.Rmd`)
@@ -62,10 +62,10 @@ Everything that is not a figure panel or a supplementary table; draft figures st
 | `PPRE_gene_scores_sitecount.csv` | The score table: 19,576 genes with the number of sites, the percentile score and its bootstrap interval |
 | `PPRE_sitecount_ranked.bed` | The ranked cPPRE-RGs list (16,547 genes), the input of `code/08_snrnaseq/` |
 | `PPRE_sitesperkb_ranked.bed` | The same list ranked by sites per kb, for comparison |
-| `PPRE_score_sitecount_CM_expressed_protein_coding.csv`, `PPRE_genes_protein_coding_42.csv`, `Motifs_GTEX_cm_expressed_42.csv` | The score restricted to protein-coding genes and to the genes expressed in the GTEx cardiomyocytes |
+| `PPRE_score_sitecount_CM_expressed_protein_coding.csv`, `PPRE_genes_protein_coding_33.csv`, `Motifs_GTEX_cm_expressed_33.csv` | The score restricted to protein-coding genes and to the genes expressed in the GTEx cardiomyocytes |
 | `ORA_GOBP_*.csv`, `ORA_dotplot_*.pdf` | Over-representation analysis (GO biological process) of the top genes, for four choices of gene set and universe |
 | `ORA_GOBP_list_size_*.csv`, `GSEA_GOBP_CM_expressed.csv` | ORA for shorter gene lists and GSEA of the full ranked list |
-| `venn_diagram_42.pdf`, `PPRE_sites_per_promoter_histogram.pdf`, `PPRE_score_reference_genes.pdf`, `sites_vs_promoter_length.pdf`, `PPRE_sites_vs_promoter_length_all_genes.pdf` | Draft versions of the panels of Figure 2 and its supplement (the panels are in `figures/`) |
+| `venn_diagram_33.pdf`, `PPRE_sites_per_promoter_histogram.pdf`, `PPRE_score_reference_genes.pdf`, `sites_vs_promoter_length.pdf`, `PPRE_sites_vs_promoter_length_all_genes.pdf` | Draft versions of the panels of Figure 2 and its supplement (the panels are in `figures/`) |
 | `promoter_windows_by_gene.rds` | The promoter windows (-3 kb/+1 kb), the input of steps 5 and 6. R objects (`*.rds`) are not stored in the repository; step 4 makes this file again |
 
 ### `05_score_evaluation/` (notebook `05_score_evaluation.Rmd`)
@@ -122,3 +122,4 @@ The two largest tables of the repository are `step2_atlas_figures/atlas_module_s
 ## Article figures and tables
 
 `figures/article/` holds Figure1-4 and FigureS1-S7 as numbered in the article (`code/09_figures/`). `tables/` holds Tables S1-S8 (`code/10_supplementary_tables.R` and step 4).
+Until step 8 has been run with the 33 motifs, Figure 4, FigureS5-S7 and Table S8 are missing here (also `figures/Figure5/` and the supplementary figures on the cardiomyocyte states).

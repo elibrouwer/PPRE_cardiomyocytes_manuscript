@@ -1,5 +1,5 @@
 ---
-title: "Step 6: control motifs and the specificity test (42 motifs)"
+title: "Step 6: control motifs and the specificity test (33 motifs)"
 author: "Eli Brouwer"
 date: "`r Sys.Date()`"
 output:
@@ -10,7 +10,7 @@ output:
     number_sections: true
 ---
 
-This file makes the control motifs (five column-permuted copies and the reversed copy of the 42 motifs), scans them over the promoter windows (in Linux or WSL) and tests whether the hits of the real motifs lie in ChIP-seq peaks more often than the hits of the controls.
+This file makes the control motifs (five column-permuted copies and the reversed copy of the 33 motifs), scans them over the promoter windows (in Linux or WSL) and tests whether the hits of the real motifs lie in ChIP-seq peaks more often than the hits of the controls.
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
@@ -27,7 +27,7 @@ p_load(universalmotif, GenomicRanges, Biostrings, BSgenome.Hsapiens.UCSC.hg38, h
 
 This file prepares the input of the specificity test of the PPRE motifs. If the hits of the PPAR/RXR motifs lie in ChIP-seq peaks because of the
 PPAR/RXR motif itself, and not only because of the nucleotide composition of the motif (GC content), motifs with the same composition but a
-shuffled order should not do as well. Two control sets are made of the 42 motifs:
+shuffled order should not do as well. Two control sets are made of the 33 motifs:
 
 * **column-permuted**: the columns of the position weight matrix are put in a random order (5 different random orders, width, composition and
   information content are the same),
@@ -40,7 +40,7 @@ All motifs (real and control) are scanned with FIMO over the promoter windows of
 
 ```{r p08-load-data}
 promoter_windows <- readRDS(file.path(out_score, "promoter_windows_by_gene.rds"))   # written by 04_ppre_score_and_gene_lists.Rmd
-motifs <- read_meme(file.path(motif_dir, "PPAR_RXR_human_only_combined.meme"))         # the 42 motifs
+motifs <- read_meme(file.path(motif_dir, "PPAR_RXR_human_only_combined.meme"))         # the 33 motifs
 print(paste0("Motifs: ", length(motifs)))
 dir.create(file.path(controls_dir, "memes"), showWarnings = FALSE, recursive = TRUE)
 standard_chromosomes <- paste0("chr", c(1:22, "X", "Y"))
@@ -219,7 +219,7 @@ write.csv(auc_table, file.path(out_controls, "specificity_auc_per_motif_and_chip
 ## Real motifs against controls
 
 For every motif the median AUC over the seven ChIP-seq sets is taken; the five permuted copies are averaged. Real, permuted and reversed are
-compared over the 42 motifs (paired, one-sided Wilcoxon signed-rank test, real > control).
+compared over the 33 motifs (paired, one-sided Wilcoxon signed-rank test, real > control).
 
 ```{r p10-compare}
 per_motif <- auc_table %>%

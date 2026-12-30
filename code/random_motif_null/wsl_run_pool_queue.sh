@@ -1,5 +1,5 @@
 #!/bin/bash
-# wsl_run_pool_queue.sh -- scan every pool motif once on the unmasked promoter-union FASTA with the same FIMO settings as the real 42-motif scan
+# wsl_run_pool_queue.sh -- scan every pool motif once on the unmasked promoter-union FASTA with the same FIMO settings as the real 33-motif scan
 # (--thresh 1e-4, order-0 genome background ~/PPRE_FIMO/genome_bg_order0.txt). Output per batch is reduced to motif_id, sequence_name, start, stop, p-value (gzip).
 # usage (WSL): bash wsl_run_pool_queue.sh [parallel=18]      restartable (finished batches are skipped)
 P=${1:-18}

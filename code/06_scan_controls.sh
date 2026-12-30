@@ -1,5 +1,5 @@
 #!/bin/bash
-# FIMO scan of the control motifs for step 6: the 42 real motifs, five column-permuted copies and the reversed copy,
+# FIMO scan of the control motifs for step 6: the 33 real motifs, five column-permuted copies and the reversed copy,
 # over the promoter windows of all genes.
 # Run inside WSL / Linux with the MEME Suite (version 5.5.7) installed.
 #

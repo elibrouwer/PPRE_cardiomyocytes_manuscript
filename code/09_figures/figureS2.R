@@ -13,7 +13,7 @@ top <- rc(vapply(rev(aligned_motifs_order), function(m) m@name, ""))    # first 
 A <- setNames(rev(aligned_motifs_order), top)
 B <- setNames(stack_pfms, c("PPRE motif", manual_alignment$Motif_name))
 ids <- c("PPRE motif", manual_alignment$Motif_name); A <- A[ids]; B <- B[ids]
-stopifnot(!any(is.na(names(A))), length(A) == 43)
+stopifnot(!any(is.na(names(A))), length(A) == 34)
 trim <- function(L) { used <- Reduce(`|`, lapply(L, function(m) apply(m@mat, 2, function(v) max(v) - min(v) > 1e-6)))
   r <- range(which(used)); lapply(L, function(m) { m@mat <- m@mat[, r[1]:r[2], drop=FALSE]; m }) }
 A <- trim(A); B <- trim(B); na <- ncol(A[[1]]@mat); nb <- ncol(B[[1]]@mat); cat("columns", na, nb, "\n")

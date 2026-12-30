@@ -6,14 +6,14 @@ suppressMessages({library(ggplot2); library(dplyr); library(tidyr); library(ggre
 rd <- function(...) read.csv(file.path(...), stringsAsFactors = FALSE)
 
 motifs <- read.csv(motif_table)
-d <- rd(out_hits, "motif_hit_summary_42.csv") %>% rename(motif = Motif_name) %>%
+d <- rd(out_hits, "motif_hit_summary_33.csv") %>% rename(motif = Motif_name) %>%
   left_join(select(motifs, motif, database), by = "motif") %>%
   left_join(select(read.csv(motif_inventory, fileEncoding = "UTF-8-BOM"), motif = motif_id, native_id, data_type), by = "motif")
 d$db <- factor(d$database, levels = c("HOCOMOCO", "JASPAR", "CIS-BP"))
 d$src <- factor(case_when(grepl("HocoMoco", d$native_id) ~ "HOCOMOCO-derived", tolower(d$data_type) == "chip-seq" ~ "ChIP-seq",
                           grepl("SMiLE", d$data_type, ignore.case = TRUE) ~ "SMiLE-seq", TRUE ~ "SELEX-type"),
                 levels = c("ChIP-seq", "SELEX-type", "SMiLE-seq", "HOCOMOCO-derived"))
-stopifnot(nrow(d) == 42, !anyNA(d$db))
+stopifnot(nrow(d) == 33, !anyNA(d$db))
 
 db_cols  <- c("HOCOMOCO" = "#F0524D", "JASPAR" = "#3A7DBF", "CIS-BP" = "#4DAF4A")
 src_cols <- c("ChIP-seq" = "#E8A33D", "SELEX-type" = "#B07AA1", "SMiLE-seq" = "#D9C7A3", "HOCOMOCO-derived" = "#5B4B49")
@@ -39,7 +39,7 @@ pC <- box("src", "N_amount", src_cols, "Experimental source", "FIMO hits (millio
 pD <- box("src", "Mean_width", src_cols, "Experimental source", "Motif width (bp)")
 
 # E: differential H3K27ac regions with at least one hit
-ov <- rd(out_hits, "H3K27ac_overlap_merged_regions_42.csv")
+ov <- rd(out_hits, "H3K27ac_overlap_merged_regions_33.csv")
 ol <- ov %>% left_join(select(motifs, motif, database), by = c("motif_id" = "motif")) %>%
   pivot_longer(c(pct_hcm, pct_pln), names_to = "set", values_to = "pct") %>%
   mutate(set = factor(ifelse(set == "pct_hcm", "HCM regions", "ACM/DCM regions"), levels = c("HCM regions", "ACM/DCM regions")),
@@ -54,7 +54,7 @@ pE <- ggplot(ol, aes(pct, motif_id, fill = set)) + geom_col(position = position_
   theme(axis.text.y = element_text(size = 7.5), legend.position = "bottom", strip.background = element_blank(), strip.text = element_text(size = 9), legend.key.size = unit(0.4, "cm"))
 
 # F: share of hits inside repeat elements, coloured by receptor, dashed line = expected share
-rp <- rd(out_hits, "hits_in_repeats_vs_expected_42.csv"); rp$motif <- factor(rp$motif, levels = rp$motif[order(rp$pct_in_repeat)])
+rp <- rd(out_hits, "hits_in_repeats_vs_expected_33.csv"); rp$motif <- factor(rp$motif, levels = rp$motif[order(rp$pct_in_repeat)])
 cat(sprintf("Repeats: median %.1f%% (range %.1f-%.1f), expected %.2f%%\n", median(rp$pct_in_repeat), min(rp$pct_in_repeat), max(rp$pct_in_repeat), rp$expected_pct[1]))
 pF <- ggplot(rp, aes(pct_in_repeat, motif, fill = receptor)) + geom_col(width = 0.8) + geom_vline(xintercept = rp$expected_pct[1], linetype = "dashed") +
   scale_fill_manual(values = c(PPARA = "#73A2E6", PPARD = "#8CB4EE", PPARG = "#B7D0F5", RXRA = "#E58C8C", RXRB = "#EDAAAA", RXRG = "#F4C9C9", "PPARA::RXRA" = "#9A86CC", "PPARG::RXRA" = "#9A86CC")) +

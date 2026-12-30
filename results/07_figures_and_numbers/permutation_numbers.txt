@@ -1,2 +1,2 @@
-Permutation 100 bins, GSE17251: real AUROC 0.5462, 100 shuffled sets: mean 0.5076, max 0.5307, gap +0.0386, sets >= real 0, p = 0.0099
-Permutation 100 bins, GSE53399: real AUROC 0.5425, 100 shuffled sets: mean 0.5159, max 0.5374, gap +0.0266, sets >= real 0, p = 0.0099
+Permutation 100 bins, GSE17251: real AUROC 0.5340, 100 shuffled sets: mean 0.5084, max 0.5456, gap +0.0256, sets >= real 7, p = 0.0792
+Permutation 100 bins, GSE53399: real AUROC 0.5374, 100 shuffled sets: mean 0.5130, max 0.5406, gap +0.0244, sets >= real 3, p = 0.0396

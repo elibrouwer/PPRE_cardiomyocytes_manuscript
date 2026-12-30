@@ -1,5 +1,5 @@
 ---
-title: "Step 5: evaluation of the PPRE score (42 motifs)"
+title: "Step 5: evaluation of the PPRE score (33 motifs)"
 author: "Eli Brouwer"
 date: "`r Sys.Date()`"
 output:
@@ -10,7 +10,7 @@ output:
     number_sections: true
 ---
 
-This file tests the PPRE score: published PPRE genes, the response of hepatocytes to a PPARα agonist (GEO), ChIP-seq binding (ChIP-Atlas), the response of cardiomyocytes to a PPARδ agonist (GEO), the highest AUROC a promoter score can reach, and a permutation test against 100 column-shuffled copies of the 42 motifs. The rules were set before the analysis (`docs/score_evaluation_pre_registration_v4.md`).
+This file tests the PPRE score: published PPRE genes, the response of hepatocytes to a PPARα agonist (GEO), ChIP-seq binding (ChIP-Atlas), the response of cardiomyocytes to a PPARδ agonist (GEO), the highest AUROC a promoter score can reach, and a permutation test against 100 column-shuffled copies of the 33 motifs. The rules were set before the analysis (`docs/score_evaluation_pre_registration_v4.md`).
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
@@ -426,7 +426,7 @@ p_load(data.table, dplyr, ggplot2, here)
 ```
 
 This file tests whether the PPRE score (`04_ppre_score_and_gene_lists.Rmd`) is more than the base composition of the motifs.
-The 42 motifs are replaced by copies in which the columns of every motif matrix are shuffled: every position keeps its own base
+The 33 motifs are replaced by copies in which the columns of every motif matrix are shuffled: every position keeps its own base
 frequencies, but the PPAR:RXR structure of the motif is destroyed. Each copy was scanned with FIMO (p < 1e-4, the same promoter windows
 as the real motifs), the sites were counted per gene with the same rules (hits within 10 bp are one site) and the counts were turned into
 the same percentile score, within groups of genes with a similar promoter length and GC content.
@@ -454,7 +454,7 @@ Two things to know:
 
 ```{r p14-load-counts}
 site_counts <- fread(here("data", "tables", "site_counts_real_and_shuffled_motifs.csv.gz"), colClasses = c(ENTREZID = "character"))
-shuffled_sets <- sprintf("s%03d", 1:100)                     # 100 column-shuffled copies of the 42 motifs
+shuffled_sets <- sprintf("s%03d", 1:100)                     # 100 column-shuffled copies of the 33 motifs
 earlier_sets <- sprintf("perm%02d", 1:5)                     # 5 column-permuted copies made earlier (`06_motif_controls.Rmd`)
 set_names <- c("real", shuffled_sets, earlier_sets, "rev")   # "rev" is the reversed copy
 stopifnot(all(set_names %in% names(site_counts)))
@@ -677,18 +677,18 @@ print(as.data.frame(permutation_summary), digits = 3)
 ```{r p14-figure}
 shuffled_auroc <- auroc_table %>% filter(kind == "shuffled")
 labels <- permutation_summary %>%
-  mutate(label = sprintf("real %.3f\nshuffled mean %.3f\nshuffled max %.3f\np = %.3f (1/%d)", real, shuffled_mean, shuffled_max, p_permutation, n_shuffled + 1))
+  mutate(label = sprintf("real %.3f\nshuffled mean %.3f\nshuffled max %.3f\np = %.3f (%d/%d)", real, shuffled_mean, shuffled_max, p_permutation, n_shuffled_at_least_real + 1L, n_shuffled + 1L))
 
 figure <- ggplot(shuffled_auroc, aes(auroc)) +
   geom_vline(xintercept = 0.5, linetype = "dotted", colour = "grey50") +
   geom_histogram(binwidth = 0.001, boundary = 0.5, fill = "white", colour = "grey50", linewidth = 0.3) +
   geom_vline(data = labels, aes(xintercept = real), colour = "#2a6fc9", linewidth = 0.8) +
-  geom_text(data = labels, aes(x = 0.5015, y = Inf, label = label), hjust = 0, vjust = 1.1, size = 2.6, lineheight = 0.95) +
+  geom_text(data = labels, aes(x = 0.449, y = Inf, label = label), hjust = 0, vjust = 1.1, size = 2.6, lineheight = 0.95) +
   facet_wrap(~ dataset, nrow = 1, scales = "free_y") +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.75))) +
-  coord_cartesian(xlim = c(0.495, 0.553)) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.95))) +
+  coord_cartesian(xlim = c(0.448, 0.553)) +
   labs(x = "AUROC for the top 5% responders (0.5 = chance)", y = "Shuffled motif sets",
-       title = "Real motifs (blue line) against 100 column-shuffled copies of the 42 motifs (grey)") +
+       title = "Real motifs (blue line) against 100 column-shuffled copies of the 33 motifs (grey)") +
   theme_classic() + theme(strip.background = element_blank(), strip.text = element_text(face = "bold", hjust = 0))
 ggsave(file.path(out_evaluation, "score_permutation_test.pdf"), figure, width = 180, height = 62, units = "mm")
 ggsave(file.path(out_evaluation, "score_permutation_test.png"), figure, width = 180, height = 62, units = "mm", dpi = 300, bg = "white")

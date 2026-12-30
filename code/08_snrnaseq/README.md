@@ -20,7 +20,7 @@ The manuscript figures (4, 5 and the supplementary figures on the cardiomyocyte 
 
 ## Running on MyDRE
 
-1. `git pull` in the repository folder. This brings the score table and gene list (`results/04_ppre_score/`) and the control counts (`data/controls/random_motif42_gene_counts.csv.gz`).
+1. `git pull` in the repository folder. This brings the score table and gene list (`results/04_ppre_score/`) and the control counts (`data/controls/random_motif33_gene_counts.csv.gz`).
 2. The atlas `ACM_DCM_snRNAseq.h5ad` is found in `data_external/` or in the folder `Section2_snRNAseq` next to the repository (`settings.py` tries both; set `SNRNA_ATLAS` for another place).
 3. Run the notebook. Nothing else has to be changed; commit and push `results/08_snrnaseq/` to bring the results back to the other computer.
 
@@ -30,17 +30,17 @@ The manuscript figures (4, 5 and the supplementary figures on the cardiomyocyte 
 |---|---|
 | `results/04_ppre_score/PPRE_gene_scores_sitecount.csv` | PPRE score per gene: sites per promoter (`n_sites`), promoter length and GC, `length_bin`, `gc_tertile`, `PPRE_score_percentile`, 95% interval (step 4 of the R steps) |
 | `results/04_ppre_score/PPRE_sitecount_ranked.bed` | candidate genes (protein coding, expressed in cardiomyocytes) ranked by the score; ties keep the file order |
-| `data/controls/random_motif42_gene_counts.csv.gz` | sites per gene for the 500 control scores (`code/random_motif_null/`) |
+| `data/controls/random_motif33_gene_counts.csv.gz` | sites per gene for the 500 control scores (`code/random_motif_null/`) |
 | `ACM_DCM_snRNAseq.h5ad` | atlas of ACM/DCM hearts from the CELLxGENE data portal; not in this repository |
 
 ## The score
 
-Number of PPRE sites per gene promoter (42 human PPAR/RXR motifs, FIMO p < 1e-4, -3000 to +1000 bp of a TSS, hits within 10 bp merged into one site),
+Number of PPRE sites per gene promoter (33 human PPAR/RXR motifs, FIMO p < 1e-4, -3000 to +1000 bp of a TSS, hits within 10 bp merged into one site),
 as a percentile among genes of similar promoter: 100 groups by promoter length x 3 groups by GC content.
 
 ## Status
 
-* The analysis is not run by the R steps. The tables in `results/08_snrnaseq/` come from the MyDRE run of 23 December 2026 with the current ranked gene list
-  (step 1 was not repeated: the clustering does not depend on the gene list).
+* The analysis is not run by the R steps. It still has to be run on MyDRE with the 33 motifs. Step 1 is skipped when `data_external/vcm_clustered.h5ad` exists (the clustering does not depend on the motifs).
+  `check_donor_labels/` and `step9_receptor_umaps/` do not depend on the motifs, so their results of December 2026 are still valid.
 * The control counts of the earlier (Ensembl) promoter windows were replaced by the file in `data/controls/`, counted on the UCSC windows of the score (per-gene correlation with the old counts 0.99,
-  mean 158.7 instead of 154.2 sites per gene). The re-run of step 4 used the new file.
+  mean 158.7 instead of 154.2 sites per gene for the 42-motif sets). With 33 motifs the mean is 126.7.

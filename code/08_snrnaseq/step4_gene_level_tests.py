@@ -9,7 +9,7 @@ against cluster 0) I do this:
   3. p value: shuffle the donors (flip the sign of paired differences, or shuffle the disease labels)
      and calculate the slope again. This is repeated N_PERMUTATIONS times.
   4. Compare the slope with the slopes of 500 control scores. Control scores are made in the same way as
-     the PPRE score, but from 42 random motifs of other transcription factors.
+     the PPRE score, but from 33 random motifs of other transcription factors.
 Numbers for the text are written to numbers_step4.md.
 """
 import numpy as np

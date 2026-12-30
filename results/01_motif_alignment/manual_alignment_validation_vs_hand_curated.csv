@@ -1,7 +1,4 @@
 "Motif_name","Start_hand","RC_hand","Start_unshifted","Reverse_complement","start_agrees","rc_agrees"
-"MA0065.1",2,FALSE,2,FALSE,TRUE,TRUE
-"MA0066.1",4,FALSE,4,FALSE,TRUE,TRUE
-"MA0066.2",5,FALSE,5,FALSE,TRUE,TRUE
 "MA0855.1",5,FALSE,5,FALSE,TRUE,TRUE
 "MA0856.1",5,FALSE,5,FALSE,TRUE,TRUE
 "MA1148.1",2,FALSE,2,FALSE,TRUE,TRUE

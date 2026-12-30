@@ -72,5 +72,5 @@ table["PPRE_score_percentile"] = table["n_sites"].rank(pct=True) * 100
 table.to_csv(folder / "results" / "04_ppre_score" / "PPRE_gene_scores_sitecount.csv", index=False)
 
 controls = pd.DataFrame({"ENSEMBL": gene_ids, **{f"n_rand{i:02d}": rng.poisson(30, n_genes) for i in range(1, 21)}})
-controls.to_csv(folder / "data" / "controls" / "random_motif42_gene_counts.csv.gz", index=False)
+controls.to_csv(folder / "data" / "controls" / "random_motif33_gene_counts.csv.gz", index=False)
 print("fake data in", folder)

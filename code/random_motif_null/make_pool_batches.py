@@ -1,4 +1,4 @@
-"""make_pool_batches.py -- write the pool motifs used by the random sets (rand42_sets_pairs.tsv) as small MEME batch files for one FIMO scan each.
+"""make_pool_batches.py -- write the pool motifs used by the random sets (rand33_sets_pairs.tsv) as small MEME batch files for one FIMO scan each.
 Every random set is a combination of pool motifs; scanning each pool motif once and combining the stored hits gives exactly the hits of a scan of the whole set (FIMO scores each motif independently).
 usage: make_pool_batches.py <pairs.tsv> <pool_meme> <outdir> [motifs_per_batch=6]"""
 import re, sys, os

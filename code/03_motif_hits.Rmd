@@ -1,5 +1,5 @@
 ---
-title: "Step 3: FIMO hits of the 42 motifs (promoters, H3K27ac overlap, statistics, repeats)"
+title: "Step 3: FIMO hits of the 33 motifs (promoters, H3K27ac overlap, statistics, repeats)"
 author: "Eli Brouwer"
 date: "`r Sys.Date()`"
 output:
@@ -10,7 +10,7 @@ output:
     number_sections: true
 ---
 
-This file describes the FIMO hits of the 42 motifs (`02_fimo_scan.sh`): hits in gene promoters, overlap between the motifs, overlap with differential H3K27ac regions, motif properties against the number of hits and hits in repeat elements. It was three notebooks before; the three parts below can be run one after the other.
+This file describes the FIMO hits of the 33 motifs (`02_fimo_scan.sh`): hits in gene promoters, overlap between the motifs, overlap with differential H3K27ac regions, motif properties against the number of hits and hits in repeat elements. It was three notebooks before; the three parts below can be run one after the other.
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
@@ -26,11 +26,11 @@ p_load(data.table, tidyr, dplyr, GenomicFeatures, org.Hs.eg.db, TxDb.Hsapiens.UC
        GenomicRanges, GenomeInfoDb, rtracklayer, BSgenome.Hsapiens.UCSC.hg38, ggplot2, here)
 ```
 
-This file is used to analyse the FIMO files of the 42 human-source PPAR/RXR motifs, for objective 1. In this file the
+This file is used to analyse the FIMO files of the 33 human-source PPAR/RXR motifs, for objective 1. In this file the
 FIMO hits are assigned to the genes with the hit in their promoter, the overlap between the motifs is calculated (Jaccard heatmap, Figure 1D) and the hits are
 overlapped with the differential H3K27ac regions of two cardiomyopathy datasets (HCM and PLN).
 
-The 42 motifs give about 45 million hits (p <= 1e-4). That does not fit in one GRanges object, so the FIMO files are
+The 33 motifs give about 33 million hits (p <= 1e-4). That does not fit in one GRanges object, so the FIMO files are
 processed one motif at a time: the ranges of every motif are saved (`hit_ranges_rds`) and used again for the overlap
 heatmap. The promoter hits of every motif are saved too (`promoter_hits_rds`) and used in step 4.
 
@@ -42,15 +42,15 @@ heatmap. The promoter hits of every motif are saved too (`promoter_hits_rds`) an
 fimo_file_paths <- list.files(fimo_dir, pattern = "fimo.tsv", recursive = TRUE, full.names = TRUE)
 dir.create(hit_ranges_dir, showWarnings = FALSE, recursive = TRUE)
 
-# For a test run on one or two batches fill in the batch folders (for example c("41_42")), NULL runs all batches.
-# The environment variable PPRE_RUN_BATCHES (for example "41_42") does the same.
+# For a test run on one or two batches fill in the batch folders (for example c("33_33")), NULL runs all batches.
+# The environment variable PPRE_RUN_BATCHES (for example "33_33") does the same.
 run_batches <- NULL
 if (nzchar(Sys.getenv("PPRE_RUN_BATCHES"))) run_batches <- strsplit(Sys.getenv("PPRE_RUN_BATCHES"), ",")[[1]]
 if (!is.null(run_batches)) fimo_file_paths <- fimo_file_paths[basename(dirname(fimo_file_paths)) %in% run_batches]
 print(paste0("Fimo files: ", length(fimo_file_paths)))
 
 txdb <- TxDb.Hsapiens.UCSC.hg38.knownGene
-motif_table <- read.csv(motif_table)          # receptor, family (PPAR, RXR, heterodimer) and database of the 42 motifs
+motif_table <- read.csv(motif_table)          # receptor, family (PPAR, RXR, heterodimer) and database of the 33 motifs
 ```
 
 ## Motif groups
@@ -197,7 +197,7 @@ motif_summary_gt <- motif_summary_df %>%
   fmt_number(columns = c("N_amount", "Mean_width", "N_genes", "Mean_dist_tss"), decimals = 0)
 motif_summary_gt
 
-write.csv(motif_summary_df, file.path(out_hits, "motif_hit_summary_42.csv"), row.names = FALSE)
+write.csv(motif_summary_df, file.path(out_hits, "motif_hit_summary_33.csv"), row.names = FALSE)
 print(paste0("Motifs: ", nrow(motif_summary_df), ", hits: ", format(sum(motif_summary_df$N_amount), big.mark = ","),
              ", promoter hits: ", format(sum(motif_summary_df$N_promoter_hits), big.mark = ",")))
 print(sprintf("Protein-coding genes with a promoter hit per motif: mean %.0f, SD %.0f", mean(motif_summary_df$N_genes), sd(motif_summary_df$N_genes)))
@@ -242,7 +242,7 @@ display_df_chr <- display_df_num %>%
   )
 
 display_df_sum <- bind_rows(display_df_chr, sum_row)
-write_xlsx(list("PPRE table" = display_df_sum), path = file.path(out_hits, "motif_results_42.xlsx"))
+write_xlsx(list("PPRE table" = display_df_sum), path = file.path(out_hits, "motif_results_33.xlsx"))
 ```
 
 ## Motif Overlap
@@ -290,22 +290,22 @@ for (i in 1:n) {
     }
   }
 }
-write.csv(round(overlap_matrix, 2), file.path(out_hits, "motif_overlap_percent_42.csv"))
-write.csv(round(jaccard_matrix, 2), file.path(out_hits, "motif_jaccard_percent_42.csv"))
+write.csv(round(overlap_matrix, 2), file.path(out_hits, "motif_overlap_percent_33.csv"))
+write.csv(round(jaccard_matrix, 2), file.path(out_hits, "motif_jaccard_percent_33.csv"))
 
 off_diagonal <- !diag(n)
 print(sprintf("Overlap (percent of hits): mean %.1f, median %.1f, maximum %.1f", mean(overlap_matrix[off_diagonal]), median(overlap_matrix[off_diagonal]), max(overlap_matrix[off_diagonal])))
 print(sprintf("Jaccard (base pairs): mean %.1f, median %.1f, maximum %.1f", mean(jaccard_matrix[upper.tri(jaccard_matrix)]), median(jaccard_matrix[upper.tri(jaccard_matrix)]), max(jaccard_matrix[upper.tri(jaccard_matrix)])))
 
 # do motifs that look alike also find the same sites? (motif similarity: highest Pearson r, from step 1)
-similarity <- as.matrix(read.csv(file.path(out_alignment, "motif_pairwise_similarity_human42.csv"), row.names = 1, check.names = FALSE))
+similarity <- as.matrix(read.csv(file.path(out_alignment, "motif_pairwise_similarity_human33.csv"), row.names = 1, check.names = FALSE))
 similarity <- similarity[motif_names, motif_names]
 pairs <- upper.tri(jaccard_matrix)                                              # every pair of motifs once
 similarity_rho <- cor(similarity[pairs], jaccard_matrix[pairs], method = "spearman")
 print(sprintf("Motif similarity vs Jaccard overlap: Spearman rho = %.2f (%d pairs)", similarity_rho, sum(pairs)))
 ```
 
-Lower triangle of the pairwise Jaccard overlap (base pairs) between the hits of the 42 motifs. Motifs are grouped by receptor
+Lower triangle of the pairwise Jaccard overlap (base pairs) between the hits of the 33 motifs. Motifs are grouped by receptor
 (black triangles = comparisons within one receptor), then by database; the colour strip on the left is the database. The
 motif labels run along the diagonal. Cells with a Jaccard overlap of 30% or more carry their value.
 
@@ -333,7 +333,6 @@ group_size <- table(motif_info$receptor); group_size <- group_size[group_size > 
 groups <- data.frame(receptor = names(group_size), end = cumsum(as.integer(group_size)))
 groups$start <- c(1, head(groups$end, -1) + 1); groups$mid <- (groups$start + groups$end) / 2
 groups$label_y <- groups$mid
-groups$label_y[1:3] <- c(1.2, 2.8, 4.2)   # the first three groups have only 1-2 motifs: spread their labels so they do not touch
 triangles <- do.call(rbind, lapply(seq_len(nrow(groups)), function(g) with(groups[g, ],
   data.frame(receptor = receptor, x = c(start, start, end + 1) - 0.5, y = c(start, end + 1, end + 1) - 0.5))))
 db_colours <- c(JASPAR = "#4DAF4A", HOCOMOCO = "#E4572E", "CIS-BP" = "#3A7DBF")
@@ -450,7 +449,7 @@ for (i in 1:n){
 }
 overlap_df <- do.call(rbind, overlap_list)
 overlap_df <- overlap_df %>% mutate(pct_hcm = regions_hcm_hit / regions_hcm_total * 100, pct_pln = regions_pln_hit / regions_pln_total * 100)
-write.csv(overlap_df, file.path(out_hits, "H3K27ac_overlap_percent_42.csv"), row.names = FALSE)
+write.csv(overlap_df, file.path(out_hits, "H3K27ac_overlap_percent_33.csv"), row.names = FALSE)
 print(sprintf("Regions with at least one hit of a motif: HCM %.1f%% (SD %.1f), PLN %.1f%% (SD %.1f)",
               mean(overlap_df$pct_hcm), sd(overlap_df$pct_hcm), mean(overlap_df$pct_pln), sd(overlap_df$pct_pln)))
 
@@ -462,7 +461,7 @@ ggplot(overlap_long, aes(motif_id, value, fill = name)) + geom_bar(stat = "ident
   theme(panel.border = element_blank(), panel.grid = element_blank(), axis.line = element_line(colour = "black"),
         axis.text.x = element_text(angle = 45, hjust = 1), legend.title = element_blank()) +
   labs(x = "Motif ID", y = "Amount of FIMO peaks")
-ggsave(file.path(out_hits, "H3K27ac_overlap_stackplot_42.pdf"), width = 12, height = 4)
+ggsave(file.path(out_hits, "H3K27ac_overlap_stackplot_33.pdf"), width = 12, height = 4)
 ```
 
 The merged regions, the base-pair level, the comparison with random windows and the figure by database are in `03_motif_hits.Rmd`.
@@ -473,7 +472,7 @@ The merged regions, the base-pair level, the comparison with random windows and 
 p_load(dplyr, tidyr, ggplot2, readxl, GenomicRanges, GenomeInfoDb, rtracklayer, BSgenome.Hsapiens.UCSC.hg38, Biostrings, here)
 ```
 
-This file overlaps the hits of the 42 motifs (p <= 1e-4, saved by `03_motif_hits.Rmd` as `hit_ranges_rds`) with
+This file overlaps the hits of the 33 motifs (p <= 1e-4, saved by `03_motif_hits.Rmd` as `hit_ranges_rds`) with
 two sets of differentially acetylated H3K27ac regions: HCM (MYBPC3 variants) and ACM/DCM (PLN variant). The regions are in hg19 and are lifted to hg38.
 Overlapping lifted fragments are merged within each set, and these merged regions are used for all numbers of the manuscript.
 Four things are done: (1) number and width of the regions, (2) percentage of regions with at least one hit, (3) the same in base pairs,
@@ -504,7 +503,7 @@ region_summary <- data.frame(
   median_width_bp = c(median(width(hcm_hg19)), median(width(hcm_hg38)), median(width(hcm_merged)), median(width(pln_hg19)), median(width(pln_hg38)), median(width(pln_merged))),
   total_Mb = c(sum(as.numeric(width(hcm_hg19))), sum(as.numeric(width(hcm_hg38))), total_bp_hcm,
                sum(as.numeric(width(pln_hg19))), sum(as.numeric(width(pln_hg38))), total_bp_pln) / 1e6)
-write.csv(region_summary, file.path(out_hits, "H3K27ac_region_widths_42.csv"), row.names = FALSE)
+write.csv(region_summary, file.path(out_hits, "H3K27ac_region_widths_33.csv"), row.names = FALSE)
 print(region_summary, digits = 4)
 wilcox.test(width(hcm_merged), width(pln_merged))      # is the region width comparable between the two sets?
 ```
@@ -531,7 +530,7 @@ for (i in 1:length(range_files)){
                                   bp_hcm = bp_hcm, bp_pln = bp_pln, pct_bp_hcm = 100 * bp_hcm / total_bp_hcm, pct_bp_pln = 100 * bp_pln / total_bp_pln)
 }
 overlap_df <- do.call(rbind, overlap_rows)
-write.csv(overlap_df, file.path(out_hits, "H3K27ac_overlap_merged_regions_42.csv"), row.names = FALSE)
+write.csv(overlap_df, file.path(out_hits, "H3K27ac_overlap_merged_regions_33.csv"), row.names = FALSE)
 
 print(sprintf("Regions with at least one hit, per motif: HCM %.1f%% (SD %.1f, range %.1f-%.1f); ACM/DCM %.1f%% (SD %.1f, range %.1f-%.1f)",
               mean(overlap_df$pct_hcm), sd(overlap_df$pct_hcm), min(overlap_df$pct_hcm), max(overlap_df$pct_hcm),
@@ -539,7 +538,7 @@ print(sprintf("Regions with at least one hit, per motif: HCM %.1f%% (SD %.1f, ra
 print(sprintf("Base pairs covered by hits, per motif: HCM %.2f%% (SD %.2f); ACM/DCM %.2f%% (SD %.2f)",
               mean(overlap_df$pct_bp_hcm), sd(overlap_df$pct_bp_hcm), mean(overlap_df$pct_bp_pln), sd(overlap_df$pct_bp_pln)))
 
-# ACM/DCM against HCM over the 42 motifs (paired, exact Wilcoxon test)
+# ACM/DCM against HCM over the 33 motifs (paired, exact Wilcoxon test)
 wilcox_region <- wilcox.test(overlap_df$pct_pln, overlap_df$pct_hcm, paired = TRUE, exact = TRUE)
 wilcox_bp <- wilcox.test(overlap_df$pct_bp_pln, overlap_df$pct_bp_hcm, paired = TRUE, exact = TRUE)
 print(sprintf("ACM/DCM minus HCM: region level median difference %.2f points, p = %.2g; base-pair level median difference %.2f points, p = %.2g",
@@ -553,7 +552,7 @@ is compared with random hg38 windows of the same width and GC content. A pool of
 chromosome in proportion to its length; windows with more than 5% N are dropped), and for every real region `null_draws` windows of the same width (log scale,
 bins of a factor 1.15) and GC content (1% bins) are taken from the pool; if there are fewer than 5 candidates the GC window is widened up to 5%.
 For every motif the percentage of real regions with a hit is compared with the percentage of matched random windows with a hit.
-Empirical p = (1 + draws with overlap >= real overlap) / (1 + draws), Benjamini-Hochberg adjusted over the 42 motifs within each set.
+Empirical p = (1 + draws with overlap >= real overlap) / (1 + draws), Benjamini-Hochberg adjusted over the 33 motifs within each set.
 
 ```{r p03b-null-model}
 genome <- BSgenome.Hsapiens.UCSC.hg38
@@ -609,7 +608,7 @@ for (i in 1:length(range_files)){
 }
 null_df <- do.call(rbind, null_rows)
 null_df$p_adj <- ave(null_df$p_emp, null_df$set, FUN = function(p) p.adjust(p, "BH"))
-write.csv(null_df, file.path(out_hits, "H3K27ac_overlap_nullmodel_42.csv"), row.names = FALSE)
+write.csv(null_df, file.path(out_hits, "H3K27ac_overlap_nullmodel_33.csv"), row.names = FALSE)
 for (set_name in c("HCM", "PLN")){
   x <- null_df[null_df$set == set_name, ]
   print(sprintf("%s: real %.1f%% (SD %.1f) vs matched null %.1f%% (SD %.1f); mean ratio %.2f (range %.2f-%.2f); motifs above the null (BH p < 0.05): %d of %d; below the null: %d",
@@ -636,8 +635,8 @@ overlap_plot <- ggplot(overlap_long, aes(motif_id, percent_overlap, fill = condi
                      strip.background = element_blank(), strip.text = element_text(size = 12), legend.title = element_blank(),
                      legend.position = "top", panel.spacing = unit(0.6, "lines")) +
   labs(x = NULL, y = "Differential regions with at least one motif hit (%)")
-ggsave(file.path(out_hits, "H3K27ac_overlap_percent_by_database_42.pdf"), overlap_plot, width = 6, height = 9)
-ggsave(file.path(out_hits, "H3K27ac_overlap_percent_by_database_42.png"), overlap_plot, width = 6, height = 9, dpi = 200)
+ggsave(file.path(out_hits, "H3K27ac_overlap_percent_by_database_33.pdf"), overlap_plot, width = 6, height = 9)
+ggsave(file.path(out_hits, "H3K27ac_overlap_percent_by_database_33.png"), overlap_plot, width = 6, height = 9, dpi = 200)
 overlap_plot
 ```
 
@@ -655,8 +654,8 @@ repeat masking). It uses the summary table of `03_motif_hits.Rmd` and the saved 
 ## Data Input
 
 ```{r p06-load-data}
-# motif_table (receptor, family and database of the 42 motifs) was read at the top of this file
-motif_summary <- read.csv(file.path(out_hits, "motif_hit_summary_42.csv"))   # written by 03_motif_hits.Rmd
+# motif_table (receptor, family and database of the 33 motifs) was read at the top of this file
+motif_summary <- read.csv(file.path(out_hits, "motif_hit_summary_33.csv"))   # written by 03_motif_hits.Rmd
 
 scatter_df <- motif_summary %>%
   dplyr::rename(motif = Motif_name) %>%
@@ -682,7 +681,7 @@ print(table(scatter_df$Motif_source))
 
 ## Normality
 
-Since the sample size is 42, we need to check the normality of the continuous variables. We do this by the Shapiro-Wilk test and a Q-Q plot.
+Since the sample size is 33, we need to check the normality of the continuous variables. We do this by the Shapiro-Wilk test and a Q-Q plot.
 The data are not normal, so rank-based tests are used (Wilcoxon for two groups, Kruskal-Wallis for more groups).
 
 ```{r p06-statistic-normality}
@@ -768,11 +767,11 @@ source_stats <- bind_rows(lapply(c(Hits = "N_amount", Width = "Mean_width"), fun
   data.frame(H = unname(kw$statistic), p = kw$p.value, epsilon2 = unname((kw$statistic - 3) / (nrow(scatter_df) - 4)))
 }), .id = "measure")
 source_medians <- scatter_df %>% group_by(Motif_source) %>% summarise(n = n(), median_hits = median(N_amount), median_width = median(Mean_width))
-write.csv(source_stats, file.path(stat_dir, "source_statistics_42.csv"), row.names = FALSE)
-write.csv(source_medians, file.path(stat_dir, "source_medians_42.csv"), row.names = FALSE)
+write.csv(source_stats, file.path(stat_dir, "source_statistics_33.csv"), row.names = FALSE)
+write.csv(source_medians, file.path(stat_dir, "source_medians_33.csv"), row.names = FALSE)
 print(source_stats, digits = 3); print(source_medians)
 dunn_source <- as.data.frame(dunn_test(scatter_df, N_amount ~ Motif_source, p.adjust.method = "holm"))
-write.csv(dunn_source, file.path(stat_dir, "source_posthoc_dunn_holm_hits_42.csv"), row.names = FALSE)
+write.csv(dunn_source, file.path(stat_dir, "source_posthoc_dunn_holm_hits_33.csv"), row.names = FALSE)
 print(dunn_source[, c("group1", "group2", "statistic", "p", "p.adj")], digits = 3)
 ```
 
@@ -800,7 +799,7 @@ save_panel(qq_panel, "SuppFigure3", "E", "qq_plot", 4.5, 4)
 
 The genome is scanned without repeat masking. The repeat elements are the UCSC RepeatMasker annotation (hg38), merged into one mask.
 For every motif the share of hits that overlaps a repeat is compared with the share of the scanned genome that is repeat (exact binomial test,
-Benjamini-Hochberg over the 42 motifs) and, to take the GC content into account, with the repeat share of 500 bp windows of the same GC content.
+Benjamini-Hochberg over the 33 motifs) and, to take the GC content into account, with the repeat share of 500 bp windows of the same GC content.
 
 ```{r p06-repeat-mask}
 standard_chromosomes <- paste0("chr", c(1:22, "X", "Y"))
@@ -844,7 +843,7 @@ repeat_df$expected_pct <- expected_share * 100
 repeat_df$fold <- (repeat_df$pct_in_repeat / 100) / expected_share
 repeat_df$p_binomial <- mapply(function(k, n) binom.test(k, n, expected_share)$p.value, repeat_df$n_in_repeat, repeat_df$n_hits)
 repeat_df$p_BH <- p.adjust(repeat_df$p_binomial, "BH")
-write.csv(repeat_df, file.path(out_hits, "hits_in_repeats_vs_expected_42.csv"), row.names = FALSE)
+write.csv(repeat_df, file.path(out_hits, "hits_in_repeats_vs_expected_33.csv"), row.names = FALSE)
 
 # the exact test is not informative with about 10^6 hits per motif, so the motifs are also compared with the expected share together
 wilcox.test(repeat_df$pct_in_repeat, mu = expected_share * 100)
@@ -896,7 +895,7 @@ for (i in 1:length(range_files)){
 }
 gc_matched_df <- do.call(rbind, gc_rows)
 gc_matched_df <- repeat_df %>% dplyr::select(motif, type, receptor, database, fold) %>% dplyr::rename(fold_genome = fold) %>% left_join(gc_matched_df, by = "motif")
-write.csv(gc_matched_df, file.path(out_hits, "hits_in_repeats_gc_matched_42.csv"), row.names = FALSE)
+write.csv(gc_matched_df, file.path(out_hits, "hits_in_repeats_gc_matched_33.csv"), row.names = FALSE)
 print(sprintf("Fold against the genome: mean %.2f; fold against the GC-matched expectation: mean %.2f (range %.2f-%.2f)",
               mean(gc_matched_df$fold_genome), mean(gc_matched_df$fold_gc_matched), min(gc_matched_df$fold_gc_matched), max(gc_matched_df$fold_gc_matched)))
 ```
@@ -940,7 +939,7 @@ for (grouping in groupings){
 kruskal_table <- do.call(rbind, kruskal_rows)
 kruskal_table$p_BH <- p.adjust(kruskal_table$p, "BH")
 kruskal_table$significant_BH <- kruskal_table$p_BH < 0.05
-write.csv(kruskal_table, file.path(stat_dir, "boxplot_statistics_42.csv"), row.names = FALSE)
+write.csv(kruskal_table, file.path(stat_dir, "boxplot_statistics_33.csv"), row.names = FALSE)
 print(kruskal_table, digits = 3)
 
 # Dunn tests with Holm correction for the significant comparisons
@@ -953,7 +952,7 @@ for (i in which(kruskal_table$significant_BH)){
 }
 if (length(posthoc_list) > 0){
   posthoc_table <- do.call(rbind, posthoc_list)
-  write.csv(posthoc_table, file.path(stat_dir, "boxplot_posthoc_dunn_holm_42.csv"), row.names = FALSE)
+  write.csv(posthoc_table, file.path(stat_dir, "boxplot_posthoc_dunn_holm_33.csv"), row.names = FALSE)
   print(posthoc_table, digits = 3)
 }
 ```

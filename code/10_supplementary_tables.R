@@ -4,13 +4,13 @@ library(writexl)
 save_table <- function(sheets, name) write_xlsx(sheets, file.path(tables_dir, name))
 read_table <- function(...) read.csv(file.path(...), check.names = FALSE)
 
-# Table S1: the 42 motifs
-save_table(list(motifs = read.csv(motif_inventory, fileEncoding = "UTF-8-BOM", check.names = FALSE)), "Table_S1_42motifs.xlsx")
+# Table S1: the 33 motifs
+save_table(list(motifs = read.csv(motif_inventory, fileEncoding = "UTF-8-BOM", check.names = FALSE)), "Table_S1_33motifs.xlsx")
 
 # Table S2: scan statistics per motif and the overlap between the motifs
-save_table(list(FIMO_statistics = read_table(out_hits, "motif_hit_summary_42.csv"),
-                overlap_percent = read_table(out_hits, "motif_overlap_percent_42.csv"),
-                jaccard_percent = read_table(out_hits, "motif_jaccard_percent_42.csv")), "Table_S2_42motifs.xlsx")
+save_table(list(FIMO_statistics = read_table(out_hits, "motif_hit_summary_33.csv"),
+                overlap_percent = read_table(out_hits, "motif_overlap_percent_33.csv"),
+                jaccard_percent = read_table(out_hits, "motif_jaccard_percent_33.csv")), "Table_S2_33motifs.xlsx")
 
 # Table S7: over-representation analysis and GSEA
 cm <- read_table(out_score, "ORA_GOBP_list_size_summary.csv")
@@ -26,7 +26,7 @@ summary_sheet <- rbind(
 save_table(list(S7_summary = summary_sheet,
                 S7_ORA_top5000_genome_bg = read_table(out_score, "ORA_GOBP_CM_expressed_default_universe.csv"),
                 S7_ORA_CM_background = cm_terms,
-                S7_GSEA_CM_ranked = gsea), "Table_S7_42motifs.xlsx")
+                S7_GSEA_CM_ranked = gsea), "Table_S7_33motifs.xlsx")
 
 # Tables S4 and S5 are curated by hand (ChIP-Atlas experiments and published PPREs) and are part of the repository
 file.copy(here::here("data", "tables", "Table_S4_S5_ChIPAtlas_experiments_and_published_PPREs.xlsx"), tables_dir, overwrite = TRUE)

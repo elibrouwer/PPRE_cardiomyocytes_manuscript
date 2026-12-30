@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""100 column-permuted copies of the 42 real motifs (the same rule as the 5 permuted copies of step 6: the columns of every motif are put in a random order, new seeds).
+"""100 column-permuted copies of the 33 real motifs (the same rule as the 5 permuted copies of step 6: the columns of every motif are put in a random order, new seeds).
 The base composition of every motif stays the same, only the order of the positions is lost.
 usage: python make_shuffles.py <real.meme> <output folder>      -> s001.meme ... s100.meme"""
 import sys, os, re, random

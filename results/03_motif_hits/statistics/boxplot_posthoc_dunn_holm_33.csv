@@ -1,0 +1,4 @@
+".y.","group1","group2","n1","n2","statistic","p","p.adj","p.adj.signif","grouping","measure"
+"y","PPAR","RXR",7,24,-2.77629461490192,0.00549823610825465,0.0164947083247639,"*","Motif_type_simple","Width"
+"y","PPAR","PPAR::RXR",7,2,0.966351308890812,0.333868419736614,0.333868419736614,"ns","Motif_type_simple","Width"
+"y","RXR","PPAR::RXR",24,2,2.67316528867332,0.0075139217749223,0.0164947083247639,"*","Motif_type_simple","Width"

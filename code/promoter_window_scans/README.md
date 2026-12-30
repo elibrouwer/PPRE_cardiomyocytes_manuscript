@@ -15,7 +15,7 @@ for the real motifs it reproduces `n_sites` in `results/04_ppre_score/PPRE_gene_
 | b | `make_union_fasta.py` | cuts the merged windows out of the Ensembl genome of step 2 |
 | c | `run_scans.sh` | FIMO scan of the real motifs, the 5 column-permuted copies and the reversed copy (meme files from step 6) |
 | d | `count_sites.py` | sites per gene for these 7 sets |
-| e | `make_shuffles.py` | 100 new column-permuted copies of the 42 motifs |
+| e | `make_shuffles.py` | 100 new column-permuted copies of the 33 motifs |
 | f | `run_shuffles.sh` | FIMO scan of the 100 shuffled sets (only the hit centres are kept) |
 | g | `count_compact.py` | sites per gene for the 100 sets |
 

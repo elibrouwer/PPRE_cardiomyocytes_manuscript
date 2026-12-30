@@ -1,11 +1,11 @@
 """Sites per gene for the 500 random motif sets on the promoter windows of the score (UCSC windows), counted in the same way as the shuffled motifs
 (code/promoter_window_scans/count_compact.py): hit centre = position of the middle of the hit; hits of all motifs of a set less than 10 bp apart are one site;
 a site belongs to a gene when a hit centre lies in one of the promoter windows of the gene.
-A random set is 42 pool motifs (rand42_sets_pairs.tsv). Every pool motif was scanned once (run_pool_scan_ucsc.sh); FIMO scores every motif on its own, so the hits of a
-set are the hits of its 42 motifs together.
+A random set is 33 pool motifs (rand33_sets_pairs.tsv). Every pool motif was scanned once (run_pool_scan_ucsc.sh); FIMO scores every motif on its own, so the hits of a
+set are the hits of its 33 motifs together.
 usage: python count_random_sets.py [scan folder] [output file]
   scan folder  folder with gene_windows.bed and hits_pool/pool_batchNNN.tsv.gz (columns motif_id, chromosome, centre)   default: data_external/promoter_window_scans
-  output file  default: data/controls/random_motif42_gene_counts.csv.gz (ENSEMBL and n_rand001 ... n_rand500; genes of results/04_ppre_score/PPRE_gene_scores_sitecount.csv)"""
+  output file  default: data/controls/random_motif33_gene_counts.csv.gz (ENSEMBL and n_rand001 ... n_rand500; genes of results/04_ppre_score/PPRE_gene_scores_sitecount.csv)"""
 import sys
 from glob import glob
 from multiprocessing import Pool
@@ -15,7 +15,7 @@ import numpy as np, pandas as pd
 here = Path(__file__).resolve().parent
 root = here.parents[1]
 scan = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "data_external" / "promoter_window_scans"
-out_file = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "data" / "controls" / "random_motif42_gene_counts.csv.gz"
+out_file = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "data" / "controls" / "random_motif33_gene_counts.csv.gz"
 
 score = pd.read_csv(root / "results" / "04_ppre_score" / "PPRE_gene_scores_sitecount.csv", dtype={"ENTREZID": str})
 windows = pd.read_csv(scan / "gene_windows.bed", sep="\t", header=None, names=["chr", "s0", "e", "entrez"], dtype={"entrez": str})
@@ -53,7 +53,7 @@ def count_set(k_and_motifs):
 
 
 if __name__ == "__main__":
-    pairs = pd.read_csv(here / "rand42_sets_pairs.tsv", sep="\t")
+    pairs = pd.read_csv(here / "rand33_sets_pairs.tsv", sep="\t")
     sets = {int(k): g.pool_motif.tolist() for k, g in pairs.groupby("set")}
     missing = sorted({m for v in sets.values() for m in v if m not in pool_hits})
     if missing:

@@ -4,7 +4,7 @@ parts_dir <- file.path(figures_dir, "article", "panels")   # panels that are onl
 dir.create(parts_dir, showWarnings = FALSE, recursive = TRUE)
 suppressMessages(library(dplyr)); suppressMessages(library(ggplot2)); library(grid)
 
-jaccard_matrix <- as.matrix(read.csv(file.path(out_hits, "motif_jaccard_percent_42.csv"), row.names = 1, check.names = FALSE))
+jaccard_matrix <- as.matrix(read.csv(file.path(out_hits, "motif_jaccard_percent_33.csv"), row.names = 1, check.names = FALSE))
 x <- readLines(here::here("code", "03_motif_hits.Rmd"), encoding = "UTF-8")
 a <- which(startsWith(x, "```{r p03-motif-jaccard-heatmap")); b <- a + which(x[-seq_len(a)] == "```")[1]
 code <- x[(a + 1):(b - 1)]
@@ -27,9 +27,9 @@ d <- suppressMessages(d +
         legend.title = element_text(size = 8, face = "bold"), legend.text = element_text(size = 8), plot.margin = margin(0, 0, 0, 0)))
 
 inv <- read.csv(motif_inventory, fileEncoding = "UTF-8-BOM")
-s <- read.csv(file.path(out_hits, "motif_hit_summary_42.csv")) %>% rename(motif = Motif_name) %>%
+s <- read.csv(file.path(out_hits, "motif_hit_summary_33.csv")) %>% rename(motif = Motif_name) %>%
   left_join(inv %>% select(motif = motif_id, name), by = "motif")
-stopifnot(nrow(s) == 42, !anyNA(s$name))
+stopifnot(nrow(s) == 33, !anyNA(s$name))
 s$family <- factor(ifelse(grepl("::", s$name), "Full-PPAR::RXR", ifelse(startsWith(s$name, "PPAR"), "Half-PPAR", "Half-RXR")),
                    levels = c("Half-PPAR", "Half-RXR", "Full-PPAR::RXR"))
 print(table(s$family))

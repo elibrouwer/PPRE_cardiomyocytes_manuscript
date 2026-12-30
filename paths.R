@@ -6,7 +6,7 @@
 # Large inputs (FIMO output, GTEx lists, H3K27ac tables) are not on GitHub; download them from Zenodo
 # (see README.md) into data_external/. If you keep them somewhere else, set the path below or set the
 # environment variable of the same name before running a notebook, for example
-# Sys.setenv(PPRE_FIMO_DIR = "D:/PPRE/FIMO_results_human42_unmasked")
+# Sys.setenv(PPRE_FIMO_DIR = "D:/PPRE/FIMO_results_human33_unmasked")
 
 library(here)
 options(timeout = 3600)   # large downloads (ChIP-Atlas, 390 MB) need more than the 60 s default of R
@@ -15,11 +15,11 @@ get_path <- function(variable, default) Sys.getenv(variable, unset = default)
 # ---- inputs in the repository
 motif_dir       <- here("data", "motifs")
 motif_inventory <- file.path(motif_dir, "motif_inventory_human_only.csv")
-motif_table     <- here("data", "tables", "motif_summary_42.csv")
+motif_table     <- here("data", "tables", "motif_summary_33.csv")
 
 # ---- large inputs (data_external/ or your own location)
 external_dir    <- get_path("PPRE_EXTERNAL_DIR", here("data_external"))
-fimo_dir        <- get_path("PPRE_FIMO_DIR", file.path(external_dir, "FIMO_results_human42_unmasked"))   # one folder per batch, each with fimo.tsv
+fimo_dir        <- get_path("PPRE_FIMO_DIR", file.path(external_dir, "FIMO_results_human33_unmasked"))   # one folder per batch, each with fimo.tsv
 hit_ranges_dir  <- get_path("PPRE_HIT_RANGES_DIR", file.path(external_dir, "hit_ranges_rds"))             # written by 03_motif_hits.Rmd
 promoter_hits_dir <- get_path("PPRE_PROMOTER_HITS_DIR", file.path(external_dir, "promoter_hits_rds"))     # hits in gene promoters per motif, written by 03_motif_hits.Rmd
 bed_dir         <- get_path("PPRE_BED_DIR", file.path(external_dir, "bed"))                             # BED files of all hits and merged regions (Zenodo), written by 03_motif_hits.Rmd
