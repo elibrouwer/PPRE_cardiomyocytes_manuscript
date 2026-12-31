@@ -40,7 +40,7 @@ as a percentile among genes of similar promoter: 100 groups by promoter length x
 
 ## Status
 
-* The analysis is not run by the R steps. It still has to be run on MyDRE with the 33 motifs. Step 1 is skipped when `data_external/vcm_clustered.h5ad` exists (the clustering does not depend on the motifs).
+* The analysis is not run by the R steps. It was run on MyDRE with the 33 motifs on 31 December 2026. Step 1 is skipped when `data_external/vcm_clustered.h5ad` exists (the clustering does not depend on the motifs).
   `check_donor_labels/` and `step9_receptor_umaps/` do not depend on the motifs, so their results of December 2026 are still valid.
 * The control counts of the earlier (Ensembl) promoter windows were replaced by the file in `data/controls/`, counted on the UCSC windows of the score (per-gene correlation with the old counts 0.99,
   mean 158.7 instead of 154.2 sites per gene for the 42-motif sets). With 33 motifs the mean is 126.7.

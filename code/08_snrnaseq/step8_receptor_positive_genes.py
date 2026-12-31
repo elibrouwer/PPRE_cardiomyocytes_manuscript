@@ -2,7 +2,7 @@
 heterodimer-positive and -negative cardiomyocytes, and is there a continuum? Run after step 6.
 
 Genes: the high-PPRE genes of step 6 with mean log expression >= 0.2, classed again in thirds
-(52 state-variable and 33 constitutive).
+(54 state-variable and 32 constitutive).
 
 A. Positive against negative. Positive = a PPAR and an RXR transcript detected, negative = no PPAR
    and no RXR transcript. Both groups have equally many nuclei per donor and depth bin. Counts are summed per
@@ -37,9 +37,10 @@ high = pd.read_csv(settings.OUT / "step6_receptor_gating_and_variability" / "ste
 high = high[high["mean_logexpr"] >= MIN_MEAN].copy()
 lo_e, hi_e = high["excess_variance"].quantile([1 / 3, 2 / 3])
 lo_b, hi_b = high["between_state_eta2"].quantile([1 / 3, 2 / 3])
+TINY = 1e-12      # a gene that lies exactly on a border belongs to that third (otherwise rounding can leave it out)
 high["class"] = "intermediate"
-high.loc[(high["excess_variance"] <= lo_e) & (high["between_state_eta2"] <= lo_b), "class"] = "constitutive"
-high.loc[(high["excess_variance"] >= hi_e) & (high["between_state_eta2"] >= hi_b), "class"] = "state_variable"
+high.loc[(high["excess_variance"] <= lo_e + TINY) & (high["between_state_eta2"] <= lo_b + TINY), "class"] = "constitutive"
+high.loc[(high["excess_variance"] >= hi_e - TINY) & (high["between_state_eta2"] >= hi_b - TINY), "class"] = "state_variable"
 chosen = high[high["class"] != "intermediate"].set_index("ENSEMBL")
 print("genes:", chosen["class"].value_counts().to_dict())
 

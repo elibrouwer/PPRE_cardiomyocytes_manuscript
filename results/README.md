@@ -122,4 +122,3 @@ The two largest tables of the repository are `step2_atlas_figures/atlas_module_s
 ## Article figures and tables
 
 `figures/article/` holds Figure1-4 and FigureS1-S7 as numbered in the article (`code/09_figures/`). `tables/` holds Tables S1-S8 (`code/10_supplementary_tables.R` and step 4).
-Until step 8 has been run with the 33 motifs, Figure 4, FigureS5-S7 and Table S8 are missing here (also `figures/Figure5/` and the supplementary figures on the cardiomyocyte states).

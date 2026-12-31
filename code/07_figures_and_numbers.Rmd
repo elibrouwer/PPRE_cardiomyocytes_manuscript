@@ -627,8 +627,9 @@ p5d <- ggplot(slopes, aes(y = row)) +
                      colour = key_d[["control"]]), linewidth = 2.4) +
   geom_point(data = filter(slopes, inside), aes(x = slope_PPRE, colour = key_d[["inside"]]), size = 2.2) +
   geom_point(data = filter(slopes, !inside), aes(x = slope_PPRE, colour = key_d[["outside"]]), size = 2.2, shape = 1, stroke = 0.9) +
-  geom_text(data = filter(slopes, !inside), aes(x = slope_PPRE, label = sprintf("z = %.1f", z_vs_controls)),
-            hjust = -0.25, size = 2.3, colour = INK) +   # on the right of the point, the grey bar lies on the left
+  geom_text(data = filter(slopes, !inside), aes(x = pmax(slope_PPRE, ifelse(slope_PPRE < controls_mean, controls_mean + 2 * controls_sd, -Inf)),
+                                                label = sub("-", "\u2212", sprintf("z = %.1f", z_vs_controls))),
+            hjust = -0.25, size = 2.3, colour = INK) +   # on the right of the point and of its grey bar
   scale_colour_manual(values = setNames(c(BLUE, BLUE, "#c4c4c4"), key_d), breaks = unname(key_d), name = NULL) +
   guides(colour = guide_legend(override.aes = list(shape = c(16, 1, NA), linetype = c(0, 0, 1)))) +
   labs(x = "Slope of expression effect on PPRE score", y = NULL, title = "Gene-level tests against random-motif controls")
@@ -782,7 +783,7 @@ p_a <- ggplot(genes, aes(100 * between_state_eta2, excess_variance, colour = cla
   geom_text_repel(data = labelled, aes(label = SYMBOL), size = 2.3, colour = INK, min.segment.length = 0.1,
                   segment.size = 0.25, box.padding = 0.4, max.overlaps = Inf, seed = 1, bg.color = "white", bg.r = 0.08) +
   scale_colour_manual(values = class_cols, name = NULL) +
-  scale_x_log10(breaks = c(0.5, 1, 2, 5, 10), labels = function(x) paste0(x, "%")) +
+  scale_x_log10(breaks = c(0.5, 1, 2, 5, 10), labels = function(x) paste0(x, "%"), expand = expansion(mult = c(0.05, 0.14))) +
   scale_y_continuous(transform = scales::pseudo_log_trans(sigma = 0.005), breaks = c(-1, -0.1, -0.01, 0, 0.01, 0.03, 0.1, 0.3)) +
   labs(x = "Variance between cardiomyocyte states (share of within-donor variance)",
        y = "Excess variance (above the trend on the mean)",

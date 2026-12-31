@@ -47,7 +47,7 @@ Step 6 stops with a message if the FIMO output of the control motifs is missing:
 The genome scan of step 2 runs one batch at a time (about 8 GB of memory per batch); set `PPRE_FIMO_JOBS` to run more batches at the same time.
 Step 7 reads the tables of step 8 from `results/08_snrnaseq/`.
 
-**Status (30 December 2026):** steps 1 to 7 were run again with 33 motifs, because nine of the 42 earlier motifs were (probably) measured with mouse protein or have an unknown species. Step 8 still has to be run again on MyDRE. Until then the results that need step 8 are not in this repository: most of `results/08_snrnaseq/`, `results/figures/Figure5/`, Figure 4 and Supplementary Figures S5 to S7 of the article and Table S8. The last version with 42 motifs is commit `4fcb840`.
+**Status (31 December 2026):** all steps were run again with 33 motifs, because nine of the 42 earlier motifs were (probably) measured with mouse protein or have an unknown species. Step 8 ran on MyDRE. The last version with 42 motifs is commit `4fcb840`.
 
 ## Input data that is not on GitHub
 
