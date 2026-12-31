@@ -1,0 +1,366 @@
+donor_id,cluster,disease,n_nuclei,score
+D1,0,normal,761.0,2.9153894200427626
+D1,1,normal,948.0,2.8661344061483014
+D1,2,normal,405.0,2.9055223143849345
+D1,3,normal,1474.0,2.9818783078404123
+D1,4,normal,2101.0,2.8755665903003473
+D2,0,normal,929.0,2.918542543089929
+D2,1,normal,1096.0,2.9263867405238075
+D2,2,normal,528.0,2.879872452004344
+D2,3,normal,1460.0,3.0260646459657443
+D2,4,normal,2159.0,3.036463609755103
+D2,5,normal,119.0,2.9927268684701773
+D4,0,normal,1071.0,3.0120482173024135
+D4,1,normal,1553.0,2.9769228712326865
+D4,2,normal,476.0,3.059075366690551
+D4,3,normal,2170.0,3.0965145158300973
+D4,4,normal,3079.0,3.056376461856348
+D4,5,normal,133.0,3.1106233289350564
+D5,0,normal,731.0,2.9113175376364455
+D5,1,normal,1755.0,2.9251697167263884
+D5,2,normal,256.0,2.856480666288063
+D5,3,normal,2756.0,3.022531772796064
+D5,4,normal,3493.0,3.0322596641772743
+D5,5,normal,109.0,2.9862693370314943
+D6,0,normal,778.0,3.0480085649856714
+D6,1,normal,1150.0,3.0290006806481404
+D6,2,normal,384.0,3.0469756123636906
+D6,3,normal,1404.0,3.1654427441281108
+D6,4,normal,1990.0,3.101887245390734
+D6,5,normal,117.0,3.121173549612627
+D7,0,normal,605.0,3.134558830484014
+D7,1,normal,989.0,3.1181102950333126
+D7,2,normal,331.0,3.1575629297461347
+D7,3,normal,2073.0,3.321625947810085
+D7,4,normal,2242.0,3.2039176948806065
+D7,5,normal,156.0,3.3290283104420304
+DL2,0,dilated cardiomyopathy,111.0,2.869499321454797
+DL2,1,dilated cardiomyopathy,474.0,3.054623122671731
+DL2,3,dilated cardiomyopathy,655.0,3.06074920582068
+DL2,4,dilated cardiomyopathy,1287.0,3.076224755179994
+DP1,0,dilated cardiomyopathy,363.0,3.2526670212220834
+DP1,1,dilated cardiomyopathy,343.0,3.264611279851611
+DP1,2,dilated cardiomyopathy,165.0,3.1140167513901718
+DP1,3,dilated cardiomyopathy,669.0,3.429523173905549
+DP1,4,dilated cardiomyopathy,1069.0,3.235510719470942
+DP2,0,dilated cardiomyopathy,240.0,3.19598372882624
+DP2,1,dilated cardiomyopathy,193.0,3.1848816233530943
+DP2,2,dilated cardiomyopathy,193.0,3.1962150849886535
+DP2,3,dilated cardiomyopathy,237.0,3.2241227012337648
+DP2,4,dilated cardiomyopathy,445.0,3.172775036665676
+DS3,4,dilated cardiomyopathy,133.0,3.173852203701095
+DT4,0,dilated cardiomyopathy,675.0,3.0666404802320617
+DT4,1,dilated cardiomyopathy,409.0,3.1467336756195765
+DT4,2,dilated cardiomyopathy,552.0,3.0213612796965625
+DT4,3,dilated cardiomyopathy,779.0,3.1633474571335363
+DT4,4,dilated cardiomyopathy,1476.0,3.1940610174468795
+H01,0,dilated cardiomyopathy,515.0,3.1492277953139864
+H01,1,dilated cardiomyopathy,483.0,3.1746832691991584
+H01,2,dilated cardiomyopathy,253.0,3.1832540399552816
+H01,3,dilated cardiomyopathy,539.0,3.196796997401203
+H01,4,dilated cardiomyopathy,1046.0,3.1778553400186604
+H02,0,dilated cardiomyopathy,421.0,3.0138543212046573
+H02,1,dilated cardiomyopathy,221.0,3.0025559710812093
+H02,2,dilated cardiomyopathy,257.0,3.004177854397855
+H02,3,dilated cardiomyopathy,323.0,3.087184232206257
+H02,4,dilated cardiomyopathy,604.0,3.0818814626622975
+H03,0,dilated cardiomyopathy,579.0,3.103476653425453
+H03,1,dilated cardiomyopathy,511.0,3.0879256435174423
+H03,2,dilated cardiomyopathy,272.0,3.089050289775603
+H03,3,dilated cardiomyopathy,558.0,3.1392549214661023
+H03,4,dilated cardiomyopathy,1254.0,3.12241999130305
+H04,0,dilated cardiomyopathy,373.0,3.0826558545234533
+H04,1,dilated cardiomyopathy,267.0,3.1163213818635067
+H04,2,dilated cardiomyopathy,302.0,3.1035175947436273
+H04,3,dilated cardiomyopathy,227.0,3.0829955711115433
+H04,4,dilated cardiomyopathy,553.0,3.1188092228518007
+H05,0,dilated cardiomyopathy,761.0,2.9663572733127497
+H05,1,dilated cardiomyopathy,654.0,2.9640702747143357
+H05,2,dilated cardiomyopathy,505.0,2.9612173908683026
+H05,3,dilated cardiomyopathy,708.0,3.0617924667545693
+H05,4,dilated cardiomyopathy,1397.0,2.992501819116732
+H06,0,dilated cardiomyopathy,768.0,3.0759472192103323
+H06,1,dilated cardiomyopathy,539.0,3.089856319905601
+H06,2,dilated cardiomyopathy,484.0,3.0656576938557554
+H06,3,dilated cardiomyopathy,590.0,3.167857138935597
+H06,4,dilated cardiomyopathy,1230.0,3.1226444387232344
+H06,5,dilated cardiomyopathy,115.0,3.443366172476134
+H07,0,arrhythmogenic right ventricular cardiomyopathy,462.0,3.007672086635522
+H07,1,arrhythmogenic right ventricular cardiomyopathy,385.0,2.907746290032111
+H07,2,arrhythmogenic right ventricular cardiomyopathy,378.0,3.0393828649787435
+H07,3,arrhythmogenic right ventricular cardiomyopathy,431.0,3.0543532773201743
+H07,4,arrhythmogenic right ventricular cardiomyopathy,759.0,2.96363589942368
+H08,0,arrhythmogenic right ventricular cardiomyopathy,1371.0,3.0594401276358405
+H08,1,arrhythmogenic right ventricular cardiomyopathy,795.0,3.0343426853518896
+H08,2,arrhythmogenic right ventricular cardiomyopathy,755.0,3.0915712663011408
+H08,3,arrhythmogenic right ventricular cardiomyopathy,1093.0,3.0985950190091005
+H08,4,arrhythmogenic right ventricular cardiomyopathy,2098.0,3.101399248265907
+H09,0,arrhythmogenic right ventricular cardiomyopathy,288.0,3.0468678002673046
+H09,1,arrhythmogenic right ventricular cardiomyopathy,202.0,3.015915452427557
+H09,2,arrhythmogenic right ventricular cardiomyopathy,289.0,3.030512188238589
+H09,3,arrhythmogenic right ventricular cardiomyopathy,274.0,3.063448459274385
+H09,4,arrhythmogenic right ventricular cardiomyopathy,380.0,3.1708824181148367
+H10,0,arrhythmogenic right ventricular cardiomyopathy,821.0,3.1116711138716737
+H10,1,arrhythmogenic right ventricular cardiomyopathy,544.0,3.118662737712328
+H10,2,arrhythmogenic right ventricular cardiomyopathy,590.0,3.117404949713981
+H10,3,arrhythmogenic right ventricular cardiomyopathy,589.0,3.185038066556798
+H10,4,arrhythmogenic right ventricular cardiomyopathy,1304.0,3.146900416135792
+H10,5,arrhythmogenic right ventricular cardiomyopathy,107.0,3.378273202248981
+H11,0,arrhythmogenic right ventricular cardiomyopathy,567.0,3.152924459870683
+H11,1,arrhythmogenic right ventricular cardiomyopathy,375.0,3.1753647606894777
+H11,2,arrhythmogenic right ventricular cardiomyopathy,531.0,3.1578106123501892
+H11,3,arrhythmogenic right ventricular cardiomyopathy,472.0,3.179717983006985
+H11,4,arrhythmogenic right ventricular cardiomyopathy,919.0,3.166566419590648
+H12,0,dilated cardiomyopathy,1522.0,3.0928270806769236
+H12,1,dilated cardiomyopathy,1411.0,3.0815680185402887
+H12,2,dilated cardiomyopathy,1183.0,3.112761467102838
+H12,3,dilated cardiomyopathy,1828.0,3.142222760613674
+H12,4,dilated cardiomyopathy,2795.0,3.120443179605037
+H12,5,dilated cardiomyopathy,254.0,3.2211267501647343
+H13,0,dilated cardiomyopathy,890.0,3.111646836412483
+H13,1,dilated cardiomyopathy,552.0,3.1050591551466664
+H13,2,dilated cardiomyopathy,552.0,3.134542966199305
+H13,3,dilated cardiomyopathy,910.0,3.1481349638513247
+H13,4,dilated cardiomyopathy,1432.0,3.13484747131082
+H14,0,dilated cardiomyopathy,760.0,3.108486233746514
+H14,1,dilated cardiomyopathy,453.0,3.091592362604911
+H14,2,dilated cardiomyopathy,759.0,3.1126456437465713
+H14,3,dilated cardiomyopathy,617.0,3.1339971652760568
+H14,4,dilated cardiomyopathy,915.0,3.123929777162177
+H15,0,dilated cardiomyopathy,105.0,3.120364088498001
+H15,2,dilated cardiomyopathy,105.0,3.12418580353574
+H15,4,dilated cardiomyopathy,135.0,3.044071793660652
+H16,0,dilated cardiomyopathy,515.0,3.0390261717487235
+H16,1,dilated cardiomyopathy,230.0,3.0543588806045245
+H16,2,dilated cardiomyopathy,580.0,3.0444757943138496
+H16,3,dilated cardiomyopathy,278.0,3.0611504910724094
+H16,4,dilated cardiomyopathy,580.0,3.0603633535164914
+H17,0,dilated cardiomyopathy,394.0,3.089223797521556
+H17,1,dilated cardiomyopathy,207.0,3.0900059241782905
+H17,2,dilated cardiomyopathy,390.0,3.0963096722010066
+H17,3,dilated cardiomyopathy,227.0,3.1049245058780683
+H17,4,dilated cardiomyopathy,546.0,3.0967377837591448
+H18,0,dilated cardiomyopathy,178.0,2.9543202836069793
+H18,1,dilated cardiomyopathy,134.0,2.9131439161872157
+H18,2,dilated cardiomyopathy,213.0,2.996533343238867
+H18,3,dilated cardiomyopathy,152.0,2.9847532760492967
+H18,4,dilated cardiomyopathy,248.0,3.0106371489241184
+H19,0,dilated cardiomyopathy,512.0,3.056895893814415
+H19,1,dilated cardiomyopathy,343.0,3.0732381852018995
+H19,2,dilated cardiomyopathy,436.0,3.0748206084492793
+H19,3,dilated cardiomyopathy,366.0,3.149499500625123
+H19,4,dilated cardiomyopathy,696.0,3.135846713113368
+H20,0,dilated cardiomyopathy,619.0,3.0884007288153557
+H20,1,dilated cardiomyopathy,335.0,3.0783676397638735
+H20,2,dilated cardiomyopathy,509.0,3.1052953717766685
+H20,3,dilated cardiomyopathy,482.0,3.124289333791451
+H20,4,dilated cardiomyopathy,835.0,3.1240705581212382
+H22,0,dilated cardiomyopathy,642.0,3.116622884921731
+H22,1,dilated cardiomyopathy,402.0,3.147953579821692
+H22,2,dilated cardiomyopathy,593.0,3.1088355790984035
+H22,3,dilated cardiomyopathy,524.0,3.163824301728537
+H22,4,dilated cardiomyopathy,1021.0,3.1493458067731264
+H22,5,dilated cardiomyopathy,152.0,3.1600152040384932
+H24,0,dilated cardiomyopathy,592.0,3.148754388621489
+H24,1,dilated cardiomyopathy,489.0,3.162958233187041
+H24,2,dilated cardiomyopathy,344.0,3.160068678280196
+H24,3,dilated cardiomyopathy,633.0,3.213807552837569
+H24,4,dilated cardiomyopathy,1227.0,3.2133847616968967
+H25,0,dilated cardiomyopathy,931.0,3.1563085370535444
+H25,1,dilated cardiomyopathy,764.0,3.174402850874049
+H25,2,dilated cardiomyopathy,588.0,3.1653102409364564
+H25,3,dilated cardiomyopathy,927.0,3.188207963354758
+H25,4,dilated cardiomyopathy,1765.0,3.17667101259399
+H26,0,dilated cardiomyopathy,788.0,3.1736045676351856
+H26,1,dilated cardiomyopathy,553.0,3.2455974094537616
+H26,2,dilated cardiomyopathy,556.0,3.1520712509156663
+H26,3,dilated cardiomyopathy,614.0,3.229673505592709
+H26,4,dilated cardiomyopathy,1344.0,3.2889488158602274
+H27,0,dilated cardiomyopathy,839.0,3.0974242723394356
+H27,1,dilated cardiomyopathy,481.0,3.0749441236415014
+H27,2,dilated cardiomyopathy,661.0,3.129608661319443
+H27,3,dilated cardiomyopathy,541.0,3.204943756320914
+H27,4,dilated cardiomyopathy,1127.0,3.123737013949933
+H27,5,dilated cardiomyopathy,122.0,3.4186015548299555
+H28,0,dilated cardiomyopathy,864.0,3.1377842930122015
+H28,1,dilated cardiomyopathy,520.0,3.1504180920959404
+H28,2,dilated cardiomyopathy,668.0,3.162176280179564
+H28,3,dilated cardiomyopathy,669.0,3.2051937580715677
+H28,4,dilated cardiomyopathy,1235.0,3.2008397902886663
+H29,0,arrhythmogenic right ventricular cardiomyopathy,932.0,3.0893366936672173
+H29,1,arrhythmogenic right ventricular cardiomyopathy,498.0,3.0239962387377544
+H29,2,arrhythmogenic right ventricular cardiomyopathy,709.0,3.1019249630180132
+H29,3,arrhythmogenic right ventricular cardiomyopathy,832.0,3.1496453441683823
+H29,4,arrhythmogenic right ventricular cardiomyopathy,1182.0,3.130075149645444
+H2,0,normal,751.0,3.0964140217132616
+H2,1,normal,913.0,3.183076269697167
+H2,2,normal,429.0,3.101676075588493
+H2,3,normal,1490.0,3.161605824389013
+H2,4,normal,2286.0,3.237838908584223
+H31,0,dilated cardiomyopathy,1551.0,3.1091856276205116
+H31,1,dilated cardiomyopathy,1092.0,3.055777571925187
+H31,2,dilated cardiomyopathy,1189.0,3.1362686396657167
+H31,3,dilated cardiomyopathy,1286.0,3.1610292423651902
+H31,4,dilated cardiomyopathy,2263.0,3.111236427391175
+H31,5,dilated cardiomyopathy,124.0,3.506570254713495
+H33,0,dilated cardiomyopathy,902.0,3.0193130505239316
+H33,1,dilated cardiomyopathy,857.0,3.0782151327571503
+H33,2,dilated cardiomyopathy,582.0,3.0517888370347936
+H33,3,dilated cardiomyopathy,847.0,3.078974463425054
+H33,4,dilated cardiomyopathy,1716.0,3.0859279184130717
+H34,0,dilated cardiomyopathy,916.0,3.1515043429245657
+H34,1,dilated cardiomyopathy,639.0,3.180371903395033
+H34,2,dilated cardiomyopathy,727.0,3.1556789292841376
+H34,3,dilated cardiomyopathy,611.0,3.169588835166526
+H34,4,dilated cardiomyopathy,1408.0,3.1785374666557473
+H34,5,dilated cardiomyopathy,101.0,3.1577540154819617
+H35,0,dilated cardiomyopathy,849.0,2.997893110628918
+H35,1,dilated cardiomyopathy,545.0,3.0137673569234953
+H35,2,dilated cardiomyopathy,847.0,3.0401684513518066
+H35,3,dilated cardiomyopathy,561.0,3.020308976948157
+H35,4,dilated cardiomyopathy,1041.0,3.025571196752731
+H36,0,dilated cardiomyopathy,604.0,3.0315046397366916
+H36,1,dilated cardiomyopathy,314.0,3.05490251589017
+H36,2,dilated cardiomyopathy,503.0,3.0347462967069148
+H36,3,dilated cardiomyopathy,315.0,3.0956980976836816
+H36,4,dilated cardiomyopathy,782.0,3.081139434685532
+H37,0,dilated cardiomyopathy,393.0,3.1110748299449993
+H37,1,dilated cardiomyopathy,246.0,3.081900442302881
+H37,2,dilated cardiomyopathy,396.0,3.1102365060252306
+H37,3,dilated cardiomyopathy,295.0,3.1466158115334917
+H37,4,dilated cardiomyopathy,511.0,3.1303815648768363
+H39,0,dilated cardiomyopathy,711.0,3.0493034144060336
+H39,1,dilated cardiomyopathy,354.0,3.0667129581244166
+H39,2,dilated cardiomyopathy,773.0,3.053091944426206
+H39,3,dilated cardiomyopathy,456.0,3.07884115112008
+H39,4,dilated cardiomyopathy,787.0,3.1058396343179138
+H39,5,dilated cardiomyopathy,134.0,3.096833639871836
+H3,0,normal,1478.0,3.1214873220409656
+H3,1,normal,2096.0,3.195314717738601
+H3,2,normal,919.0,3.1322424683872514
+H3,3,normal,2778.0,3.133539789463901
+H3,4,normal,3445.0,3.165605837709272
+H3,5,normal,108.0,3.2284852846151026
+H40,0,dilated cardiomyopathy,424.0,3.2750741724224293
+H40,1,dilated cardiomyopathy,315.0,3.251363189095797
+H40,2,dilated cardiomyopathy,406.0,3.294333769074832
+H40,3,dilated cardiomyopathy,365.0,3.3314195405426816
+H40,4,dilated cardiomyopathy,585.0,3.3151179555776307
+H41,0,dilated cardiomyopathy,1039.0,3.0298889481344076
+H41,1,dilated cardiomyopathy,707.0,2.939497203439463
+H41,2,dilated cardiomyopathy,830.0,3.028099213619579
+H41,3,dilated cardiomyopathy,595.0,3.115731637965513
+H41,4,dilated cardiomyopathy,1230.0,3.0580600129654623
+H42,0,arrhythmogenic right ventricular cardiomyopathy,465.0,3.107865749120369
+H42,1,arrhythmogenic right ventricular cardiomyopathy,240.0,3.0411944349692197
+H42,2,arrhythmogenic right ventricular cardiomyopathy,586.0,3.105701594221268
+H42,3,arrhythmogenic right ventricular cardiomyopathy,355.0,3.1674521786574354
+H42,4,arrhythmogenic right ventricular cardiomyopathy,568.0,3.139606783035346
+H46,0,normal,960.0,2.9249364476884616
+H46,1,normal,968.0,2.9201502975506335
+H46,2,normal,731.0,2.914947542984866
+H46,3,normal,1021.0,3.05334114778686
+H46,4,normal,1552.0,3.058662532551026
+H46,5,normal,123.0,2.97199466870411
+H49,0,normal,1597.0,3.0108817401869583
+H49,1,normal,1274.0,3.001137507609519
+H49,2,normal,1124.0,2.9881886529649146
+H49,3,normal,1660.0,3.0877503148220975
+H49,4,normal,2745.0,3.062739723208173
+H49,5,normal,131.0,3.071127369285647
+H4,0,normal,1417.0,3.120455229443921
+H4,1,normal,1815.0,3.1998984484444724
+H4,2,normal,669.0,3.1385019608134463
+H4,3,normal,2488.0,3.185542205026459
+H4,4,normal,3443.0,3.220616404391573
+H4,5,normal,298.0,3.1870509849724744
+H51,0,normal,684.0,3.0105314808247625
+H51,1,normal,574.0,3.012827922596334
+H51,2,normal,887.0,3.042973401373205
+H51,3,normal,607.0,3.079700901058878
+H51,4,normal,1012.0,3.0680297927408877
+H53,0,normal,1059.0,3.0039073388060533
+H53,1,normal,737.0,3.0013310601290377
+H53,2,normal,944.0,3.009343779884199
+H53,3,normal,953.0,3.0539766827465207
+H53,4,normal,1506.0,3.0425576979346642
+H53,5,normal,108.0,3.0620380268931022
+H55,0,normal,562.0,3.0447581143651505
+H55,1,normal,416.0,3.0080382801674257
+H55,2,normal,452.0,3.0455669715258247
+H55,3,normal,549.0,3.0975952999771854
+H55,4,normal,884.0,3.094772688793644
+H56,0,dilated cardiomyopathy,129.0,2.999305710681971
+H56,2,dilated cardiomyopathy,211.0,3.0247079774156567
+H56,4,dilated cardiomyopathy,123.0,2.9506987231218487
+H57,2,dilated cardiomyopathy,121.0,3.0987779262681205
+H59,0,dilated cardiomyopathy,158.0,3.045333593905264
+H59,1,dilated cardiomyopathy,117.0,3.0803699456187035
+H59,3,dilated cardiomyopathy,109.0,3.0066078042635094
+H59,4,dilated cardiomyopathy,315.0,3.0522433107716163
+H5,0,normal,2558.0,3.044772925492208
+H5,1,normal,3805.0,3.113357429005139
+H5,2,normal,1568.0,3.0452565633936026
+H5,3,normal,5506.0,3.1033960937104204
+H5,4,normal,6732.0,3.16269475289503
+H5,5,normal,399.0,3.153840360503763
+H67,0,normal,383.0,3.1244634599391046
+H67,1,normal,267.0,3.016267469934605
+H67,2,normal,388.0,3.1068066368926295
+H67,3,normal,350.0,3.1962315682295643
+H67,4,normal,366.0,3.153986989472104
+H6,0,normal,2150.0,3.0936275300289187
+H6,1,normal,2214.0,3.1283330604363613
+H6,2,normal,1089.0,3.0923990938691595
+H6,3,normal,3081.0,3.1869095196826978
+H6,4,normal,4813.0,3.1794927216002464
+H6,5,normal,217.0,3.1644653909384455
+H73,0,dilated cardiomyopathy,140.0,3.065241120065079
+H73,1,dilated cardiomyopathy,106.0,3.034286219466075
+H73,2,dilated cardiomyopathy,103.0,3.0597206917979083
+H73,3,dilated cardiomyopathy,109.0,3.054503472397634
+H73,4,dilated cardiomyopathy,287.0,3.0447613959062756
+H78,0,dilated cardiomyopathy,307.0,3.024987295223992
+H78,1,dilated cardiomyopathy,134.0,2.9274989884078857
+H78,2,dilated cardiomyopathy,336.0,3.027555840440551
+H78,3,dilated cardiomyopathy,119.0,3.0250984197171835
+H78,4,dilated cardiomyopathy,300.0,3.0527392615280067
+H79,0,dilated cardiomyopathy,1198.0,3.129083341126878
+H79,1,dilated cardiomyopathy,2301.0,3.1677928997755314
+H79,2,dilated cardiomyopathy,515.0,3.112985788191092
+H79,3,dilated cardiomyopathy,3364.0,3.1644695618124956
+H79,4,dilated cardiomyopathy,4935.0,3.1806739845845238
+H79,5,dilated cardiomyopathy,296.0,3.166120683132601
+H7,0,normal,1371.0,3.0571440215190933
+H7,1,normal,2231.0,3.1137656477126163
+H7,2,normal,813.0,3.0264593455011606
+H7,3,normal,2916.0,3.1204897738175457
+H7,4,normal,3645.0,3.142721396542892
+H7,5,normal,230.0,3.1634486553840495
+H80,0,dilated cardiomyopathy,1296.0,2.9980793070826786
+H80,1,dilated cardiomyopathy,801.0,2.9791406273294694
+H80,2,dilated cardiomyopathy,979.0,2.987452226598947
+H80,3,dilated cardiomyopathy,788.0,3.025101995061939
+H80,4,dilated cardiomyopathy,1884.0,3.0261617275299493
+H81,0,dilated cardiomyopathy,429.0,2.9634410668973823
+H81,1,dilated cardiomyopathy,277.0,2.9267160671242607
+H81,2,dilated cardiomyopathy,437.0,2.9496630803309962
+H81,3,dilated cardiomyopathy,356.0,2.9958356112832134
+H81,4,dilated cardiomyopathy,645.0,2.9925747649472085
+H84,0,non-compaction cardiomyopathy,623.0,2.984317835621819
+H84,1,non-compaction cardiomyopathy,443.0,2.9820684583378574
+H84,2,non-compaction cardiomyopathy,500.0,2.995322334429965
+H84,3,non-compaction cardiomyopathy,565.0,3.0446905079509445
+H84,4,non-compaction cardiomyopathy,861.0,3.043059957002359
+IC_H01,0,dilated cardiomyopathy,190.0,2.974108094296701
+IC_H01,2,dilated cardiomyopathy,212.0,2.973042905691613
+IC_H01,3,dilated cardiomyopathy,112.0,3.0464788099543707
+IC_H01,4,dilated cardiomyopathy,248.0,3.0462687664050803
+IC_H02,0,dilated cardiomyopathy,325.0,2.8223067963297286
+IC_H02,1,dilated cardiomyopathy,212.0,2.8140590965476253
+IC_H02,2,dilated cardiomyopathy,368.0,2.8155789239699596
+IC_H02,3,dilated cardiomyopathy,244.0,2.925019961766953
+IC_H02,4,dilated cardiomyopathy,448.0,2.9246092907443555
+IC_H04,0,dilated cardiomyopathy,137.0,2.979308324753198
+IC_H04,3,dilated cardiomyopathy,220.0,3.062224498175741
+IC_H04,4,dilated cardiomyopathy,365.0,3.093898586621375
