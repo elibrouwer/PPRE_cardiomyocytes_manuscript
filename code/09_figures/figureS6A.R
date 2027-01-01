@@ -1,4 +1,4 @@
-# Supplementary Figure 5A: cell type composition per donor (needs step 8)
+# Supplementary Figure 6A: cell type composition per donor (needs step 8)
 source(here::here("paths.R"))
 parts_dir <- file.path(figures_dir, "article", "panels")   # panels that are only used in the article figures
 dir.create(parts_dir, showWarnings = FALSE, recursive = TRUE)
@@ -20,5 +20,5 @@ p <- ggplot(l, aes(donor_id, share/100, fill=type)) + geom_col(width=0.85, posit
     axis.text.y=element_text(colour="black"), strip.background=element_blank(), strip.text=element_text(size=7, face="bold"),
     legend.position="bottom", legend.key.size=unit(0.28,"cm"), panel.spacing=unit(9,"pt"), plot.margin=margin(3,12,3,3), strip.clip="off") +
   guides(fill=guide_legend(nrow=2))
-ggsave(file.path(parts_dir, "S5A.pdf"), p, width=7.0, height=3.6, device=cairo_pdf)
+ggsave(file.path(parts_dir, "S6A.pdf"), p, width=7.0, height=3.6, device=cairo_pdf)
 

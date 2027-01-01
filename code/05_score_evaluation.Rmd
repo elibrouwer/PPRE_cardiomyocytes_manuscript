@@ -694,3 +694,241 @@ ggsave(file.path(out_evaluation, "score_permutation_test.pdf"), figure, width = 
 ggsave(file.path(out_evaluation, "score_permutation_test.png"), figure, width = 180, height = 62, units = "mm", dpi = 300, bg = "white")
 print(figure)
 ```
+
+# The 5' flank of the PPRE
+
+PPAR binding also depends on the bases directly 5' of the PPAR half-site (consensus A-[A/T]-C-T; PMID 9312141, 9242684, 26241474). This part tests whether
+the hits with this flank are better: how many motif models contain the flank, whether sites with the flank are bound more often in ChIP-seq, and
+whether a score with only these sites is better. A hit has the flank when at least 3 of the 4 bases match. This rule was set before the test.
+As a control the four bases are put in the 23 other possible orders.
+
+```{r flank-setup}
+p_load(BSgenome.Hsapiens.UCSC.hg38, universalmotif, patchwork)
+set.seed(20261231)
+genome <- BSgenome.Hsapiens.UCSC.hg38
+flank_bases <- list("A", c("A", "T"), "C", "T")                                          # the four bases before the PPAR half-site
+alignment <- read.csv(file.path(out_alignment, "manual_alignment_human33.csv"))          # written by 01: the PPAR half-site starts at column 6
+```
+
+## The flank in the 33 motif models
+
+```{r flank-motifs}
+motif_models <- read_meme(file.path(motif_dir, "PPAR_RXR_human_only_combined.meme"))
+names(motif_models) <- sapply(motif_models, function(m) m@name)
+
+flank_rows <- list()
+for (i in 1:nrow(alignment)){
+  probabilities <- motif_models[[alignment$Motif_name[i]]]@motif
+  if (alignment$Reverse_complement[i]) probabilities <- probabilities[4:1, ncol(probabilities):1]
+  rownames(probabilities) <- c("A", "C", "G", "T")
+  for (position in 1:4){
+    column <- (position + 1) - alignment$Start[i] + 1                                    # the flank is in columns 2 to 5 of the alignment
+    inside <- column >= 1
+    flank_rows[[length(flank_rows) + 1]] <- data.frame(
+      motif = alignment$Motif_name[i], family = alignment$Family[i], position = position - 5,
+      share = if (inside) sum(probabilities[flank_bases[[position]], column]) else NA,
+      top_base = if (inside) rownames(probabilities)[which.max(probabilities[, column])] else NA)
+  }
+}
+motif_flank <- do.call(rbind, flank_rows)
+write.csv(motif_flank, file.path(out_evaluation, "flank_in_motifs.csv"), row.names = FALSE)
+print(table(positions_in_motif = tapply(!is.na(motif_flank$share), motif_flank$motif, sum)))
+print(table(base_before_the_half_site = motif_flank$top_base[motif_flank$position == -1]))
+```
+
+## The flank of every promoter hit
+
+```{r flank-hits}
+read_promoter_hits <- function(i){
+  hits <- readRDS(file.path(hit_ranges_dir, paste0(alignment$Motif_name[i], ".rds")))    # written by 03: all hits of one motif
+  centre <- (start(hits) - 1L + end(hits)) %/% 2L                                        # same centre as in 04
+  in_promoter <- overlapsAny(GRanges(seqnames(hits), IRanges(centre, centre)), promoter_windows_all, ignore.strand = TRUE)
+  plus <- as.logical(strand(hits) == "+") != alignment$Reverse_complement[i]
+  shift <- 2 - alignment$Start[i]                                                        # from the first base of the motif to the first base of the flank
+  first <- ifelse(plus, start(hits) + shift, end(hits) - shift - 3)
+  data.table(motif = alignment$Motif_name[i], chromosome = as.character(seqnames(hits)), start = start(hits), end = end(hits),
+             centre = centre, flank_start = first, strand = ifelse(plus, "+", "-"))[in_promoter]
+}
+promoter_hits <- rbindlist(lapply(1:nrow(alignment), read_promoter_hits))
+flank_sequence <- as.character(getSeq(genome, GRanges(promoter_hits$chromosome, IRanges(promoter_hits$flank_start, width = 4), promoter_hits$strand)))
+print(paste0("Promoter hits: ", format(nrow(promoter_hits), big.mark = ",")))
+
+# number of matching bases for one order of the four bases
+base_at <- lapply(1:4, function(position) substr(flank_sequence, position, position))
+count_matches <- function(base_order){
+  matches <- 0
+  for (position in 1:4) matches <- matches + base_at[[position]] %in% flank_bases[[base_order[position]]]
+  return(matches)
+}
+orders <- expand.grid(1:4, 1:4, 1:4, 1:4)
+orders <- as.matrix(orders[apply(orders, 1, function(x) length(unique(x)) == 4), ])      # the 24 orders of four bases
+is_real <- apply(orders, 1, function(x) all(x == 1:4))
+orders <- orders[order(!is_real), ]                                                      # the real order is number 1
+has_flank <- lapply(1:24, function(o) count_matches(orders[o, ]) >= 3)
+print(paste0("Promoter hits with the flank: ", round(100 * mean(has_flank[[1]]), 1), "%"))
+```
+
+## Sites in ChIP-seq peaks
+
+Hits within 10 bp are one site, as in the score. A site has the flank when one of its hits has it. The odds ratio (Mantel-Haenszel) compares
+sites with and without the flank in ten groups of GC content (100 bp on both sides).
+
+```{r flank-chip}
+hit_points <- GRanges(promoter_hits$chromosome, IRanges(promoter_hits$centre, promoter_hits$centre))
+promoter_sites <- reduce(hit_points, min.gapwidth = merge_distance)
+site_of_hit <- subjectHits(findOverlaps(hit_points, promoter_sites))
+site_centre <- GRanges(seqnames(promoter_sites), IRanges((start(promoter_sites) + end(promoter_sites)) %/% 2L, width = 1))
+seqlengths(site_centre) <- seqlengths(genome)[seqlevels(site_centre)]
+site_gc <- letterFrequency(getSeq(genome, trim(suppressWarnings(site_centre + 100))), "GC", as.prob = TRUE)[, 1]
+gc_group <- cut(rank(site_gc, ties.method = "first"), 10, labels = FALSE)
+site_has_flank <- lapply(has_flank, function(x) seq_along(promoter_sites) %in% site_of_hit[x])
+
+chip_rows <- list()
+for (set_name in used_sets){
+  in_peak <- overlapsAny(site_centre, peak_sets[[set_name]])
+  tests <- lapply(site_has_flank, function(x) mantelhaen.test(table(!x, !in_peak, gc_group) * 1.0, correct = FALSE))   # * 1.0: whole numbers this large overflow in the test
+  odds <- sapply(tests, function(x) unname(x$estimate))
+  chip_rows[[set_name]] <- data.frame(set = set_name, sites_with_flank = sum(site_has_flank[[1]]), bound_with_flank = sum(in_peak & site_has_flank[[1]]),
+                                      bound_sites_without_flank_pct = 100 * mean(!site_has_flank[[1]][in_peak]),
+                                      odds_ratio = odds[1], lower = tests[[1]]$conf.int[1], upper = tests[[1]]$conf.int[2],
+                                      other_orders_max = max(odds[-1]), other_orders_as_high = sum(odds[-1] >= odds[1]))
+}
+flank_chip <- do.call(rbind, chip_rows)
+write.csv(flank_chip, file.path(out_evaluation, "flank_chip_sites.csv"), row.names = FALSE)
+print(flank_chip, digits = 3)
+```
+
+## Score with only the sites that have the flank
+
+```{r flank-score}
+hit_gene <- findOverlaps(hit_points, promoter_windows_all, ignore.strand = TRUE)
+hit_gene <- unique(data.table(hit = queryHits(hit_gene), ENTREZID = names(promoter_windows_all)[subjectHits(hit_gene)]))
+gene_group <- paste(score_table$length_bin, score_table$gc_tertile)
+
+count_sites <- function(kept){                                                           # number of sites per gene, as in 04
+  rows <- hit_gene[kept[hit]]
+  sites <- reduce(hit_points[kept], min.gapwidth = merge_distance)
+  rows$site <- subjectHits(findOverlaps(hit_points[rows$hit], sites))
+  counts <- unique(rows[, .(ENTREZID, site)])[, .N, by = ENTREZID]
+  n <- counts$N[match(score_table$ENTREZID, counts$ENTREZID)]
+  ifelse(is.na(n), 0, n)
+}
+percentile_in_group <- function(n) ave(n, gene_group, FUN = function(x) rank(x) / length(x) * 100)
+
+stopifnot(all(count_sites(rep(TRUE, nrow(promoter_hits))) == score_table$n_sites))       # all hits give the published number of sites
+sites_per_gene <- lapply(has_flank, count_sites)
+flank_scores <- lapply(sites_per_gene, percentile_in_group)
+print(paste0("Sites per gene, median: ", median(score_table$n_sites), " (all), ", median(sites_per_gene[[1]]), " (with the flank)"))
+
+test_sets <- lapply(gene_sets, function(d) data.frame(ENTREZID = d$ENTREZID, label = d$label))
+for (set_name in used_sets) test_sets[[paste("ChIP-seq", set_name)]] <- data.frame(ENTREZID = genes$ENTREZID, label = as.character(genes$ENTREZID) %in% bound_genes[[set_name]])
+
+score_rows <- list()
+for (set_name in names(test_sets)){
+  d <- test_sets[[set_name]]
+  rows <- match(d$ENTREZID, score_table$ENTREZID)
+  aurocs <- sapply(flank_scores, function(s) auroc(s[rows], d$label))
+  difference <- paired_auroc_difference(flank_scores[[1]][rows], score_table$PPRE_score_percentile[rows], d$label)
+  score_rows[[set_name]] <- data.frame(set = set_name, n_genes = sum(d$label), auroc_score = auroc(score_table$PPRE_score_percentile[rows], d$label),
+                                       auroc_flank = aurocs[1], t(difference), other_orders_mean = mean(aurocs[-1]), other_orders_max = max(aurocs[-1]))
+}
+flank_genes <- do.call(rbind, score_rows)
+write.csv(flank_genes, file.path(out_evaluation, "flank_score_auroc.csv"), row.names = FALSE)
+print(flank_genes, digits = 3, row.names = FALSE)
+```
+
+## The flank of published PPREs
+
+The published sites (Supplementary Table S5) with a direct repeat of which the sequence is given in the paper and is found in the human gene. The two half-sites
+were marked by hand (`data/tables/published_PPRE_sequences.csv`), the flank is read from the genome.
+
+```{r flank-published}
+published_sites <- read.csv(here("data", "tables", "published_PPRE_sequences.csv"))
+published_sites$core <- paste0(published_sites$ppar_half, published_sites$spacer, published_sites$rxr_half)
+core_ranges <- GRanges(published_sites$chromosome, IRanges(published_sites$start, width = nchar(published_sites$core)), published_sites$strand)
+stopifnot(as.character(getSeq(genome, core_ranges)) == published_sites$core)             # the sequence of the paper is in the human genome
+published_sites$flank <- as.character(getSeq(genome, flank(core_ranges, 4)))
+published_sites$matches <- 0
+for (position in 1:4) published_sites$matches <- published_sites$matches + substr(published_sites$flank, position, position) %in% flank_bases[[position]]
+
+hit_ranges <- GRanges(promoter_hits$chromosome, IRanges(promoter_hits$start, promoter_hits$end))
+overlaps <- findOverlaps(core_ranges, hit_ranges, minoverlap = 4, ignore.strand = TRUE)
+published_sites$n_motifs <- sapply(1:nrow(published_sites), function(i) length(unique(promoter_hits$motif[subjectHits(overlaps)[queryHits(overlaps) == i]])))
+write.csv(published_sites, file.path(out_evaluation, "flank_published_sites.csv"), row.names = FALSE)
+print(published_sites[, c("gene", "type", "flank", "ppar_half", "spacer", "rxr_half", "matches", "n_motifs")], row.names = FALSE)
+print(paste0("Published sites with the flank: ", sum(published_sites$matches >= 3), " of ", nrow(published_sites)))
+```
+
+## Supplementary figure
+
+```{r flank-figure}
+flank_theme <- theme_classic(base_size = 9) + theme(axis.text = element_text(colour = "black"), legend.title = element_blank(), legend.key.height = unit(0.35, "cm"))
+flank_blue <- "#1F5A96"
+
+# A: the flank in the motif models
+motif_flank$family <- factor(motif_flank$family, levels = c("BOTH", "PPAR", "RXR"), labels = c("PPAR::RXR", "PPAR", "RXR"))
+motif_order <- motif_flank %>% group_by(family, motif) %>% summarise(n = sum(!is.na(share)), .groups = "drop") %>% arrange(family, desc(n))
+motif_flank$motif <- factor(motif_flank$motif, levels = rev(motif_order$motif))
+plot_a <- ggplot(motif_flank, aes(position, motif, fill = share)) + geom_tile(colour = "white", linewidth = 0.5) +
+  facet_grid(family ~ ., scales = "free_y", space = "free_y") +
+  scale_fill_gradient(low = "#E3EDF8", high = flank_blue, na.value = "grey93", limits = c(0, 1), breaks = c(0, 0.5, 1)) +
+  scale_x_continuous(breaks = -4:-1, labels = c("-4\nA", "-3\nA/T", "-2\nC", "-1\nT"), expand = c(0, 0)) +
+  labs(x = "Position before the PPAR half-site\nand consensus base", y = NULL, fill = "Share of the consensus base") + flank_theme +
+  theme(axis.text.y = element_text(size = 6), axis.line = element_blank(), axis.ticks = element_blank(), strip.background = element_blank(),
+        strip.text.y = element_text(angle = 0, size = 7), legend.position = "bottom", legend.title = element_text(size = 8), legend.title.position = "top", legend.key.height = unit(0.25, "cm"))
+
+# B: sites in ChIP-seq peaks
+set_labels <- c(PPARG_adipocyte = "PPARG, adipocyte", PPARG_digestive_tract = "PPARG, digestive tract", PPARG_liver = "PPARG, liver", PPARG_cardiovascular = "PPARD, HUVEC",
+                RXRA_liver = "RXRA, liver", RXRA_breast = "RXRA, breast", RXRA_other_cells = "RXRA, other cells")
+flank_chip$label <- factor(set_labels[flank_chip$set], levels = rev(set_labels))
+plot_b <- ggplot(flank_chip, aes(odds_ratio, label)) + geom_vline(xintercept = 1, linetype = "dashed", colour = "grey50") +
+  geom_errorbar(aes(xmin = lower, xmax = upper), orientation = "y", width = 0, linewidth = 0.7, colour = flank_blue) +
+  geom_point(aes(colour = "With against without the 5' flank", shape = "With against without the 5' flank"), size = 2.3) +
+  geom_point(aes(x = other_orders_max, colour = "Highest of the 23 other base orders", shape = "Highest of the 23 other base orders"), size = 3.5) +
+  scale_colour_manual(values = c("With against without the 5' flank" = flank_blue, "Highest of the 23 other base orders" = "grey45"), breaks = c("With against without the 5' flank", "Highest of the 23 other base orders")) +
+  scale_shape_manual(values = c("With against without the 5' flank" = 16, "Highest of the 23 other base orders" = 124), breaks = c("With against without the 5' flank", "Highest of the 23 other base orders")) +
+  scale_x_log10(breaks = c(1, 2, 4, 6)) + labs(x = "Odds ratio, site in a ChIP-seq peak", y = NULL, colour = NULL, shape = NULL) + flank_theme + theme(legend.position = "top", legend.direction = "vertical")
+
+# C: score with only the sites that have the flank
+gene_labels <- c("published PPRE genes" = "Published PPRE genes", "GSE17251 (Wy14643) top 5%" = "GSE17251, top 5%", "GSE17251 (Wy14643) top 1%" = "GSE17251, top 1%",
+                 "GSE53399 (GW7647) top 5%" = "GSE53399, top 5%", "GSE53399 (GW7647) top 1%" = "GSE53399, top 1%")
+score_names <- c(auroc_score = "PPRE score (all sites)", auroc_flank = "Only sites with the 5' flank", other_orders_mean = "Other base orders (mean of 23)")
+plot_c_data <- flank_genes %>% filter(set %in% names(gene_labels)) %>% pivot_longer(all_of(names(score_names)), names_to = "score", values_to = "auroc")
+plot_c_data$set <- factor(gene_labels[plot_c_data$set], levels = rev(gene_labels))
+plot_c_data$score <- factor(score_names[plot_c_data$score], levels = score_names)
+plot_c <- ggplot(plot_c_data, aes(auroc, set)) + geom_vline(xintercept = 0.5, linetype = "dashed", colour = "grey50") +
+  geom_line(aes(group = set), colour = "grey80", linewidth = 0.6) + geom_point(aes(colour = score, shape = score), size = 2.3, stroke = 0.8) +
+  scale_colour_manual(values = c("black", flank_blue, "grey45")) + scale_shape_manual(values = c(16, 17, 1)) +
+  labs(x = "AUROC", y = NULL) + flank_theme + theme(legend.position = "top", legend.direction = "vertical")
+
+# D: the published sites, one letter per base; a spacer of 0, 1 or 2 bases is centred between the half-sites
+published_sites <- published_sites %>% arrange(desc(matches), desc(n_motifs))
+letter_rows <- list()
+for (i in 1:nrow(published_sites)){
+  s <- published_sites[i, ]
+  spacer <- strsplit(s$spacer, "")[[1]]
+  letter_rows[[i]] <- data.frame(gene = s$gene, base = c(strsplit(s$flank, "")[[1]], strsplit(s$ppar_half, "")[[1]], spacer, strsplit(s$rxr_half, "")[[1]]),
+                                 x = c(-4:-1, 1:6, 7.5 + seq_along(spacer) - (length(spacer) + 1) / 2, 9:14),
+                                 part = c(rep("flank", 4), rep("half-site", 6), rep("spacer", length(spacer)), rep("half-site", 6)))
+  letter_rows[[i]]$part[1:4] <- ifelse(mapply(function(base, wanted) base %in% wanted, letter_rows[[i]]$base[1:4], flank_bases), "Flank base matches", "Flank base differs")
+}
+letters_table <- do.call(rbind, letter_rows)
+letters_table$gene <- factor(letters_table$gene, levels = rev(published_sites$gene))
+published_sites$gene <- factor(published_sites$gene, levels = rev(published_sites$gene))
+plot_d <- ggplot(letters_table, aes(x, gene)) + geom_tile(aes(fill = part), width = 0.96, height = 0.88) +
+  geom_text(aes(label = base, colour = part == "Flank base matches"), size = 2.5, show.legend = FALSE) +
+  geom_text(data = published_sites, aes(x = 15.6, y = gene, label = matches), size = 2.5) + geom_text(data = published_sites, aes(x = 17.6, y = gene, label = n_motifs), size = 2.5) +
+  annotate("text", x = c(-2.5, 3.5, 11.5, 15.6, 17.6), y = nrow(published_sites) + 1.5, label = c("5' flank\nA-A/T-C-T", "PPAR half-site", "RXR half-site", "Matches\n(of 4)", "Motifs\n(of 33)"), size = 2.5, lineheight = 0.9) +
+  scale_fill_manual(values = c("Flank base matches" = flank_blue, "Flank base differs" = "grey88", "half-site" = "#E3EDF8", "spacer" = "white"), breaks = c("Flank base matches", "Flank base differs")) +
+  scale_colour_manual(values = c("TRUE" = "white", "FALSE" = "black")) + coord_cartesian(ylim = c(0.6, nrow(published_sites) + 2.1), clip = "off") + labs(x = NULL, y = NULL) + flank_theme +
+  theme(axis.line = element_blank(), axis.ticks = element_blank(), axis.text.x = element_blank(), axis.text.y = element_text(size = 7), legend.position = "bottom")
+
+save_panel(plot_a, "SuppFigure_flank", "A", "flank_in_motifs", 3.0, 5.4)
+save_panel(plot_b, "SuppFigure_flank", "B", "chip_seq_sites", 3.9, 2.6)
+save_panel(plot_c, "SuppFigure_flank", "C", "score_with_flank_only", 3.9, 2.6)
+save_panel(plot_d, "SuppFigure_flank", "D", "published_sites", 6.4, 3.3)
+flank_figure <- wrap_plots(plot_a, plot_b / plot_c, widths = c(0.75, 1)) / plot_d + plot_layout(heights = c(5.4, 3.3)) + plot_annotation(tag_levels = "A") &
+  theme(plot.tag = element_text(face = "bold", size = 11))
+save_panel(flank_figure, "SuppFigure_flank", "", "assembled", 7.2, 8.9)
+flank_figure
+```

@@ -471,7 +471,7 @@ percentile <- function(x) ave(x, strata, FUN = function(v) rank(v) / length(v) *
 pct <- vapply(c("real", shuffled_cols, random_cols), function(k) percentile(genes[[k]]), numeric(nrow(genes)))
 note("Fig4D genes ranked: %d; random motif sets: %d; shuffled copies: %d", nrow(genes), length(random_cols), length(shuffled_cols))
 
-gmt <- strsplit(readLines(here("data", "Reactome_2022.gmt")), "\t")
+gmt <- strsplit(readLines(here("data", "Reactome_99_gene_sets.gmt")), "\t")   # made by get_reactome_gene_sets.R
 reactome <- function(name) {
   hit <- which(vapply(gmt, function(x) startsWith(x[1], paste0(name, " R-HSA")), logical(1)))
   stopifnot(length(hit) == 1); gmt[[hit]][-(1:2)]
@@ -484,10 +484,10 @@ gene_sets <- list(
   "Five marker genes" = c("HADHA", "HADHB", "CPT1B", "ACADVL", "CPT1A"),
   "Published PPRE, all evidence" = unique(literature$symbol),
   "Published PPRE, strongest evidence" = unique(literature$symbol[literature$tier == 1]),
-  "PPARA activates gene expression" = reactome("PPARA Activates Gene Expression"),
+  "PPARA activates gene expression" = reactome("PPARA activates gene expression"),
   "Mitochondrial fatty acid oxidation" = reactome("Mitochondrial Fatty Acid Beta-Oxidation"),
-  "TCA cycle (negative control)" = reactome("Citric Acid Cycle (TCA Cycle)"),
-  "Respiratory chain (negative control)" = reactome("Respiratory Electron Transport"))
+  "TCA cycle (negative control)" = reactome("Citric acid cycle (TCA cycle)"),
+  "Respiratory chain (negative control)" = reactome("Respiratory electron transport"))
 
 set_results <- bind_rows(lapply(names(gene_sets), function(name) {
   use <- genes$SYMBOL %in% gene_sets[[name]]

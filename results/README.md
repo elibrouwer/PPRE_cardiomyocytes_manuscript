@@ -24,6 +24,7 @@ Names follow the figure slides (`PPRE_manuscript_images`). Supplementary figures
 | `SuppFigure2/` | A logo stack of the unsupervised alignment, B of the manual alignment | 01 |
 | `SuppFigure3/` | A hits by database, B width by database, C hits by experimental source, D width by source, E Q-Q plot of the number of hits | 03 |
 | `SuppFigure_cPPRE_RGs/` | A sites against promoter length, B over-representation analysis of the top 5,000 genes, C hits in repeats per motif | 04 |
+| `SuppFigure_flank/` | A the 5' flank in the motif models, B sites with the flank in ChIP-seq peaks, C score with only these sites, D published PPREs with their flank, and the complete figure | 05 |
 | `SuppFigure_states_and_receptors/` | A variance between cardiomyocyte states, B receptor-positive nuclei | 07 |
 | `SuppFigure_constitutive_vs_dynamic/` | A classes of the high-PPRE genes, B expression in receptor-positive nuclei | 07 |
 
@@ -75,8 +76,10 @@ Everything that is not a figure panel or a supplementary table; draft figures st
 | `evaluation_hepatocytes.csv`, `evaluation_published_genes.csv`, `evaluation_chip_binding.csv`, `evaluation_ceiling.csv` | AUROC of the score against the genes that respond to PPAR activation in hepatocytes, the published PPRE genes and ChIP-seq binding, and the ceiling that a perfect motif score could reach |
 | `evaluation_cardiomyocytes.csv` | AUROC of the score and of ChIP-seq binding for the genes that respond to the PPARδ agonist GW0742 in iPSC-derived cardiomyocytes (GSE160987) (Figure 4B) |
 | `chip_atlas_experiments_used.csv` | The ChIP-Atlas experiments of the evaluation |
-| `score_permutation_*.csv`, `score_permutation_test.pdf/png` | Permutation test of the score: 0.546/0.542, p = 0.0099 (Figure 4E) |
+| `score_permutation_*.csv`, `score_permutation_test.pdf/png` | Permutation test of the score: AUROC 0.534 and 0.537, p = 0.079 and 0.040 (Figure 4E) |
 | `evaluation_ceiling_auroc.pdf` | Draft plot of the ceiling |
+| `published_PPRE_species_check.csv` | Published PPRE sequences searched in the human and the mouse gene. GPD1 and C1QTNF3 are mouse sequences and the ACOX1 sequence is in neither gene, so these three are not in Table S5. The AP2A2 probe is also mouse, but its luciferase test used the human promoter |
+| `flank_in_motifs.csv`, `flank_chip_sites.csv`, `flank_score_auroc.csv`, `flank_published_sites.csv` | Test of the four bases 5' of the PPAR half-site: share of the consensus base per motif, odds ratios for ChIP-seq peaks, AUROC of a score with only the sites that have the flank, and the published PPREs with their flank |
 
 ### `06_motif_controls/` (notebook `06_motif_controls.Rmd`)
 
@@ -105,7 +108,7 @@ One folder per Python step, written on MyDRE and brought back with git (see `cod
 | `step6_receptor_gating_and_variability/` | gating tables, constitutive and state-variable genes (`step6_*.csv`), `numbers_step6.md` |
 | `step7_separate_panels/` | every panel of the atlas figure as its own file (`A_control_genes` ... `G_score_without_depth`) and `atlas_figure_assembled` |
 | `step8_receptor_positive_genes/` | `step8_positive_vs_negative.csv`, `step8_continuum.csv`, `F_receptor_genes`, `numbers_step8.md` |
-| `step9_receptor_umaps/` | `F_receptor_umaps`: PPAR and RXR expression on the UMAP of all nuclei (Supplementary Figure 7A of the article) |
+| `step9_receptor_umaps/` | `F_receptor_umaps`: PPAR and RXR expression on the UMAP of all nuclei (Supplementary Figure 8A of the article) |
 
 Figures 4 and 5 and the supplementary figures on the cardiomyocyte states are drawn from these tables by `code/07_figures_and_numbers.Rmd`.
 The two largest tables of the repository are `step2_atlas_figures/atlas_module_scores.csv.gz` and `cardiomyocyte_scores.csv` (about 38 MB together).
@@ -121,4 +124,4 @@ The two largest tables of the repository are `step2_atlas_figures/atlas_module_s
 
 ## Article figures and tables
 
-`figures/article/` holds Figure1-4 and FigureS1-S7 as numbered in the article (`code/09_figures/`). `tables/` holds Tables S1-S8 (`code/10_supplementary_tables.R` and step 4).
+`figures/article/` holds Figure1-4 and FigureS1-S8 as numbered in the article (`code/09_figures/`). `tables/` holds Tables S1-S8 (`code/10_supplementary_tables.R` and step 4).

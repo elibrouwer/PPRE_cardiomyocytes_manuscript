@@ -16,18 +16,18 @@ Fig4B Top 1% responders | ChIP-seq peak in promoter
 (PPARG / RXRA): median 0.517 (0.471-0.547)
 Fig4B Top 5% responders PPRE score: AUROC 0.444 (0.413-0.473), 388 of 7770 genes
 Fig4B Top 1% responders PPRE score: AUROC 0.492 (0.434-0.554), 78 of 7770 genes
-Fig4C PPRE score: AUROC 0.652 (0.585-0.713), 57 genes
-Fig4C Raw site count: AUROC 0.542 (0.478-0.615), 57 genes
-Fig4C Promoter length: AUROC 0.474 (0.404-0.539), 57 genes
-Fig4C Promoter GC: AUROC 0.544 (0.485-0.601), 57 genes
+Fig4C PPRE score: AUROC 0.663 (0.594-0.741), 54 genes
+Fig4C Raw site count: AUROC 0.537 (0.458-0.605), 54 genes
+Fig4C Promoter length: AUROC 0.465 (0.389-0.533), 54 genes
+Fig4C Promoter GC: AUROC 0.546 (0.477-0.609), 54 genes
 Fig4D genes ranked: 19541; random motif sets: 500; shuffled copies: 5
-Fig4D Five marker genes (n = 5): real 71.9, random median 58.3 (central 95% 46.3-68.8), shuffled max 61.8, p 0.006, BH 0.014
-Fig4D Published PPRE, all evidence (n = 57): real 65.8, random median 58.1 (central 95% 53.8-61.7), shuffled max 59.3, p 0.002, BH 0.014
-Fig4D Published PPRE, strongest evidence (n = 25): real 67.9, random median 64.9 (central 95% 58.8-69.7), shuffled max 66.3, p 0.134, BH 0.134
-Fig4D PPARA activates gene expression (n = 116): real 53.2, random median 51.1 (central 95% 48.8-53.5), shuffled max 53.3, p 0.046, BH 0.064
-Fig4D Mitochondrial fatty acid oxidation (n = 36): real 65.7, random median 55.1 (central 95% 50.1-61.3), shuffled max 57.1, p 0.004, BH 0.014
-Fig4D TCA cycle (negative control) (n = 21): real 56.7, random median 48.8 (central 95% 42.5-54.7), shuffled max 50.1, p 0.008, BH 0.014
-Fig4D Respiratory chain (negative control) (n = 90): real 47.3, random median 43.5 (central 95% 39.3-48.8), shuffled max 48.5, p 0.078, BH 0.091
+Fig4D Five marker genes (n = 5): real 71.9, random median 58.3 (central 95% 46.3-68.8), shuffled max 61.8, p 0.006, BH 0.008
+Fig4D Published PPRE, all evidence (n = 54): real 66.8, random median 57.7 (central 95% 53.6-61.1), shuffled max 59.7, p 0.002, BH 0.007
+Fig4D Published PPRE, strongest evidence (n = 24): real 69.3, random median 65.1 (central 95% 59.3-69.8), shuffled max 68.1, p 0.050, BH 0.058
+Fig4D PPARA activates gene expression (n = 117): real 55.0, random median 51.5 (central 95% 48.9-53.9), shuffled max 53.4, p 0.004, BH 0.007
+Fig4D Mitochondrial fatty acid oxidation (n = 37): real 66.4, random median 55.7 (central 95% 50.3-61.5), shuffled max 57.6, p 0.004, BH 0.007
+Fig4D TCA cycle (negative control) (n = 34): real 57.5, random median 48.0 (central 95% 42.9-53.5), shuffled max 47.1, p 0.002, BH 0.007
+Fig4D Respiratory chain (negative control) (n = 149): real 48.4, random median 45.9 (central 95% 42.2-50.4), shuffled max 49.4, p 0.118, BH 0.118
 Fig4E GSE17251: real AUROC 0.5340, 100 shuffled copies: mean 0.5084, max 0.5456, permutation p 0.0792
 Fig4E GSE53399: real AUROC 0.5374, 100 shuffled copies: mean 0.5130, max 0.5406, permutation p 0.0396
 Fig5A Four fatty acid oxidation genes | adipocyte: median -0.081 (2576 nuclei)

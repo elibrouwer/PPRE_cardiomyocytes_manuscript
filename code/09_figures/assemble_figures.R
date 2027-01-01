@@ -1,6 +1,6 @@
-# Puts the panels together into Figures 1-4 and Supplementary Figures 1-7 as they are in the article (results/figures/article/).
+# Puts the panels together into Figures 1-4 and Supplementary Figures 1-8 as they are in the article (results/figures/article/).
 # Run steps 1-8 first, then the other scripts in this folder:
-#   figure1B.R, figure1DEFG.R, supp_figures3_4.R, figureS2.R, figureS5A.R
+#   figure1B.R, figure1DEFG.R, supp_figures3_4.R, figureS2.R, figureS6A.R
 # Needs LaTeX (tinytex) and the R package pdftools.
 source(here::here("paths.R"))
 article_dir <- file.path(figures_dir, "article")
@@ -86,21 +86,24 @@ compose("FigureS4", list(
   txt("A", 0, 0), img(part("S4A"), 0.4, 0.05, 6.4),
   txt("B", 0, 4.55), img(repo("SuppFigure_cPPRE_RGs", "SuppFigure_cPPRE_RGs_B_ORA_top5000_selected_terms.pdf"), 0.15, 4.7, 7.0)))
 
+# the 5' flank figure is put together in step 5
+copy_figure("FigureS5", repo("SuppFigure_flank", "SuppFigure_flank_assembled.pdf"))
+
 step3 <- file.path(out_snrna, "step3_cluster_tests")
-compose("FigureS5", list(
-  txt("A", 0, 0), img(part("S5A"), 0.15, 0.05, 7.0),
+compose("FigureS6", list(
+  txt("A", 0, 0), img(part("S6A"), 0.15, 0.05, 7.0),
   txt("B", 0, 3.8), img(file.path(step3, "F_donor_depth.pdf"), 0.15, 3.9, 3.0),
   txt("C", 3.5, 3.8), img(file.path(step3, "F_random_gene_sets.pdf"), 3.65, 3.9, 3.45)))
 
 states <- function(x) repo("SuppFigure_states_and_receptors", paste0("SuppFigure_states_and_receptors_", x, ".pdf"))
 classes <- function(x) repo("SuppFigure_constitutive_vs_dynamic", paste0("SuppFigure_constitutive_vs_dynamic_", x, ".pdf"))
-compose("FigureS6", list(
+compose("FigureS7", list(
   txt("A", 0, 0), img(states("A_variance_between_states"), 0.12, 0.08, 7.05),
   txt("B", 0, 2.65), img(classes("A_gene_classes"), 0.12, 2.72, 4.0),
   txt("C", 4.15, 2.65), img(classes("B_receptor_positive_nuclei"), 4.27, 2.72, 2.9)))
 
 # A: the UMAPs of step 8 (step9_receptor_umaps.py) without their own title, which is set again in the font of the figure
-compose("FigureS7", list(
+compose("FigureS8", list(
   txt("A", 0, 0), txt("PPAR::RXR heterogeneity on RNA level in human heart nuclei", 0.26, 0.03, 9),
   img(file.path(out_snrna, "step9_receptor_umaps", "F_receptor_umaps.pdf"), 0.1, 0.24, 7.0, trim = c(9, 8, 12, 47)),
   txt("B", 0, 4.96), img(states("B_receptor_positive_nuclei"), 0.2, 4.96, 6.95)))
