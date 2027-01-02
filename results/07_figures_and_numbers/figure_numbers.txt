@@ -1,21 +1,21 @@
 Fig4A Top 5% responders | Other hepatocyte dataset
-(label reproducibility): median 0.767 (0.756-0.778)
+(label reproducibility): median 0.762 (0.748-0.776)
 Fig4A Top 5% responders | ChIP-seq peak in promoter
-(PPARG / RXRA): median 0.520 (0.496-0.580)
+(PPARG / RXRA): median 0.517 (0.495-0.581)
 Fig4A Top 5% responders | PPRE score
-(promoter sequence only): median 0.535 (0.533-0.536)
+(promoter sequence only): median 0.536 (0.534-0.538)
 Fig4A Top 1% responders | Other hepatocyte dataset
-(label reproducibility): median 0.862 (0.798-0.926)
+(label reproducibility): median 0.864 (0.802-0.925)
 Fig4A Top 1% responders | ChIP-seq peak in promoter
-(PPARG / RXRA): median 0.546 (0.505-0.645)
+(PPARG / RXRA): median 0.541 (0.500-0.636)
 Fig4A Top 1% responders | PPRE score
-(promoter sequence only): median 0.553 (0.539-0.567)
+(promoter sequence only): median 0.555 (0.545-0.566)
 Fig4B Top 5% responders | ChIP-seq peak in promoter
-(PPARG / RXRA): median 0.501 (0.475-0.524)
+(PPARG / RXRA): median 0.501 (0.471-0.523)
 Fig4B Top 1% responders | ChIP-seq peak in promoter
-(PPARG / RXRA): median 0.517 (0.471-0.547)
-Fig4B Top 5% responders PPRE score: AUROC 0.444 (0.413-0.473), 388 of 7770 genes
-Fig4B Top 1% responders PPRE score: AUROC 0.492 (0.434-0.554), 78 of 7770 genes
+(PPARG / RXRA): median 0.514 (0.464-0.546)
+Fig4B Top 5% responders PPRE score: AUROC 0.443 (0.415-0.470), 400 of 8004 genes
+Fig4B Top 1% responders PPRE score: AUROC 0.486 (0.422-0.545), 80 of 8004 genes
 Fig4C PPRE score: AUROC 0.651 (0.581-0.732), 54 genes
 Fig4C Raw site count: AUROC 0.537 (0.461-0.618), 54 genes
 Fig4C Promoter length: AUROC 0.471 (0.398-0.536), 54 genes
@@ -28,8 +28,8 @@ Fig4D PPARA activates gene expression (n = 117): real 55.0, random median 51.5 (
 Fig4D Mitochondrial fatty acid oxidation (n = 37): real 66.4, random median 55.7 (central 95% 50.3-61.5), shuffled max 57.6, p 0.004, BH 0.007
 Fig4D TCA cycle (negative control) (n = 34): real 57.5, random median 48.0 (central 95% 42.9-53.5), shuffled max 47.1, p 0.002, BH 0.007
 Fig4D Respiratory chain (negative control) (n = 149): real 48.4, random median 45.9 (central 95% 42.2-50.4), shuffled max 49.4, p 0.118, BH 0.118
-Fig4E GSE17251: real AUROC 0.5340, 100 shuffled copies: mean 0.5084, max 0.5456, permutation p 0.0792
-Fig4E GSE53399: real AUROC 0.5374, 100 shuffled copies: mean 0.5130, max 0.5406, permutation p 0.0396
+Fig4E GSE17251: real AUROC 0.5328, 100 shuffled copies: mean 0.5072, max 0.5444, permutation p 0.0792
+Fig4E GSE53399: real AUROC 0.5394, 100 shuffled copies: mean 0.5160, max 0.5465, permutation p 0.0495
 Fig5A Four fatty acid oxidation genes | adipocyte: median -0.081 (2576 nuclei)
 Fig5A Four fatty acid oxidation genes | cardiomyocyte: median 0.260 (311418 nuclei)
 Fig5A Four fatty acid oxidation genes | neuron: median -0.211 (9586 nuclei)

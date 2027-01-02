@@ -45,7 +45,7 @@ score_table <- read.csv(file.path(out_score, "PPRE_gene_scores_sitecount.csv")) 
 promoter_windows <- readRDS(file.path(out_score, "promoter_windows_by_gene.rds"))    # promoter windows of every gene, written by 04
 promoter_windows_all <- unlist(promoter_windows)                                         # one range per window, named with the Entrez gene ID
 
-# only genes with a unique gene symbol are used (the expression data are on gene symbols)
+# only genes with a unique gene symbol are used (the published genes are on gene symbols)
 genes <- score_table %>% filter(!(SYMBOL %in% SYMBOL[duplicated(SYMBOL)]), !is.na(SYMBOL))
 genes$log_promoter_length <- log10(genes$promoter_length)
 genes$log_n_tss <- log(genes$n_tss)
@@ -118,8 +118,8 @@ print(published_table, digits = 3)
 ## Hepatocyte response to a PPARα agonist
 
 Two datasets of human primary hepatocytes treated with a PPARα agonist (Affymetrix arrays): GSE17251 (Wy14643 versus DMSO, 24 hours, six donors) and
-GSE53399 (GW7647 10 µM versus vehicle, 24 hours, donors with both conditions). Probes are mapped to gene symbols (GPL13158 annotation, the probe with the
-highest mean expression per gene), the response is the paired t statistic (agonist versus vehicle within donor). Responders are the top 5% (and 1%) of the
+GSE53399 (GW7647 10 µM versus vehicle, 24 hours, donors with both conditions). Probes are mapped to genes by Entrez gene ID (GPL13158 annotation, the probe with the
+highest mean expression per gene), because many gene symbols have changed since the annotation was made. The response is the paired t statistic (agonist versus vehicle within donor). Responders are the top 5% (and 1%) of the
 genes that are expressed (mean expression above the median).
 
 ```{r p07-download-geo}
@@ -147,20 +147,22 @@ read_series_matrix <- function(file){
   return(expression_matrix)
 }
 
-# probe annotation of the platform: probe ID to gene symbol (first symbol if there are several)
+# probe annotation of the platform: probe ID to Entrez gene ID (first gene if there are several)
 annotation_lines <- readLines(gzfile(file.path(evaluation_dir, "GPL13158.annot.gz")))
 annotation_table <- fread(text = paste(annotation_lines[grep("^ID\t", annotation_lines)[1]:length(annotation_lines)], collapse = "\n"),
-                          sep = "\t", quote = "", select = c("ID", "Gene symbol"))
-probe_symbol <- sub("///.*$", "", annotation_table[["Gene symbol"]])
-names(probe_symbol) <- sub("_PM", "", annotation_table$ID)                               # the probe IDs of the HT arrays carry _PM
+                          sep = "\t", quote = "", select = c("ID", "Gene ID"), colClasses = "character")
+probe_gene <- sub("///.*$", "", annotation_table[["Gene ID"]])
+probe_gene[probe_gene == "117153"] <- "4253"                                             # MIA2 and UPK3B have a new ID at NCBI
+probe_gene[probe_gene == "80761"] <- "105375355"
+names(probe_gene) <- sub("_PM", "", annotation_table$ID)                               # the probe IDs of the HT arrays carry _PM
 
 # one value per gene: the probe with the highest mean expression
 collapse_to_genes <- function(expression_matrix){
   probe_ids <- sub("_PM", "", rownames(expression_matrix))
-  symbols <- unname(probe_symbol[probe_ids])
-  keep <- !is.na(symbols) & symbols != ""
-  expression_matrix <- expression_matrix[keep, ]; symbols <- symbols[keep]
-  best_probe <- tapply(seq_len(nrow(expression_matrix)), symbols, function(i) i[which.max(rowMeans(expression_matrix[i, , drop = FALSE]))])
+  gene_ids <- unname(probe_gene[probe_ids])
+  keep <- !is.na(gene_ids) & gene_ids != ""
+  expression_matrix <- expression_matrix[keep, ]; gene_ids <- gene_ids[keep]
+  best_probe <- tapply(seq_len(nrow(expression_matrix)), gene_ids, function(i) i[which.max(rowMeans(expression_matrix[i, , drop = FALSE]))])
   expression_matrix <- expression_matrix[unlist(best_probe), ]
   rownames(expression_matrix) <- names(best_probe)
   return(expression_matrix)
@@ -170,7 +172,7 @@ collapse_to_genes <- function(expression_matrix){
 paired_t <- function(expression_matrix, treated, control){
   differences <- expression_matrix[, treated, drop = FALSE] - expression_matrix[, control, drop = FALSE]
   t_value <- rowMeans(differences) / (apply(differences, 1, sd) / sqrt(ncol(differences)))
-  data.frame(symbol = rownames(expression_matrix), t = t_value, expr = rowMeans(expression_matrix))
+  data.frame(ENTREZID = as.integer(rownames(expression_matrix)), t = t_value, expr = rowMeans(expression_matrix))
 }
 
 # GSE17251: Wy14643 versus DMSO after 24 hours, donors 1 to 6
@@ -193,7 +195,7 @@ print(sapply(hepatocyte_data, nrow))
 ```{r p07-hepatocyte-evaluation}
 # responders: the top fraction of the expressed genes by the t statistic
 make_responders <- function(response_table, fraction, gene_table){
-  d <- merge(gene_table, response_table, by.x = "SYMBOL", by.y = "symbol")
+  d <- merge(gene_table, response_table, by = "ENTREZID")
   d <- d[d$expr > median(d$expr), ]                                   # expressed genes: mean expression above the median
   d$responder <- rank(-d$t) <= round(fraction * nrow(d))
   return(d)
@@ -401,7 +403,7 @@ for (dataset in names(hepatocyte_data)){
       ceiling_rows[[length(ceiling_rows) + 1]] <- data.frame(dataset = dataset, top = paste0(fraction * 100, "%"), predictor = "ChIP-seq binding in the promoter", detail = set_name, auroc = auroc(as.numeric(bound), d$responder))
     }
     # the other dataset: genes that are present in both datasets, responders defined in this dataset
-    other <- merge(d, hepatocyte_data[[other_dataset]][, c("symbol", "t")], by.x = "SYMBOL", by.y = "symbol", suffixes = c("", "_other"))
+    other <- merge(d, hepatocyte_data[[other_dataset]][, c("ENTREZID", "t")], by = "ENTREZID", suffixes = c("", "_other"))
     other$responder <- rank(-other$t) <= round(fraction * nrow(other))
     ceiling_rows[[length(ceiling_rows) + 1]] <- data.frame(dataset = dataset, top = paste0(fraction * 100, "%"), predictor = "Other hepatocyte dataset", detail = other_dataset, auroc = auroc(other$t_other, other$responder))
     ceiling_rows[[length(ceiling_rows) + 1]] <- data.frame(dataset = dataset, top = paste0(fraction * 100, "%"), predictor = "PPRE score", detail = "", auroc = ppre_auroc)
@@ -491,34 +493,36 @@ read_series_matrix <- function(file){
   return(expression_matrix)
 }
 
-# probe annotation of the platform: probe ID to gene symbol; probes with several symbols (///) or none are not used
+# probe annotation of the platform: probe ID to Entrez gene ID; probes with several genes (///) or none are not used
 annotation_lines <- readLines(gzfile(file.path(evaluation_dir, "GPL13158.annot.gz")))
 annotation_lines <- annotation_lines[grep("^ID\t", annotation_lines)[1]:length(annotation_lines)]
 annotation_lines <- annotation_lines[!startsWith(annotation_lines, "!")]
-annotation_table <- fread(text = paste(annotation_lines, collapse = "\n"), sep = "\t", quote = "", select = c("ID", "Gene symbol"), fill = TRUE)
-annotation_table <- annotation_table[`Gene symbol` != "" & !is.na(`Gene symbol`) & !grepl("///", `Gene symbol`, fixed = TRUE)]
-symbol_by_probe <- setNames(annotation_table$`Gene symbol`, annotation_table$ID)                                 # GSE53399
-symbol_by_short_probe <- setNames(annotation_table$`Gene symbol`, sub("_PM", "", annotation_table$ID, fixed = TRUE))   # GSE17251: probe IDs without _PM
-symbol_by_short_probe <- symbol_by_short_probe[!duplicated(names(symbol_by_short_probe))]
+annotation_table <- fread(text = paste(annotation_lines, collapse = "\n"), sep = "\t", quote = "", select = c("ID", "Gene ID"), colClasses = "character", fill = TRUE)
+annotation_table <- annotation_table[`Gene ID` != "" & !is.na(`Gene ID`) & !grepl("///", `Gene ID`, fixed = TRUE)]
+annotation_table[`Gene ID` == "117153", `Gene ID` := "4253"]                             # MIA2 and UPK3B have a new ID at NCBI
+annotation_table[`Gene ID` == "80761", `Gene ID` := "105375355"]
+gene_by_probe <- setNames(annotation_table$`Gene ID`, annotation_table$ID)                                       # GSE53399
+gene_by_short_probe <- setNames(annotation_table$`Gene ID`, sub("_PM", "", annotation_table$ID, fixed = TRUE))   # GSE17251: probe IDs without _PM
+gene_by_short_probe <- gene_by_short_probe[!duplicated(names(gene_by_short_probe))]
 
 # one value per gene: the probe with the highest mean expression
-collapse_to_genes <- function(expression_matrix, symbol_of_probe){
-  symbols <- unname(symbol_of_probe[rownames(expression_matrix)])
-  keep <- !is.na(symbols)
-  expression_matrix <- expression_matrix[keep, , drop = FALSE]; symbols <- symbols[keep]
+collapse_to_genes <- function(expression_matrix, gene_of_probe){
+  gene_ids <- unname(gene_of_probe[rownames(expression_matrix)])
+  keep <- !is.na(gene_ids)
+  expression_matrix <- expression_matrix[keep, , drop = FALSE]; gene_ids <- gene_ids[keep]
   probe_mean <- rowMeans(expression_matrix, na.rm = TRUE)
-  best_probe <- tapply(seq_along(symbols), symbols, function(i) i[which.max(probe_mean[i])])
+  best_probe <- tapply(seq_along(gene_ids), gene_ids, function(i) i[which.max(probe_mean[i])])
   collapsed <- expression_matrix[unlist(best_probe), , drop = FALSE]
   rownames(collapsed) <- names(best_probe)
   return(collapsed)
 }
 
 # GSE17251: Wy14643 versus DMSO after 24 hours, donors 1 to 6
-matrix_17251 <- collapse_to_genes(read_series_matrix(file.path(evaluation_dir, "GSE17251_series_matrix.txt.gz")), symbol_by_short_probe)
+matrix_17251 <- collapse_to_genes(read_series_matrix(file.path(evaluation_dir, "GSE17251_series_matrix.txt.gz")), gene_by_short_probe)
 change_17251 <- sapply(1:6, function(i) matrix_17251[, sprintf("Donor%d_24h_Wy", i)] - matrix_17251[, sprintf("Donor%d_24h_DMSO", i)])
 
 # GSE53399: GW7647 10 uM versus 0 uM after 24 hours (samples named Hu<donor>_24hr_<dose>uM), donors with both conditions
-matrix_53399 <- collapse_to_genes(read_series_matrix(file.path(evaluation_dir, "GSE53399_series_matrix.txt.gz")), symbol_by_probe)
+matrix_53399 <- collapse_to_genes(read_series_matrix(file.path(evaluation_dir, "GSE53399_series_matrix.txt.gz")), gene_by_probe)
 donors <- sort(unique(sub("_[^_]+_[^_]+$", "", colnames(matrix_53399))))
 donors <- donors[paste0(donors, "_24hr_10uM") %in% colnames(matrix_53399) & paste0(donors, "_24hr_0uM") %in% colnames(matrix_53399)]
 print(paste0("GSE53399 donors with both conditions: ", paste(donors, collapse = ", ")))
@@ -530,18 +534,16 @@ print(sapply(log_fold_change, nrow))
 
 ## Genes used
 
-Only genes with a unique gene symbol that are present in both datasets are used. The expressed genes are those whose mean expression
+Only genes that are present in both datasets are used. The expressed genes are those whose mean expression
 (rank in each dataset, averaged over the two datasets) is above the median.
 
 ```{r p14-genes-used}
-symbol_ok <- !is.na(site_counts$SYMBOL) & site_counts$SYMBOL != ""
-unique_symbol <- symbol_ok & !(duplicated(site_counts$SYMBOL) | duplicated(site_counts$SYMBOL, fromLast = TRUE))
-genes_in_both <- intersect(intersect(rownames(change_17251), rownames(change_53399)), site_counts$SYMBOL[unique_symbol])
+genes_in_both <- intersect(intersect(rownames(change_17251), rownames(change_53399)), site_counts$ENTREZID)
 
 mean_expression_rank <- function(expression_matrix) rank(rowMeans(expression_matrix[genes_in_both, , drop = FALSE], na.rm = TRUE)) / length(genes_in_both)
 expression_rank <- (mean_expression_rank(matrix_17251) + mean_expression_rank(matrix_53399)) / 2
 used_genes <- genes_in_both[expression_rank > median(expression_rank)]
-used_rows <- match(used_genes, site_counts$SYMBOL)           # row of every used gene in the site-count table
+used_rows <- match(used_genes, site_counts$ENTREZID)           # row of every used gene in the site-count table
 print(paste0("Genes expressed in both datasets and in the score table: ", length(used_genes)))
 
 # responders: the top 5% of these genes by the mean log2 fold change over the donors
@@ -595,7 +597,8 @@ print(length_bias, digits = 3)
 
 iPSC-derived cardiomyocytes treated with the PPARδ agonist GW0742 or left untreated (GSE160987, raw counts). Differential expression with DESeq2,
 genes with a mean normalised count of at least 10. Expressed genes have a mean count above the median, and the responders are the top 5% or 1% of
-these by the DESeq2 statistic. The score and the ChIP-seq peak sets are compared as for the hepatocytes.
+these by the DESeq2 statistic. The count table has only gene symbols, some of them old. Old symbols are replaced with the list of previous symbols
+of HGNC (`data/tables/GSE160987_old_gene_names.csv`). The score and the ChIP-seq peak sets are compared as for the hepatocytes.
 
 ```{r p07-cardiomyocytes}
 set.seed(20261008)      # the same intervals when this part is run on its own
@@ -603,6 +606,19 @@ counts_file <- file.path(evaluation_dir, "GSE160987_counts.csv.gz")
 if (!file.exists(counts_file)) download.file("https://ftp.ncbi.nlm.nih.gov/geo/series/GSE160nnn/GSE160987/suppl/GSE160987_20201015_Dubois_counts.csv.gz",
                                              counts_file, mode = "wb", quiet = TRUE)
 raw_counts <- read.csv(gzfile(counts_file), check.names = FALSE)
+
+# Excel changed some gene symbols in this file into dates. The file is in alphabetical order, so the first 1-Mar and 2-Mar are MARC1 and MARC2
+raw_counts$gene_symbol[match(c("1-Mar", "2-Mar"), raw_counts$gene_symbol)] <- c("MARC1", "MARC2")
+raw_counts$gene_symbol <- sub("^([0-9]+)-Mar$", "MARCH\\1", raw_counts$gene_symbol)
+raw_counts$gene_symbol <- sub("^([0-9]+)-Sep$", "SEPT\\1", raw_counts$gene_symbol)
+raw_counts$gene_symbol[raw_counts$gene_symbol == "1-Dec"] <- "DEC1"
+
+# old gene symbols are replaced by the current ones
+old_names <- read.csv(here("data", "tables", "GSE160987_old_gene_names.csv"))
+is_old <- raw_counts$gene_symbol %in% old_names$old_symbol
+raw_counts$gene_symbol[is_old] <- old_names$current_symbol[match(raw_counts$gene_symbol[is_old], old_names$old_symbol)]
+print(paste0("Old gene symbols replaced: ", sum(is_old)))
+
 raw_counts <- raw_counts[!is.na(raw_counts$gene_symbol) & complete.cases(raw_counts[, -1]), ]
 count_matrix <- rowsum(as.matrix(raw_counts[, -1]), group = raw_counts$gene_symbol)     # one row per gene symbol
 

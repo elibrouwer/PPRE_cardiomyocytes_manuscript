@@ -65,7 +65,7 @@ Put these files in `data_external/` (or set the paths in `paths.R`, or the envir
 | Differential H3K27ac regions of HCM and ACM/DCM (PLN) hearts, `hg19ToHg38.over.chain` | put them in `data_external/H3K27ac/`; both tables are in `data/H3K27ac/`, see the README there for their sources and the chain file |
 | `HOCOMOCOv11_full_HUMAN_mono_meme_format.meme` (only to remake the random motif sets, `code/random_motif_null/`) | HOCOMOCO v11 download page |
 | UCSC RepeatMasker hg38 | downloaded by step 3 |
-| GEO series matrix files (GSE17251, GSE53399), ChIP-Atlas peak files | downloaded by step 5 |
+| GEO files (GSE17251, GSE53399, GSE160987), ChIP-Atlas peak files | downloaded by step 5. GSE160987 has old gene symbols; `data/tables/GSE160987_old_gene_names.csv` gives the current ones (previous symbols of HGNC, January 2027; for QARS, MUM1 and C18orf21 HGNC lists two genes, and the right one was chosen by hand) |
 | snRNA-seq atlas of ACM/DCM hearts (`ACM_DCM_snRNAseq.h5ad`) | CELLxGENE data portal (January 2026); on MyDRE it is in the folder `Section2_snRNAseq` next to the repository folder, elsewhere in `data_external/` |
 
 ## Software

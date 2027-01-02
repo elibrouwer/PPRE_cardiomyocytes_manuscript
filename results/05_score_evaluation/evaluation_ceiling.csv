@@ -1,37 +1,37 @@
 "dataset","top","predictor","detail","auroc"
-"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","RXRA_other_cells",0.518030524502078
-"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.522613464279655
-"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","RXRA_liver",0.495764115155095
-"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.580055819135838
-"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","RXRA_breast",0.495928796123147
-"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","PPARG_liver",0.522608473947289
-"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.507576231863544
-"GSE17251 (Wy14643)","5%","Other hepatocyte dataset","GSE53399 (GW7647)",0.778095344382837
-"GSE17251 (Wy14643)","5%","PPRE score","",0.535829981493428
-"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","RXRA_other_cells",0.539582753135257
-"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.560074741663009
-"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","RXRA_liver",0.510468352898463
-"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.645180504178155
-"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","RXRA_breast",0.516959037894286
-"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","PPARG_liver",0.57788603281576
-"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.531666785743968
-"GSE17251 (Wy14643)","1%","Other hepatocyte dataset","GSE53399 (GW7647)",0.925711802796324
-"GSE17251 (Wy14643)","1%","PPRE score","",0.567249999635478
-"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","RXRA_other_cells",0.522950084881017
-"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.552207496205079
-"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","RXRA_liver",0.504282612502506
-"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.553802134229053
-"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","RXRA_breast",0.507093984290434
-"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","PPARG_liver",0.545766791787909
-"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.50789153013571
-"GSE53399 (GW7647)","5%","Other hepatocyte dataset","GSE17251 (Wy14643)",0.755753172717218
-"GSE53399 (GW7647)","5%","PPRE score","",0.53338759185614
-"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","RXRA_other_cells",0.518753945954458
-"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.587378194856152
-"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","RXRA_liver",0.505291406458461
-"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.593081511572127
-"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","RXRA_breast",0.553251612282362
-"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","PPARG_liver",0.561266000708631
-"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.513715518008133
-"GSE53399 (GW7647)","1%","Other hepatocyte dataset","GSE17251 (Wy14643)",0.798338944547402
-"GSE53399 (GW7647)","1%","PPRE score","",0.538647388780585
+"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","RXRA_other_cells",0.514666161559011
+"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.525413638890666
+"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","RXRA_liver",0.496351772496014
+"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.581225711510277
+"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","RXRA_breast",0.494661247145786
+"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","PPARG_liver",0.522731347779194
+"GSE17251 (Wy14643)","5%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.507069867212445
+"GSE17251 (Wy14643)","5%","Other hepatocyte dataset","GSE53399 (GW7647)",0.776028213870453
+"GSE17251 (Wy14643)","5%","PPRE score","",0.534496146914169
+"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","RXRA_other_cells",0.536285785314283
+"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.559084366985921
+"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","RXRA_liver",0.504565735070916
+"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.635807557439682
+"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","RXRA_breast",0.52865965353012
+"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","PPARG_liver",0.575088318417334
+"GSE17251 (Wy14643)","1%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.529715549275135
+"GSE17251 (Wy14643)","1%","Other hepatocyte dataset","GSE53399 (GW7647)",0.925430470508191
+"GSE17251 (Wy14643)","1%","PPRE score","",0.565971895116973
+"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","RXRA_other_cells",0.519584811347211
+"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.546337614175376
+"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","RXRA_liver",0.503546413325658
+"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.553831821016961
+"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","RXRA_breast",0.506415523204613
+"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","PPARG_liver",0.545932270748636
+"GSE53399 (GW7647)","5%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.508508795378374
+"GSE53399 (GW7647)","5%","Other hepatocyte dataset","GSE17251 (Wy14643)",0.748455567745924
+"GSE53399 (GW7647)","5%","PPRE score","",0.538198629758822
+"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","RXRA_other_cells",0.511158214267023
+"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.573384100068038
+"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","RXRA_liver",0.499977756843042
+"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.580889202909928
+"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","RXRA_breast",0.545665201235149
+"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","PPARG_liver",0.553685167739572
+"GSE53399 (GW7647)","1%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.512727665253572
+"GSE53399 (GW7647)","1%","Other hepatocyte dataset","GSE17251 (Wy14643)",0.802183754644895
+"GSE53399 (GW7647)","1%","PPRE score","",0.544524258125294

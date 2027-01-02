@@ -76,7 +76,7 @@ Everything that is not a figure panel or a supplementary table; draft figures st
 | `evaluation_hepatocytes.csv`, `evaluation_published_genes.csv`, `evaluation_chip_binding.csv`, `evaluation_ceiling.csv` | AUROC of the score against the genes that respond to PPAR activation in hepatocytes, the published PPRE genes and ChIP-seq binding, and the ceiling that a perfect motif score could reach |
 | `evaluation_cardiomyocytes.csv` | AUROC of the score and of ChIP-seq binding for the genes that respond to the PPARδ agonist GW0742 in iPSC-derived cardiomyocytes (GSE160987) (Figure 4B) |
 | `chip_atlas_experiments_used.csv` | The ChIP-Atlas experiments of the evaluation |
-| `score_permutation_*.csv`, `score_permutation_test.pdf/png` | Permutation test of the score: AUROC 0.534 and 0.537, p = 0.079 and 0.040 (Figure 4E) |
+| `score_permutation_*.csv`, `score_permutation_test.pdf/png` | Permutation test of the score: AUROC 0.533 and 0.539, p = 0.079 and 0.0495 (Figure 4E) |
 | `evaluation_ceiling_auroc.pdf` | Draft plot of the ceiling |
 | `published_PPRE_species_check.csv` | Published PPRE sequences searched in the human and the mouse gene. GPD1 and C1QTNF3 are mouse sequences and the ACOX1 sequence is in neither gene, so these three are not in Table S5. The AP2A2 probe is also mouse, but its luciferase test used the human promoter |
 | `flank_in_motifs.csv`, `flank_chip_sites.csv`, `flank_score_auroc.csv`, `flank_published_sites.csv` | Test of the four bases 5' of the PPAR half-site: share of the consensus base per motif, odds ratios for ChIP-seq peaks, AUROC of a score with only the sites that have the flank, and the published PPREs with their flank |

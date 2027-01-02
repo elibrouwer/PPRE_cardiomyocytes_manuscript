@@ -1,17 +1,17 @@
 "top","predictor","detail","auroc","lower","upper","n_genes","n_responders"
-"5%","PPRE score","",0.444465256810241,0.412994563782899,0.472646716413846,7770,388
-"5%","ChIP-seq binding in the promoter","RXRA_other_cells",0.489375102995026,NA,NA,7770,388
-"5%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.510120745083471,NA,NA,7770,388
-"5%","ChIP-seq binding in the promoter","RXRA_liver",0.489047962863136,NA,NA,7770,388
-"5%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.500557220544819,NA,NA,7770,388
-"5%","ChIP-seq binding in the promoter","RXRA_breast",0.524472665469364,NA,NA,7770,388
-"5%","ChIP-seq binding in the promoter","PPARG_liver",0.475190767735394,NA,NA,7770,388
-"5%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.508619461660713,NA,NA,7770,388
-"1%","PPRE score","",0.491884675387015,0.434218910423084,0.554273441771004,7770,78
-"1%","ChIP-seq binding in the promoter","RXRA_other_cells",0.516705668226729,NA,NA,7770,78
-"1%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.510380415216609,NA,NA,7770,78
-"1%","ChIP-seq binding in the promoter","RXRA_liver",0.479309172366895,NA,NA,7770,78
-"1%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.526636065442618,NA,NA,7770,78
-"1%","ChIP-seq binding in the promoter","RXRA_breast",0.521850874034961,NA,NA,7770,78
-"1%","ChIP-seq binding in the promoter","PPARG_liver",0.471083843353734,NA,NA,7770,78
-"1%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.547056882275291,NA,NA,7770,78
+"5%","PPRE score","",0.443017983955813,0.415472954201736,0.470085608725671,8004,400
+"5%","ChIP-seq binding in the promoter","RXRA_other_cells",0.484772488164124,NA,NA,8004,400
+"5%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.506374276696476,NA,NA,8004,400
+"5%","ChIP-seq binding in the promoter","RXRA_liver",0.489855996843766,NA,NA,8004,400
+"5%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.500900841662283,NA,NA,8004,400
+"5%","ChIP-seq binding in the promoter","RXRA_breast",0.523114150447133,NA,NA,8004,400
+"5%","ChIP-seq binding in the promoter","PPARG_liver",0.470532614413467,NA,NA,8004,400
+"5%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.508291688584955,NA,NA,8004,400
+"1%","PPRE score","",0.485788427561837,0.421508747160525,0.545184743343009,8004,80
+"1%","ChIP-seq binding in the promoter","RXRA_other_cells",0.514427688036345,NA,NA,8004,80
+"1%","ChIP-seq binding in the promoter","PPARG_adipocyte",0.507379480060575,NA,NA,8004,80
+"1%","ChIP-seq binding in the promoter","RXRA_liver",0.480164689550732,NA,NA,8004,80
+"1%","ChIP-seq binding in the promoter","PPARG_digestive_tract",0.519803760726906,NA,NA,8004,80
+"1%","ChIP-seq binding in the promoter","RXRA_breast",0.519655477031802,NA,NA,8004,80
+"1%","ChIP-seq binding in the promoter","PPARG_liver",0.46414689550732,NA,NA,8004,80
+"1%","ChIP-seq binding in the promoter","PPARG_cardiovascular",0.545835436648157,NA,NA,8004,80
